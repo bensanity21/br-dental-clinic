@@ -1,6 +1,6 @@
 <?php
-// api/users/list.php - List all users (admin only)
-// GET: ?role=patient|doctor|super-admin (optional filter)
+// api/users/list.php - List users (admin only)
+// GET: ?role=patient|doctor|super-admin (optional), ?page=, ?limit=
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
@@ -9,16 +9,38 @@ requireLogin();
 requireRole(['super-admin']);
 
 $roleFilter = $_GET['role'] ?? '';
+$pageRaw = $_GET['page'] ?? '1';
+$limitRaw = $_GET['limit'] ?? '50';
 
-$sql = "SELECT id, full_name, email, phone_number, role, created_at FROM users WHERE 1=1";
+if (!is_string($pageRaw) || !ctype_digit($pageRaw)
+    || !is_string($limitRaw) || !ctype_digit($limitRaw)) {
+    respondError('Page and limit must be positive integers.', null, 400);
+}
+$page = max(1, (int)$pageRaw);
+$limit = min(200, max(1, (int)$limitRaw));
+
+$where = ['1=1'];
 $params = [];
 if ($roleFilter && in_array($roleFilter, ['patient', 'doctor', 'super-admin'], true)) {
-    $sql .= ' AND role = ?';
+    $where[] = 'role = ?';
     $params[] = $roleFilter;
 }
-$sql .= ' ORDER BY created_at DESC';
+$whereSql = implode(' AND ', $where);
 
-$stmt = $pdo->prepare($sql);
+$count = $pdo->prepare("SELECT COUNT(*) FROM users WHERE $whereSql");
+$count->execute($params);
+$total = (int)$count->fetchColumn();
+$totalPages = max(1, (int)ceil($total / $limit));
+$page = min($page, $totalPages);
+$offset = ($page - 1) * $limit;
+
+$stmt = $pdo->prepare("
+    SELECT id, full_name, email, phone_number, role, created_at
+    FROM users
+    WHERE $whereSql
+    ORDER BY created_at DESC
+    LIMIT $limit OFFSET $offset
+");
 $stmt->execute($params);
 $users = $stmt->fetchAll();
 
@@ -29,4 +51,11 @@ foreach ($users as &$listedUser) {
 }
 unset($listedUser);
 
-respondSuccess('Users retrieved', $users);
+respondSuccess('Users retrieved', $users, 200, [
+    'pagination' => [
+        'page' => $page,
+        'limit' => $limit,
+        'total' => $total,
+        'total_pages' => $totalPages,
+    ],
+]);

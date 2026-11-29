@@ -9,6 +9,8 @@ import { confirmModal } from '../portal-context.js';
 const ROLE_LABELS = { 'super-admin': 'Super Admin', doctor: 'Dentist', patient: 'Patient' };
 let archivePage = 1;
 let archiveRequest = 0;
+let usersPage = 1;
+const USERS_PAGE_SIZE = 50;
 
 function archivePagination(page, pages) {
   if (pages <= 1) return '';
@@ -22,24 +24,58 @@ function archivePagination(page, pages) {
   return '<button type="button" class="pagination-page" data-archive-page="' + Math.max(1, page - 1) + '" aria-label="Previous page"' + (page <= 1 ? ' disabled' : '') + '>‹</button>' + links + '<button type="button" class="pagination-page" data-archive-page="' + Math.min(pages, page + 1) + '" aria-label="Next page"' + (page >= pages ? ' disabled' : '') + '>›</button>';
 }
 
+function usersPaginationMarkup(page, pages, total) {
+  if (pages <= 1) {
+    return total ? '<span class="pagination-count">' + total + ' accounts</span>' : '';
+  }
+  const numbers = [...new Set([1, pages, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pages))].sort((a, b) => a - b);
+  let previous = 0;
+  const links = numbers.map((n) => {
+    const gap = n - previous > 1 ? '<span class="pagination-ellipsis" aria-hidden="true">…</span>' : '';
+    previous = n;
+    return gap + '<button type="button" class="pagination-page' + (n === page ? ' is-active' : '') + '" data-users-page="' + n + '"' + (n === page ? ' aria-current="page"' : '') + '>' + n + '</button>';
+  }).join('');
+  return '<button type="button" class="pagination-page" data-users-page="' + Math.max(1, page - 1) + '" aria-label="Previous page"' + (page <= 1 ? ' disabled' : '') + '>‹</button>' +
+    links +
+    '<button type="button" class="pagination-page" data-users-page="' + Math.min(pages, page + 1) + '" aria-label="Next page"' + (page >= pages ? ' disabled' : '') + '>›</button>' +
+    '<span class="pagination-count">' + total + ' accounts</span>';
+}
+
+function paintUsersPagination(pagination) {
+  const nav = document.getElementById('admin-users-pagination');
+  if (!nav) return;
+  const page = Number(pagination?.page) || 1;
+  const pages = Number(pagination?.total_pages) || 1;
+  const total = Number(pagination?.total) || 0;
+  nav.innerHTML = usersPaginationMarkup(page, pages, total);
+}
+
 // ---------------------------------------------------------------- users list
 
 /** Paint the users table. */
 export async function renderAdminUsers() {
   const tbody = document.getElementById('admin-users-body');
   if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="5">Loading users\u2026</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="5">Loading users…</td></tr>';
 
-  const res = await api.get('users/list.php');
+  const res = await api.get('users/list.php?page=' + usersPage + '&limit=' + USERS_PAGE_SIZE);
+  const pagination = res.meta?.pagination || res.pagination || null;
   if (!res.success) {
     tbody.innerHTML = '<tr><td colspan="5">Could not load users.</td></tr>';
+    paintUsersPagination(pagination);
     showToast(res.message || 'Failed to load users.', 'error');
     return;
   }
 
   const users = res.data || [];
   if (!users.length) {
+    const totalPages = Number(pagination?.total_pages) || 1;
+    if (usersPage > totalPages && totalPages >= 1) {
+      usersPage = totalPages;
+      return renderAdminUsers();
+    }
     tbody.innerHTML = '<tr><td colspan="5">No accounts yet.</td></tr>';
+    paintUsersPagination(pagination);
     return;
   }
 
@@ -50,6 +86,8 @@ export async function renderAdminUsers() {
     '<td>' + escapeHtml(u.phone_number || 'Not provided') + '</td>' +
     '<td>' + escapeHtml((u.created_at || '').slice(0, 10)) + '</td>' +
     '</tr>').join('');
+
+  paintUsersPagination(pagination);
 }
 
 /** Open the create-account modal. Only dentists and patients can be created. */
@@ -65,7 +103,7 @@ export function openCreateUserModal() {
     '<div class="form-group"><label for="new-user-phone">Phone number (optional)</label>' +
     '<input type="text" id="new-user-phone" placeholder="09XXXXXXXXX"></div>' +
     '<div class="form-group"><label for="new-user-password">Temporary password</label>' +
-    '<input type="password" id="new-user-password" placeholder="At least 8 characters" required></div>';
+    '<input type="password" id="new-user-password" placeholder="At least 12 characters" minlength="12" maxlength="72" required></div>';
 
   openModal('Create account', body, [
     { text: 'Cancel', value: false, class: 'btn-outline' },
@@ -131,9 +169,9 @@ export async function renderArchives() {
     const record = entry.record_data || {};
     let summary;
     if (entry.original_table === 'appointments') {
-      summary = [record.appointment_date, record.time_slot, 'Patient ID ' + (record.patient_id ?? ''), record.status].filter(Boolean).join(' \u00b7 ');
+      summary = [record.appointment_date, record.time_slot, 'Patient ID ' + (record.patient_id ?? ''), record.status].filter(Boolean).join(' · ');
     } else if (entry.original_table === 'users') {
-      summary = [record.full_name, record.email].filter(Boolean).join(' \u00b7 ');
+      summary = [record.full_name, record.email].filter(Boolean).join(' · ');
     } else if (entry.original_table === 'services') {
       summary = record.service_name || '';
     } else {
@@ -160,6 +198,15 @@ export async function renderArchives() {
 export function initUsers({ onRestored } = {}) {
   const createButton = document.getElementById('btn-create-user');
   if (createButton) createButton.addEventListener('click', openCreateUserModal);
+
+  document.getElementById('admin-users-pagination')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-users-page]');
+    if (!button || button.disabled) return;
+    const next = Number(button.getAttribute('data-users-page')) || 1;
+    if (next === usersPage) return;
+    usersPage = next;
+    renderAdminUsers();
+  });
 
   const archiveBody = document.getElementById('admin-archives-tbody');
   const search = document.getElementById('archive-search');

@@ -31,6 +31,8 @@ let notificationsRequestInFlight = false;
 let lastNotificationSnapshot = null;
 let patientProfileData = null;
 let patientProfileBaseline = null;
+let adminApptPage = 1;
+let adminRecordsPage = 1;
 
 async function loadSession() {
   const res = await api.get('auth/me.php');
@@ -385,13 +387,16 @@ async function switchView(targetViewId, { push = true } = {}) {
   }
   switch (targetViewId) {
     case 'patient-home':
+      await renderServices();
+      await renderDentists();
+      break;
     case 'patient-services': await renderServices(); break;
     case 'patient-book': await renderServices(); await populateBookingDentist(); break;
     case 'patient-appointments': await renderPatientAppointments(); break;
     case 'patient-profile': await renderPatientProfile(); break;
     case 'patient-settings': await renderPatientSettings(); break;
     case 'patient-dentists': await renderDentists(); break;
-    case 'admin-dashboard': await renderDashboardIfRoleAdminOrDoctor(); await renderAdminAppointments(); break;
+    case 'admin-dashboard': await renderDashboardIfRoleAdminOrDoctor(); await renderAdminTodayAppointments(); break;
     case 'admin-appointments': await renderAdminAppointments(); break;
     case 'admin-archives': await renderArchives(); break;
     case 'admin-patients': await renderAdminPatients(); break;
@@ -533,11 +538,61 @@ async function renderDentists() {
   const res = await api.get('dentists/list.php');
   if (!res.success) { showToast('Failed to load dentists.', 'error'); return; }
   const dentists = res.data || [];
+
+  // Booking form select (patient book view)
   if (el.bookDentistField) {
     el.bookDentistField.innerHTML = '<option value="">' + (dentists.length ? '-- Choose a Dentist --' : 'No dentists are available') + '</option>' +
       dentists.map((dentist) => '<option value="' + Number(dentist.id) + '">' + escapeHtml(dentist.full_name) + (dentist.specialization ? ' (' + escapeHtml(dentist.specialization) + ')' : '') + '</option>').join('');
     el.bookDentistField.disabled = dentists.length === 0;
     updateBookingSummary();
+  }
+
+  // Patient home card: first listed dentist (or a neutral fallback)
+  const homeName = document.getElementById('home-dentist-name');
+  const homeRole = document.getElementById('home-dentist-role');
+  if (homeName) {
+    if (dentists.length) {
+      const lead = dentists[0];
+      homeName.textContent = lead.full_name || 'Our dental team';
+      if (homeRole) {
+        homeRole.textContent = lead.specialization
+          ? lead.specialization + (dentists.length > 1 ? ' · and ' + (dentists.length - 1) + ' more' : '')
+          : 'The clinic’s listed dentist.';
+      }
+    } else {
+      homeName.textContent = 'Our dental team';
+      if (homeRole) homeRole.textContent = 'Please call the clinic for dentist availability.';
+    }
+  }
+
+  // Patient "Our Dentists" view: full list from the API
+  const list = document.getElementById('patient-dentists-list');
+  if (list) {
+    if (!dentists.length) {
+      list.innerHTML = '<p class="text-sub">Dentist information is unavailable right now. Please call the clinic.</p>';
+      return;
+    }
+    list.innerHTML = dentists.map((dentist) => {
+      const name = escapeHtml(dentist.full_name || '');
+      const initialsText = (dentist.full_name || 'DR')
+        .split(/\s+/)
+        .filter((part) => part && part.toLowerCase() !== 'dr' && part.toLowerCase() !== 'dr.')
+        .map((part) => part.charAt(0).toUpperCase())
+        .slice(0, 2)
+        .join('') || 'DR';
+      const role = escapeHtml(dentist.specialization || 'Dentist');
+      return '<article class="card profile-card-large">' +
+        '<div class="dentist-avatar" aria-hidden="true">' + escapeHtml(initialsText) + '</div>' +
+        '<div class="dentist-info">' +
+          '<h2>' + name + '</h2>' +
+          '<p class="dentist-role">' + role + '</p>' +
+          '<hr class="divider">' +
+          '<p><strong>Verified Qualifications:</strong> <span class="text-sub">Verified Practitioner</span></p>' +
+          '<p><strong>Clinic:</strong> <span class="text-sub" data-clinic="name">BR Dental Clinic</span></p>' +
+          '<p><strong>Clinical Schedule:</strong> <span class="text-sub" data-clinic="hours-days">Not provided</span></p>' +
+        '</div>' +
+        '</article>';
+    }).join('');
   }
 }
 async function populateBookingDentist() { await renderDentists(); }
@@ -552,10 +607,10 @@ async function renderPatientAppointments() {
     } else {
       el.patientAppointmentsTbody.innerHTML = appts.map((a) => (
         '<tr>' +
-        '<td>' + a.appointment_date + ' at ' + a.time_slot + '</td>' +
+        '<td>' + escapeHtml(a.appointment_date) + ' at ' + escapeHtml(a.time_slot) + '</td>' +
         '<td>' + escapeHtml(a.service_name || '') + '</td>' +
         '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
-        '<td><span class="status-tag status-' + (a.status || 'Pending').toLowerCase() + '">' + a.status + '</span></td>' +
+        '<td><span class="status-tag status-' + escapeHtml((a.status || 'Pending').toLowerCase().replace(/[^a-z-]/g, '')) + '">' + escapeHtml(a.status || '') + '</span></td>' +
         '<td>' + (a.status === 'Pending' || a.status === 'Approved'
           ? '<button type="button" class="btn btn-sm btn-outline" onclick="rescheduleApt(' + Number(a.id) + ', \'' + escapeHtml(a.appointment_date) + '\')">Reschedule</button> ' +
             '<button type="button" class="btn btn-sm btn-outline" onclick="cancelApt(' + Number(a.id) + ')">Cancel</button>'
@@ -567,9 +622,10 @@ async function renderPatientAppointments() {
 }
 
 async function renderAdminAppointments() {
-  const res = await api.get('appointments/all.php');
+  const res = await api.get('appointments/all.php?page=' + adminApptPage + '&limit=50');
   if (!res.success) { showToast('Failed to load appointments.', 'error'); return; }
   const appts = res.data || [];
+  const pagination = res.pagination || res.meta?.pagination || null;
   const selectedStatus = el.adminAppointmentFilter?.value || 'ALL';
   const visibleAppointments = selectedStatus === 'ALL'
     ? appts
@@ -587,7 +643,7 @@ async function renderAdminAppointments() {
       // A person with a diagonal slash: the patient did not arrive.
       const noShowIcon = '<circle cx="12" cy="8" r="4"></circle><path d="M4 21v-1a8 8 0 0 1 13.3-6"></path><path d="m16 19 5-5M21 19l-5-5"></path>';
       el.adminAppointmentsTbody.innerHTML = visibleAppointments.map((a) => {
-        const statusClass = 'status-' + (a.status || 'Pending').toLowerCase().replace(/[^a-z-]/g, '');
+        const statusClass = 'status-' + escapeHtml((a.status || 'Pending').toLowerCase().replace(/[^a-z-]/g, ''));
         let actions;
         if (a.status === 'Pending') {
           actions = iconButton(a, 'approve', 'Approve', checkIcon, 'icon-action-success') +
@@ -605,34 +661,94 @@ async function renderAdminAppointments() {
         if (role === 'super-admin') actions += iconButton(a, 'archive', 'Delete', trashIcon, 'icon-action-danger');
         return (
           '<tr>' +
-          '<td>' + a.appointment_date + ' (' + a.time_slot + ')</td>' +
+          '<td>' + escapeHtml(a.appointment_date) + ' (' + escapeHtml(a.time_slot) + ')</td>' +
           '<td>' + (role === 'super-admin' ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(a.patient_id) + '">' + escapeHtml(a.patient_name || '') + '</button>' : escapeHtml(a.patient_name || '')) + '</td>' +
           '<td>' + escapeHtml(a.service_name || '') + '</td>' +
           '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
-          '<td><span class="status-tag ' + statusClass + '">' + a.status + '</span></td>' +
+          '<td><span class="status-tag ' + statusClass + '">' + escapeHtml(a.status || '') + '</span></td>' +
           '<td>' + actions + '</td>' +
           '</tr>'
         );
       }).join('');
     }
   }
-  const today = new Date().toISOString().split('T')[0];
-  const todayAppts = appts.filter((a) => a.appointment_date === today);
-  if (el.adminTodayTbody) {
-    if (todayAppts.length === 0) {
-      el.adminTodayTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No appointments today.</td></tr>';
-    } else {
-      el.adminTodayTbody.innerHTML = todayAppts.map((a) => (
-        '<tr>' +
-        '<td>' + a.time_slot + '</td>' +
-        '<td>' + (role === 'super-admin' ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(a.patient_id) + '">' + escapeHtml(a.patient_name || '') + '</button>' : escapeHtml(a.patient_name || '')) + '</td>' +
-        '<td>' + escapeHtml(a.service_name || '') + '</td>' +
-        '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
-        '<td><span class="status-tag status-' + (a.status || 'Pending').toLowerCase() + '">' + a.status + '</span></td>' +
-        '</tr>'
-      )).join('');
-    }
+  renderPaginationNav(document.getElementById('admin-appointments-pagination'), pagination, (page) => {
+    adminApptPage = page;
+    renderAdminAppointments();
+  });
+}
+
+/** Local calendar date as YYYY-MM-DD (avoids UTC off-by-one vs the clinic day). */
+function localDateKey(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + d;
+}
+
+/**
+ * Dashboard "Today" list: query the API for today's date range only.
+ * Must not reuse the paginated appointments slice — those rows can sit on
+ * any page and would silently empty the schedule.
+ */
+async function renderAdminTodayAppointments() {
+  if (!el.adminTodayTbody) return;
+  const today = localDateKey();
+  const res = await api.get(
+    'appointments/all.php?date_from=' + encodeURIComponent(today) +
+    '&date_to=' + encodeURIComponent(today) +
+    '&limit=200'
+  );
+  if (!res.success) {
+    el.adminTodayTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">Failed to load today\'s appointments.</td></tr>';
+    return;
   }
+  const todayAppts = (res.data || []).slice().sort((a, b) =>
+    String(a.time_slot || '').localeCompare(String(b.time_slot || ''))
+  );
+  if (todayAppts.length === 0) {
+    el.adminTodayTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No appointments today.</td></tr>';
+    return;
+  }
+  el.adminTodayTbody.innerHTML = todayAppts.map((a) => (
+    '<tr>' +
+    '<td>' + escapeHtml(a.time_slot) + '</td>' +
+    '<td>' + (role === 'super-admin' ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(a.patient_id) + '">' + escapeHtml(a.patient_name || '') + '</button>' : escapeHtml(a.patient_name || '')) + '</td>' +
+    '<td>' + escapeHtml(a.service_name || '') + '</td>' +
+    '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
+    '<td><span class="status-tag status-' + escapeHtml((a.status || 'Pending').toLowerCase().replace(/[^a-z-]/g, '')) + '">' + escapeHtml(a.status || '') + '</span></td>' +
+    '</tr>'
+  )).join('');
+}
+
+/** Shared page-control painter for admin tables. */
+function renderPaginationNav(nav, pagination, onPage) {
+  if (!nav) return;
+  if (!pagination || !pagination.total_pages || pagination.total_pages <= 1) {
+    nav.innerHTML = '';
+    return;
+  }
+  const page = Number(pagination.page) || 1;
+  const pages = Number(pagination.total_pages) || 1;
+  const total = Number(pagination.total) || 0;
+  const numbers = [...new Set([1, pages, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pages))].sort((a, b) => a - b);
+  let previous = 0;
+  const items = numbers.map((n) => {
+    const gap = n - previous > 1 ? '<span class="pagination-ellipsis" aria-hidden="true">…</span>' : '';
+    previous = n;
+    return gap + '<button type="button" class="pagination-page' + (n === page ? ' is-active' : '') + '" data-page="' + n + '"' + (n === page ? ' aria-current="page"' : '') + '>' + n + '</button>';
+  }).join('');
+  nav.innerHTML =
+    '<button type="button" class="pagination-page" data-page="' + Math.max(1, page - 1) + '" aria-label="Previous page"' + (page <= 1 ? ' disabled' : '') + '>‹</button>' +
+    items +
+    '<button type="button" class="pagination-page" data-page="' + Math.min(pages, page + 1) + '" aria-label="Next page"' + (page >= pages ? ' disabled' : '') + '>›</button>' +
+    '<span class="pagination-count">' + total + ' records</span>';
+  nav.onclick = (event) => {
+    const btn = event.target.closest('[data-page]');
+    if (!btn || btn.disabled) return;
+    const next = Number(btn.getAttribute('data-page'));
+    if (next && next !== page) onPage(next);
+  };
 }
 
 if (document.getElementById('booking-form')) {
@@ -765,6 +881,7 @@ window.cancelApt = async (id) => {
     showToast('Appointment cancelled.');
     await renderPatientAppointments();
     await renderAdminAppointments();
+    await renderAdminTodayAppointments();
     await renderNotifications();
   } else { showToast(res.message || 'Failed to cancel.', 'error'); if (cancelButton) cancelButton.disabled = false; }
 };
@@ -932,9 +1049,10 @@ async function openServiceForm(service = null) {
 }
 
 async function renderAdminRecords() {
-  const res = await api.get('records/mine.php');
+  const res = await api.get('records/mine.php?page=' + adminRecordsPage + '&limit=50');
   if (!res.success) { showToast('Failed to load records.', 'error'); return; }
   const records = res.data || [];
+  const pagination = res.pagination || res.meta?.pagination || null;
   if (el.adminRecordsTbody) {
     if (records.length === 0) { el.adminRecordsTbody.innerHTML = '<tr><td colspan="7" class="empty-cell">No clinical records.</td></tr>'; }
     else { el.adminRecordsTbody.innerHTML = records.map((r) => (
@@ -954,6 +1072,10 @@ async function renderAdminRecords() {
       '</tr>'
     )).join(''); }
   }
+  renderPaginationNav(document.getElementById('admin-records-pagination'), pagination, (page) => {
+    adminRecordsPage = page;
+    renderAdminRecords();
+  });
 }
 
 function formatRecordTime(value) {
@@ -1143,6 +1265,11 @@ async function renderDashboardIfRoleAdminOrDoctor() {
   if (el.kpiTodayAppointments) el.kpiTodayAppointments.textContent = k.today_appointments ?? 0;
   if (el.kpiActiveDentists) el.kpiActiveDentists.textContent = k.active_dentists ?? 0;
   if (el.kpiPendingRequests) el.kpiPendingRequests.textContent = k.pending_requests ?? 0;
+  const dentistSub = document.getElementById('kpi-active-dentists-sub');
+  if (dentistSub) {
+    const count = Number(k.active_dentists) || 0;
+    dentistSub.textContent = count === 1 ? '1 dentist on staff' : count + ' dentists on staff';
+  }
 }
 
 async function renderAdminPatients() {
@@ -1159,7 +1286,7 @@ async function renderAdminPatients() {
       '<td><button type="button" class="text-link-button" data-patient-profile="' + Number(p.id) + '">' + escapeHtml(p.full_name) + '</button></td>' +
       '<td>' + escapeHtml(p.email) + '</td>' +
       '<td>' + escapeHtml(p.phone_number || '') + '</td>' +
-      '<td>' + p.created_at + '</td>' +
+      '<td>' + escapeHtml(p.created_at || '') + '</td>' +
       '</tr>'
     )).join(''); }
   }
@@ -1736,10 +1863,13 @@ if (document.getElementById('admin-pass-change-form')) {
     event.preventDefault();
     const currentPassword = document.getElementById('admin-curr-pass').value;
     const newPassword = document.getElementById('admin-new-pass').value;
+    const confirmPassword = document.getElementById('admin-confirm-pass')?.value || '';
     if (newPassword.length < 12) { showToast('New password must be at least 12 characters.', 'error'); return; }
+    if (newPassword !== confirmPassword) { showToast('The new passwords do not match.', 'error'); document.getElementById('admin-confirm-pass')?.focus(); return; }
+    if (newPassword === currentPassword) { showToast('Choose a new password different from your current password.', 'error'); return; }
     const confirmed = await confirmModal({ title: 'Change Password', message: 'Change your account password?' });
     if (!confirmed) return;
-    const res = await api.post('auth/password.php', { current_password: currentPassword, new_password: newPassword });
+    const res = await api.post('auth/password.php', { current_password: currentPassword, new_password: newPassword, confirm_password: confirmPassword });
     if (res.success) {
       showToast('Password changed.');
       adminPasswordForm.reset();
@@ -2263,6 +2393,7 @@ function bindEvents() {
         if (!res.success) { showToast(res.message || 'Could not archive appointment.', 'error'); return; }
         showToast('Appointment moved to archive.');
         await renderAdminAppointments();
+        await renderAdminTodayAppointments();
         await renderDashboardIfRoleAdminOrDoctor();
         return;
       }
@@ -2286,6 +2417,7 @@ function bindEvents() {
         showToast(newStatus === 'No-show' ? 'Appointment marked as no-show.' : 'Appointment ' + newStatus.toLowerCase() + '.');
         await renderPatientAppointments();
         await renderAdminAppointments();
+        await renderAdminTodayAppointments();
         if (newStatus === 'Completed') {
           // The status endpoint creates the linked record in the same transaction.
           // Refresh both record views so it appears without reopening the section.
@@ -2322,6 +2454,7 @@ function bindEvents() {
   initUsers({
     onRestored: async () => {
       await renderAdminAppointments();
+      await renderAdminTodayAppointments();
       await renderAdminRecords();
     },
   });

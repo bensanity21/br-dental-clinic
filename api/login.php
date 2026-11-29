@@ -104,6 +104,8 @@ if ($user && password_verify($password, $user['password_hash'])) {
     $_SESSION['email'] = $user['email'];
     $_SESSION['last_activity'] = time();
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    // Epoch used to revoke sessions after a password change (see requireLogin).
+    $_SESSION['password_epoch'] = time();
 
     // Audit the sign-in, now that the session identifies who it was.
     require_once "../includes/activity.php";
@@ -121,15 +123,9 @@ if ($user && password_verify($password, $user['password_hash'])) {
         ]
     ]);
 } else {
-    // Failed attempt: record it, then report how many guesses remain.
+    // Failed attempt: record it. Do not reveal how many guesses remain.
     $pdo->prepare("INSERT INTO login_attempts (email, ip_address) VALUES (?, ?)")->execute([$email, $ip]);
-    $remaining = LOGIN_MAX_ATTEMPTS - ($failures + 1);
 
-    $message = "Invalid email or password.";
-    if ($remaining > 0 && $remaining <= 2) {
-        $message .= " {$remaining} attempt(s) left before a temporary lock.";
-    }
-
-    echo json_encode(["success" => false, "message" => $message, "data" => null]);
+    echo json_encode(["success" => false, "message" => "Invalid email or password.", "data" => null]);
 }
 ?>

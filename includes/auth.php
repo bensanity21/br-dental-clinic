@@ -27,6 +27,28 @@ function requireLogin(): void {
         respondError('Your session has expired. Please log in again.', null, 401);
     }
 
+    // Sessions issued before the last password change are revoked here.
+    // password_epoch is set at login and refreshed on password change;
+    // password_changed_at is the DB clock for that change.
+    if (!empty($_SESSION['password_epoch'])) {
+        try {
+            $stmt = $pdo->prepare('SELECT password_changed_at FROM users WHERE id = ? LIMIT 1');
+            $stmt->execute([(int)$_SESSION['user_id']]);
+            $changedAt = $stmt->fetchColumn();
+            if ($changedAt) {
+                $changedTs = strtotime((string)$changedAt);
+                if ($changedTs !== false && (int)$_SESSION['password_epoch'] < $changedTs) {
+                    $_SESSION = [];
+                    session_destroy();
+                    respondError('Your password was changed. Please sign in again.', null, 401);
+                }
+            }
+        } catch (Throwable $e) {
+            // Column may not exist yet (migration not run). Do not lock users out.
+            error_log('password epoch check skipped: ' . $e->getMessage());
+        }
+    }
+
     if (in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
         $expected = (string)($_SESSION['csrf_token'] ?? '');
         $provided = (string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');

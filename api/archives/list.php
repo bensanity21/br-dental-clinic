@@ -43,7 +43,7 @@ if ($to !== '') { $sql .= ' AND deleted_at < DATE_ADD(?, INTERVAL 1 DAY)'; $coun
 if ($query !== '') {
     $sql .= ' AND (original_table LIKE ? OR record_data LIKE ?)';
     $countSql .= ' AND (original_table LIKE ? OR record_data LIKE ?)';
-    $needle = '%' . $query . '%';
+    $needle = '%' . addcslashes($query, '%_\\') . '%';
     array_push($params, $needle, $needle);
     array_push($countParams, $needle, $needle);
 }

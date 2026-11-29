@@ -10,12 +10,45 @@ requireLogin();
 requireRole(['super-admin']);
 
 $data = json_decode(file_get_contents('php://input'), true);
+if (!is_array($data)) {
+    respondError('Invalid request body.', null, 400);
+}
 $id = $data['id'] ?? null;
-if (!$id) { respondError('User ID required.', null, 400); }
+if (!$id || (!(is_int($id) || (is_string($id) && ctype_digit($id))) || (int)$id < 1)) {
+    respondError('User ID required.', null, 400);
+}
+$id = (int)$id;
 
 // Prevent demoting/promoting to super-admin via this form
 if (isset($data['role']) && !in_array($data['role'], ['patient', 'doctor'], true)) {
     respondError('Invalid role. Only patient and doctor accounts can be created or changed here.', null, 400);
+}
+
+// Validate optional plain fields before any write.
+if (isset($data['full_name'])) {
+    if (!is_string($data['full_name'])) {
+        respondError('Full name must be text.', null, 422);
+    }
+    $fullName = trim($data['full_name']);
+    $nameLength = function_exists('mb_strlen') ? mb_strlen($fullName, 'UTF-8') : strlen($fullName);
+    if ($nameLength < 2 || $nameLength > 100) {
+        respondError('Full name must be between 2 and 100 characters.', null, 422);
+    }
+    $data['full_name'] = $fullName;
+}
+
+if (isset($data['email'])) {
+    $email = is_string($data['email']) ? trim($data['email']) : '';
+    $email = filter_var($email, FILTER_VALIDATE_EMAIL);
+    if (!$email) {
+        respondError('Enter a valid email address.', null, 422);
+    }
+    $chk = $pdo->prepare('SELECT id FROM users WHERE email = ? AND id <> ?');
+    $chk->execute([$email, $id]);
+    if ($chk->fetch()) {
+        respondError('That email address is already in use.', null, 409);
+    }
+    $data['email'] = $email;
 }
 
 // There is exactly one Super Admin (created by the seed SQL); this endpoint never touches it.

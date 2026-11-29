@@ -83,7 +83,7 @@ function consumePasswordReset(PDO $pdo, string $rawToken, string $newPassword): 
         $pdo->prepare("UPDATE password_resets SET used_at = NOW() WHERE id = ?")
             ->execute([$row['id']]);
 
-        $pdo->prepare("UPDATE users SET password_hash = ? WHERE id = ?")
+        $pdo->prepare("UPDATE users SET password_hash = ?, password_changed_at = NOW() WHERE id = ?")
             ->execute([password_hash($newPassword, PASSWORD_BCRYPT), $row['user_id']]);
 
         // Any other outstanding token for this user is now void.

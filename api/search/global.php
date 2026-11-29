@@ -15,7 +15,8 @@ if ($q === '') {
     respondSuccess('Search results', ['appointments' => [], 'services' => [], 'patients' => [], 'dentists' => []]);
 }
 
-$like = '%' . $q . '%';
+// Escape LIKE wildcards so user input cannot force full-table pattern scans.
+$like = '%' . addcslashes($q, '%_\\') . '%';
 $results = ['appointments' => [], 'services' => [], 'patients' => [], 'dentists' => []];
 
 // Search all user-facing service fields, including price.

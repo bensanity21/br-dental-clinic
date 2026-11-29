@@ -1,6 +1,6 @@
 <?php
 // api/auth/password.php - Change password (with current password verification)
-// POST: { current_password, new_password }
+// POST: { current_password, new_password, confirm_password }
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
@@ -18,7 +18,8 @@ $confirmPassword = is_array($data) ? ($data['confirm_password'] ?? null) : null;
 if (!is_string($currentPassword) || $currentPassword === '' || !is_string($newPassword) || strlen($newPassword) < 12 || strlen($newPassword) > 72) {
     respondError('Enter your current password and a new password between 12 and 72 characters.', null, 400);
 }
-if ($user['role'] === 'patient' && (!is_string($confirmPassword) || !hash_equals($newPassword, $confirmPassword))) {
+// Confirmation is required for every role so a typo cannot lock staff out either.
+if (!is_string($confirmPassword) || !hash_equals($newPassword, $confirmPassword)) {
     respondError('The new password confirmation does not match.', null, 422);
 }
 if (hash_equals($currentPassword, $newPassword)) {
@@ -26,24 +27,24 @@ if (hash_equals($currentPassword, $newPassword)) {
 }
 
 // Verify current password
-$stmt = $pdo->prepare('SELECT password_hash FROM users WHERE id = ?');
+$stmt = $pdo->prepare('SELECT id, password_hash FROM users WHERE id = ?');
 $stmt->execute([$user['id']]);
 $row = $stmt->fetch();
 if (!$row || !password_verify($currentPassword, $row['password_hash'])) {
     respondError('Current password is incorrect.', null, 401);
 }
 
-// Hash and save new password
+// Hash and save new password. Bump password_changed_at so every other
+// session for this account is rejected on its next request (see requireLogin).
 $hash = password_hash($newPassword, PASSWORD_DEFAULT);
-$pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?')->execute([$hash, $user['id']]);
+$pdo->prepare('UPDATE users SET password_hash = ?, password_changed_at = NOW() WHERE id = ?')
+    ->execute([$hash, $user['id']]);
 
-// Changing a password must invalidate every other open session for that
-// account, so a person who changed it because someone else knew the old
-// password actually gets that person out. The current session is kept.
-require_once '../../includes/session_handler.php';
-$currentId = session_id();
-$pdo->prepare(
-    "DELETE FROM sessions WHERE data LIKE ? AND id <> ?"
-)->execute(['%user_id|i:' . (int)$user['id'] . ';%', hash('sha256', $currentId)]);
+// Align this session's epoch with the exact DB timestamp so the current
+// session is never locked out by clock skew between PHP and MySQL.
+$stmt = $pdo->prepare('SELECT password_changed_at FROM users WHERE id = ?');
+$stmt->execute([$user['id']]);
+$changedAt = $stmt->fetchColumn();
+$_SESSION['password_epoch'] = $changedAt ? (int)strtotime((string)$changedAt) : time();
 
 respondSuccess('Password changed successfully');

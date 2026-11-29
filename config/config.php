@@ -7,7 +7,7 @@ define('CLINIC_PHONE', '09066636112');
 define('CLINIC_ADDRESS', '73 Nyugan Road, Paliparan 1, Dasmariñas City, Cavite');
 define('CLINIC_EMAIL', 'admin@brdental.com');
 define('CLINIC_OPERATING_DAYS', 'Monday to Saturday');
-define('CLINIC_HOURS', '8:00 AM - 6:00 PM');
+define('CLINIC_HOURS', '8:00 AM - 5:00 PM');
 
 // Keep encryption keys out of source control. Production should provide these
 // through the server environment; XAMPP development can use the ignored local file.

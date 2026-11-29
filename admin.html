@@ -23,7 +23,7 @@
 <section id="view-admin-profile" class="page-view">
   <div class="page-header">
     <h1>My Profile</h1>
-    <p>Your master admin account details.</p>
+    <p>Your Super Admin account details.</p>
   </div>
   <div class="card form-card-narrow">
     <div class="form-group">
@@ -45,6 +45,10 @@
       <div class="form-group">
         <label for="admin-new-pass">New Password</label>
         <input type="password" id="admin-new-pass" required minlength="12" maxlength="72" autocomplete="new-password" placeholder="Minimum 12 characters">
+      </div>
+      <div class="form-group">
+        <label for="admin-confirm-pass">Confirm New Password</label>
+        <input type="password" id="admin-confirm-pass" required minlength="12" maxlength="72" autocomplete="new-password" placeholder="Re-enter new password">
       </div>
       <button type="submit" class="btn btn-primary">Update Password</button>
     </form>
@@ -72,7 +76,7 @@
             <div class="kpi-card">
               <span class="kpi-label">Active Dentists</span>
               <span id="kpi-active-dentists" class="kpi-num">1</span>
-              <span class="kpi-sub">Dr. Ma. Elena B. Retuerna</span>
+              <span class="kpi-sub" id="kpi-active-dentists-sub">On staff</span>
             </div>
             <div class="kpi-card">
               <span class="kpi-label">Pending Requests</span>
@@ -139,6 +143,7 @@
                 </tbody>
               </table>
             </div>
+            <nav id="admin-appointments-pagination" class="pagination mt-3" aria-label="Appointment pages"></nav>
           </div>
         </section>
 
@@ -331,6 +336,7 @@
                 </tbody>
               </table>
             </div>
+            <nav id="admin-records-pagination" class="pagination mt-3" aria-label="Record pages"></nav>
           </div>
         </section>
 
@@ -442,7 +448,7 @@
                 </div>
                 <div class="form-group">
                   <label for="sched-hours">Operating Hours</label>
-                  <input type="text" id="sched-hours" maxlength="100" required placeholder="8:00 AM - 6:00 PM">
+                  <input type="text" id="sched-hours" maxlength="100" required placeholder="8:00 AM - 5:00 PM">
                 </div>
                 <button type="submit" class="btn btn-primary">Save Operating Hours</button>
               </form>
@@ -480,7 +486,7 @@
             <div>
               <p class="section-kicker">ACCESS MANAGEMENT</p>
               <h1>Users &amp; Roles</h1>
-              <p>Review user and master admin responsibilities and create master admin accounts.</p>
+              <p>Review user and Super Admin responsibilities and manage staff accounts.</p>
             </div>
             <button type="button" class="btn btn-primary" id="btn-create-user">Create account</button>
           </div>
@@ -538,6 +544,7 @@
                 </tbody>
               </table>
             </div>
+            <nav id="admin-users-pagination" class="pagination mt-3" aria-label="Account pages"></nav>
           </section>
         </section>
       </main>

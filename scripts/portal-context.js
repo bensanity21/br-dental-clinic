@@ -12,6 +12,7 @@
 import { api, setCsrfToken } from './api.js?v=8';
 import { confirmModal, openModal, closeModal } from './modal.js?v=10';
 import { showToast } from './toast.js';
+import { setLanguage, t } from './i18n.js?v=6';
 
 /**
  * Shared, deliberately small context. Anything a feature module needs beyond
@@ -35,7 +36,7 @@ export function setContext(patch) {
 
 // Re-export the shared helpers so feature modules import from one place and
 // cannot drift onto different versions of api.js or modal.js.
-export { api, setCsrfToken, confirmModal, openModal, closeModal, showToast };
+export { api, setCsrfToken, confirmModal, openModal, closeModal, showToast, setLanguage, t };
 
 /**
  * Escape a value for safe interpolation into innerHTML.

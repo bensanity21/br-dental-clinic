@@ -3,8 +3,8 @@
 // Extracted from portal.js. Covers listing accounts, the create-account modal
 // and the archive page, which also deals in records rather than only users.
 
-import { api, showToast, openModal, escapeHtml } from '../portal-context.js';
-import { confirmModal } from '../portal-context.js';
+import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=3';
+import { confirmModal } from '../portal-context.js?v=3';
 
 const ROLE_LABELS = { 'super-admin': 'Super Admin', doctor: 'Dentist', patient: 'Patient' };
 let archivePage = 1;

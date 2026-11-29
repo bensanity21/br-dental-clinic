@@ -6,9 +6,15 @@ import { api, setCsrfToken } from './api.js?v=8';
 import { confirmModal, openModal, closeModal } from './modal.js?v=10';
 import { showToast } from './toast.js';
 import { setLanguage, t } from './i18n.js?v=6';
-import { renderReport, initReports } from './modules/reports.js?v=1';
-import { renderActivityLog, initActivityLog } from './modules/activity.js?v=1';
-import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=1';
+import { renderReport, initReports } from './modules/reports.js?v=2';
+import { renderActivityLog, initActivityLog } from './modules/activity.js?v=2';
+import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=2';
+import { renderAdminRecords, initRecords } from './modules/records.js?v=2';
+import { renderAdminDentists, initAvailability } from './modules/availability.js?v=2';
+import {
+  renderPatientProfile, renderPatientSettings, initProfile,
+  profileFormIsDirty, resetProfileEdit,
+} from './modules/profile.js?v=2';
 
 let currentUser = null;
 let role = '';
@@ -29,10 +35,7 @@ const SERVICE_PAGE_SIZE = 8;
 let knownNotificationIds = null;
 let notificationsRequestInFlight = false;
 let lastNotificationSnapshot = null;
-let patientProfileData = null;
-let patientProfileBaseline = null;
 let adminApptPage = 1;
-let adminRecordsPage = 1;
 
 async function loadSession() {
   const res = await api.get('auth/me.php');
@@ -64,9 +67,7 @@ const el = {
   bookServiceSelect: document.getElementById('book-service'),
   bookDentistField: document.getElementById('book-dentist'),
   patientAppointmentsTbody: document.getElementById('patient-appointments-tbody'),
-  bookingForm: document.getElementById('booking-form'),
   patientProfileForm: document.getElementById('patient-profile-form'),
-  changePasswordForm: document.getElementById('change-password-form'),
   adminTodayTbody: document.getElementById('admin-today-tbody'),
   adminAppointmentsTbody: document.getElementById('admin-appointments-tbody'),
   adminAppointmentFilter: document.getElementById('admin-apt-filter'),
@@ -77,8 +78,6 @@ const el = {
   kpiTodayAppointments: document.getElementById('kpi-today-appointments'),
   kpiActiveDentists: document.getElementById('kpi-active-dentists'),
   kpiPendingRequests: document.getElementById('kpi-pending-requests'),
-  modalBackdrop: document.getElementById('modal-backdrop'),
-  toastContainer: document.getElementById('toast-container'),
 };
 
 async function initApp() {
@@ -1048,107 +1047,6 @@ async function openServiceForm(service = null) {
   await renderServices();
 }
 
-async function renderAdminRecords() {
-  const res = await api.get('records/mine.php?page=' + adminRecordsPage + '&limit=50');
-  if (!res.success) { showToast('Failed to load records.', 'error'); return; }
-  const records = res.data || [];
-  const pagination = res.pagination || res.meta?.pagination || null;
-  if (el.adminRecordsTbody) {
-    if (records.length === 0) { el.adminRecordsTbody.innerHTML = '<tr><td colspan="7" class="empty-cell">No clinical records.</td></tr>'; }
-    else { el.adminRecordsTbody.innerHTML = records.map((r) => (
-      '<tr>' +
-      '<td>' + escapeHtml(r.record_date || '') + '</td>' +
-      '<td><strong>' + escapeHtml(r.patient_name || '') + '</strong></td>' +
-      '<td class="record-time-cell">' + escapeHtml(formatRecordTime(r.record_time)) + '</td>' +
-      '<td>' + escapeHtml(r.treatment_procedure || '') + '</td>' +
-      '<td class="record-contact-cell">' + escapeHtml(r.patient_contact || '—') + '</td>' +
-      '<td>' + escapeHtml(r.dentist_name || '') + '</td>' +
-      '<td class="record-actions-cell">' +
-        (r.status === 'Completed'
-          ? '<span class="record-completed" role="status" aria-label="Completed" title="Completed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg></span>'
-          : '<button type="button" class="icon-action-button icon-action-success" data-record-action="complete" data-record-id="' + Number(r.id) + '" aria-label="Mark record complete" title="Mark complete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg></button>') +
-        '<button type="button" class="icon-action-button icon-action-danger" data-record-action="archive" data-record-id="' + Number(r.id) + '" aria-label="Archive dental record" title="Move to archive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-.9 14H5.9L5 6m4 4v6m6-6v6"></path></svg></button>' +
-      '</td>' +
-      '</tr>'
-    )).join(''); }
-  }
-  renderPaginationNav(document.getElementById('admin-records-pagination'), pagination, (page) => {
-    adminRecordsPage = page;
-    renderAdminRecords();
-  });
-}
-
-function formatRecordTime(value) {
-  const match = String(value || '').match(/^(\d{1,2}):(\d{2})/);
-  if (!match) return '—';
-  const hour = Number(match[1]);
-  if (hour < 0 || hour > 23) return '—';
-  return (hour % 12 || 12) + ':' + match[2] + ' ' + (hour < 12 ? 'AM' : 'PM');
-}
-
-if (document.getElementById('btn-modal-record')) {
-  document.getElementById('btn-modal-record').addEventListener('click', async () => {
-    const [servicesRes, dentistsRes] = await Promise.all([
-      api.get('services/list.php'),
-      api.get('dentists/list.php'),
-    ]);
-    if (!servicesRes.success || !dentistsRes.success) {
-      showToast('Could not load services or doctors for the clinical record form.', 'error');
-      return;
-    }
-    const services = servicesRes.data || [];
-    const allDentists = dentistsRes.data || [];
-    const dentists = role === 'doctor' && dentistInfo
-      ? allDentists.filter((dentist) => Number(dentist.id) === Number(dentistInfo.id))
-      : allDentists;
-    if (!services.length || !dentists.length) {
-      showToast(!services.length ? 'Add a service before creating a clinical record.' : 'Add an attending doctor before creating a clinical record.', 'error');
-      return;
-    }
-    const serviceOptions = services.map((service) => '<option value="' + Number(service.id) + '">' + escapeHtml(service.service_name) + '</option>').join('');
-    const dentistOptions = dentists.map((dentist) => '<option value="' + Number(dentist.id) + '"' + (role === 'doctor' && Number(dentist.id) === Number(dentistInfo?.id) ? ' selected' : '') + '>' + escapeHtml(dentist.full_name) + (dentist.specialization ? ' (' + escapeHtml(dentist.specialization) + ')' : '') + '</option>').join('');
-    const now = new Date();
-    const localToday = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
-    const modalResult = openModal('Add Clinical Record',
-      '<form id="form-add-record">' +
-      '<div class="form-group"><label for="m-rec-patient-name">Patient Name <span class="required-mark">*</span></label><input type="text" id="m-rec-patient-name" maxlength="255" autocomplete="name" required placeholder="Enter patient name"></div>' +
-      '<div class="form-group"><label for="m-rec-contact">Contact Number <span class="required-mark">*</span></label><input type="tel" id="m-rec-contact" maxlength="40" autocomplete="tel" required placeholder="Patient contact number"></div>' +
-      '<div class="form-group"><label for="m-rec-service">Service <span class="required-mark">*</span></label><select id="m-rec-service" required><option value="">-- Choose a Service --</option>' + serviceOptions + '</select></div>' +
-      '<div class="form-group"><label for="m-rec-dentist">Attending Doctor <span class="required-mark">*</span></label><select id="m-rec-dentist" required' + (role === 'doctor' ? ' disabled' : '') + '><option value="">-- Choose a Doctor --</option>' + dentistOptions + '</select></div>' +
-      '<div class="grid-2col"><div class="form-group"><label for="m-rec-date">Date <span class="required-mark">*</span></label><input type="date" id="m-rec-date" value="' + localToday + '" required></div>' +
-      '<div class="form-group"><label for="m-rec-time">Time <span class="required-mark">*</span></label><input type="time" id="m-rec-time" required></div></div>' +
-      '</form>',
-      [ { text: 'Cancel', class: 'btn-outline', value: false }, { text: 'Save Record', class: 'btn-primary', value: true } ]);
-    const recordForm = document.getElementById('form-add-record');
-    const saveRecordButton = document.querySelector('#modal-footer .btn-primary');
-    saveRecordButton?.addEventListener('click', (event) => {
-      if (!recordForm.reportValidity()) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      }
-    }, true);
-    const confirmed = await modalResult;
-    if (!confirmed) return;
-    const patientName = document.getElementById('m-rec-patient-name').value.trim();
-    const contact = document.getElementById('m-rec-contact').value.trim();
-    const serviceId = document.getElementById('m-rec-service').value;
-    const dentistId = document.getElementById('m-rec-dentist').value || dentistInfo?.id;
-    const date = document.getElementById('m-rec-date').value;
-    const time = document.getElementById('m-rec-time').value;
-    if (!patientName || !contact || !serviceId || !dentistId || !date || !time) { showToast('Please complete the patient name, contact number, service, doctor, date, and time fields.', 'error'); return; }
-    const res = await api.post('records/add.php', {
-      patient_name: patientName,
-      dentist_id: parseInt(dentistId),
-      service_id: parseInt(serviceId),
-      patient_contact: contact,
-      record_date: date,
-      record_time: time,
-    });
-    if (res.success) { showToast('Clinical record added.'); closeModal(); await renderAdminRecords(); await renderPatientRecords(); }
-    else { showToast(res.message || 'Failed to add record.', 'error'); }
-  });
-}
-
 async function renderNotifications() {
   if (notificationsRequestInFlight) return;
   notificationsRequestInFlight = true;
@@ -1326,153 +1224,6 @@ profileTables.forEach((table) => table.addEventListener('click', (event) => {
 }));
 async function renderAdminServices() { await renderServices(); }
 
-// ---------- Dentist availability -----------------------------------------
-const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-// Dentist availability state for the page currently open.
-let availabilityState = { dentistId: null, days: [], daysOff: [], clinicHours: { start_minute: 480, end_minute: 1020 } };
-
-/** minutes from midnight -> "HH:MM" for <input type="time"> */
-function minutesToTime(minutes) {
-  const m = Math.max(0, Math.min(1439, Number(minutes) || 0));
-  return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-}
-
-/** "HH:MM" from <input type="time"> -> minutes from midnight */
-function timeToMinutes(value) {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(String(value || ''));
-  if (!match) return null;
-  return Number(match[1]) * 60 + Number(match[2]);
-}
-
-function renderAvailabilityDays() {
-  const container = document.getElementById('availability-days');
-  if (!container) return;
-
-  container.innerHTML = WEEKDAY_NAMES.map((name, index) => {
-    const weekday = index + 1;
-    const row = availabilityState.days.find((d) => Number(d.weekday) === weekday);
-    const enabled = Boolean(row);
-    const start = row ? Number(row.start_minute) : availabilityState.clinicHours.start_minute;
-    const end = row ? Number(row.end_minute) : availabilityState.clinicHours.end_minute;
-    return '<div class="availability-row' + (enabled ? '' : ' is-off') + '" data-weekday="' + weekday + '">' +
-      '<label class="availability-toggle">' +
-        '<input type="checkbox" data-avail-toggle="' + weekday + '"' + (enabled ? ' checked' : '') + '>' +
-        '<span>' + name + '</span>' +
-      '</label>' +
-      '<div class="availability-times">' +
-        '<input type="time" data-avail-start="' + weekday + '" value="' + minutesToTime(start) + '" aria-label="' + name + ' start time"' + (enabled ? '' : ' disabled') + '>' +
-        '<span class="availability-dash">to</span>' +
-        '<input type="time" data-avail-end="' + weekday + '" value="' + minutesToTime(end) + '" aria-label="' + name + ' end time"' + (enabled ? '' : ' disabled') + '>' +
-      '</div>' +
-    '</div>';
-  }).join('');
-}
-
-function renderDaysOff() {
-  const tbody = document.getElementById('days-off-tbody');
-  if (!tbody) return;
-  if (!availabilityState.daysOff.length) {
-    tbody.innerHTML = '<tr><td colspan="3" class="empty-cell">No days off scheduled.</td></tr>';
-    return;
-  }
-  tbody.innerHTML = availabilityState.daysOff
-    .slice()
-    .sort((a, b) => String(a.off_date).localeCompare(String(b.off_date)))
-    .map((row) => '<tr>' +
-      '<td>' + escapeHtml(row.off_date) + '</td>' +
-      '<td>' + escapeHtml(row.reason || '—') + '</td>' +
-      '<td><button type="button" class="btn btn-sm btn-outline" data-remove-day-off="' + escapeHtml(row.off_date) + '">Remove</button></td>' +
-      '</tr>').join('');
-}
-
-/** Pull the current form values into availabilityState.days. */
-function collectAvailabilityFromForm() {
-  const days = [];
-  WEEKDAY_NAMES.forEach((_, index) => {
-    const weekday = index + 1;
-    const toggle = document.querySelector('[data-avail-toggle="' + weekday + '"]');
-    if (!toggle || !toggle.checked) return;
-    const start = timeToMinutes(document.querySelector('[data-avail-start="' + weekday + '"]')?.value);
-    const end = timeToMinutes(document.querySelector('[data-avail-end="' + weekday + '"]')?.value);
-    days.push({ weekday, start_minute: start, end_minute: end });
-  });
-  return days;
-}
-
-/** Apply an availability payload to the page. */
-function applyAvailabilityData(data) {
-  availabilityState.dentistId = data.dentist_id || availabilityState.dentistId;
-  availabilityState.days = data.availability || [];
-  availabilityState.daysOff = data.days_off || [];
-  availabilityState.clinicHours = data.clinic_hours || { start_minute: 480, end_minute: 1020 };
-
-  const hint = document.getElementById('avail-dentist-hint');
-  if (hint) {
-    hint.textContent = availabilityState.days.length
-      ? 'Clinic hours are ' + minutesToTime(availabilityState.clinicHours.start_minute) +
-        ' to ' + minutesToTime(availabilityState.clinicHours.end_minute) + '.'
-      : 'No hours configured yet, so this dentist follows the clinic schedule.';
-  }
-  renderAvailabilityDays();
-  renderDaysOff();
-}
-
-async function loadDentistAvailability(dentistId) {
-  availabilityState.dentistId = dentistId ? Number(dentistId) : null;
-  const hint = document.getElementById('avail-dentist-hint');
-
-  if (!availabilityState.dentistId) {
-    availabilityState.days = [];
-    availabilityState.daysOff = [];
-    renderAvailabilityDays();
-    renderDaysOff();
-    return;
-  }
-
-  const res = await api.get('dentists/availability.php?dentist_id=' + encodeURIComponent(availabilityState.dentistId));
-  if (!res.success) {
-    if (hint) hint.textContent = res.message || 'Could not load availability.';
-    showToast(res.message || 'Could not load availability.', 'error');
-    return;
-  }
-  applyAvailabilityData(res.data);
-}
-
-async function renderAdminDentists() {
-  const select = document.getElementById('avail-dentist-select');
-  if (!select) return;
-
-  // A dentist has exactly one calendar: their own. Hide the picker entirely.
-  if (role === 'doctor') {
-    const pickerCard = select.closest('.card');
-    if (pickerCard) pickerCard.classList.add('hidden');
-    const res = await api.get('dentists/availability.php');
-    if (!res.success) {
-      showToast(res.message || 'Could not load your availability.', 'error');
-      return;
-    }
-    applyAvailabilityData(res.data);
-    return;
-  }
-
-  const res = await api.get('dentists/list.php');
-  if (!res.success) { showToast(res.message || 'Could not load dentists.', 'error'); return; }
-  const dentists = res.data || [];
-  if (!dentists.length) {
-    select.innerHTML = '<option value="">No dentists registered yet</option>';
-    return;
-  }
-
-  const previous = availabilityState.dentistId;
-  select.innerHTML = dentists
-    .map((d) => '<option value="' + Number(d.id) + '">' + escapeHtml(d.full_name) + '</option>')
-    .join('');
-
-  // Keep the dentist the admin was looking at, otherwise show the first one.
-  const keep = previous && dentists.some((d) => Number(d.id) === Number(previous));
-  select.value = String(keep ? previous : Number(dentists[0].id));
-  await loadDentistAvailability(select.value);
-}
 // ---------- Activity log -------------------------------------------------
 async function renderAdminReports() {
   // Default the range to the current month so the page is never blank.
@@ -1564,320 +1315,6 @@ async function submitAdminIp(address, label) {
 }
 // The dentists page is rendered by the availability manager above, which
 // loads the dentist list and then that dentist's working hours.
-
-function setProfileError(message) {
-  const nameError = document.getElementById('profile-name-error');
-  const phoneError = document.getElementById('profile-phone-error');
-  if (nameError) nameError.textContent = message?.field === 'name' ? message.text : '';
-  if (phoneError) phoneError.textContent = message?.field === 'phone' ? message.text : '';
-  document.getElementById('profile-fullname')?.setAttribute('aria-invalid', String(message?.field === 'name'));
-  document.getElementById('profile-phone')?.setAttribute('aria-invalid', String(message?.field === 'phone'));
-}
-
-function profileFormIsDirty() {
-  if (!patientProfileBaseline || !el.patientProfileForm) return false;
-  return document.getElementById('profile-fullname')?.value.trim() !== patientProfileBaseline.full_name
-    || document.getElementById('profile-phone')?.value.trim() !== (patientProfileBaseline.phone_number || '')
-    || (document.getElementById('profile-emergency')?.value || '').trim() !== (patientProfileBaseline.emergency_contact || '')
-    || (document.getElementById('profile-address')?.value || '').trim() !== (patientProfileBaseline.home_address || '')
-    || (document.getElementById('profile-dob')?.value || '').trim() !== (patientProfileBaseline.date_of_birth || '');
-}
-
-function resetProfileEdit() {
-  if (!patientProfileData || !el.patientProfileForm) return;
-  document.getElementById('profile-fullname').value = patientProfileData.full_name || '';
-  document.getElementById('profile-phone').value = patientProfileData.phone_number || '';
-  const emergencyField = document.getElementById('profile-emergency');
-  if (emergencyField) emergencyField.value = patientProfileData.emergency_contact || '';
-  const addressField = document.getElementById('profile-address');
-  if (addressField) addressField.value = patientProfileData.home_address || '';
-  const dobField = document.getElementById('profile-dob');
-  if (dobField) dobField.value = patientProfileData.date_of_birth || '';
-  setProfileError(null);
-  el.patientProfileForm.classList.add('hidden');
-  document.getElementById('patient-profile-readonly')?.classList.remove('hidden');
-  document.getElementById('profile-edit-button').classList.remove('hidden');
-  document.getElementById('profile-readonly-hint').textContent = 'View only';
-  patientProfileBaseline = {
-    full_name: patientProfileData.full_name || '',
-    phone_number: patientProfileData.phone_number || '',
-    emergency_contact: patientProfileData.emergency_contact || '',
-    home_address: patientProfileData.home_address || '',
-    date_of_birth: patientProfileData.date_of_birth || '',
-  };
-}
-
-function formatPatientDate(value) {
-  if (!value) return 'Not available';
-  const date = new Date(String(value).slice(0, 10) + 'T00:00:00');
-  return Number.isNaN(date.getTime()) ? 'Not available' : new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' }).format(date);
-}
-
-function displayPatientProfile(profile) {
-  patientProfileData = profile;
-  const name = profile.full_name || 'Patient';
-  document.getElementById('patient-profile-name').textContent = name;
-  document.getElementById('patient-profile-avatar').textContent = name.split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join('').toUpperCase();
-  document.getElementById('patient-profile-id').textContent = '#' + String(profile.id);
-  document.getElementById('profile-display-name').textContent = name;
-  document.getElementById('profile-display-email').textContent = profile.email || 'Not provided';
-  document.getElementById('profile-display-phone').textContent = profile.phone_number || 'Not provided';
-  document.getElementById('profile-display-emergency-name').textContent = profile.emergency_contact || 'Not provided';
-  document.getElementById('profile-display-emergency-phone').textContent = profile.emergency_contact ? 'See above' : 'Not provided';
-  document.getElementById('profile-display-address').textContent = profile.home_address || 'Not provided';
-  const dobDisplay = document.getElementById('profile-display-dob');
-  if (dobDisplay) {
-    if (profile.date_of_birth) {
-      const born = new Date(profile.date_of_birth + 'T00:00:00');
-      const age = Math.floor((Date.now() - born.getTime()) / 31557600000);
-      dobDisplay.textContent = formatPatientDate(profile.date_of_birth) + (Number.isFinite(age) && age >= 0 ? ' · ' + age + ' years old' : '');
-    } else {
-      dobDisplay.textContent = 'Not provided';
-    }
-  }
-  document.getElementById('profile-display-created').textContent = formatPatientDate(profile.created_at);
-  document.getElementById('profile-completed-count').textContent = String(Number(profile.completed_appointments) || 0);
-  const next = profile.next_appointment;
-  document.getElementById('profile-next-appointment').textContent = next
-    ? formatPatientDate(next.appointment_date) + ' · ' + (next.time_slot || '')
-    : 'No upcoming appointment';
-  document.getElementById('profile-next-service').textContent = next ? (next.service_name + ' · ' + next.status) : '';
-  document.getElementById('profile-fullname').value = name;
-  document.getElementById('profile-email').value = profile.email || '';
-  document.getElementById('profile-phone').value = profile.phone_number || '';
-  const emergencyInput = document.getElementById('profile-emergency');
-  if (emergencyInput) emergencyInput.value = profile.emergency_contact || '';
-  const addressInput = document.getElementById('profile-address');
-  if (addressInput) addressInput.value = profile.home_address || '';
-  const dobInput = document.getElementById('profile-dob');
-  if (dobInput) dobInput.value = profile.date_of_birth || '';
-  document.getElementById('settings-account-email').value = profile.email || '';
-  currentUser.full_name = name;
-  currentUser.email = profile.email || currentUser.email;
-  document.querySelector('#profile-dropdown-panel .profile-dropdown-identity strong')?.replaceChildren(document.createTextNode(name));
-  const menuName = document.querySelector('#btn-profile-toggle .profile-menu-name');
-  if (menuName) menuName.textContent = name;
-  resetProfileEdit();
-}
-
-async function renderPatientProfile() {
-  const state = document.getElementById('patient-profile-state');
-  const content = document.getElementById('patient-profile-content');
-  const error = document.getElementById('patient-profile-error');
-  state?.classList.remove('hidden');
-  if (state) state.textContent = 'Loading your profile…';
-  content?.classList.add('hidden');
-  error?.classList.add('hidden');
-  const res = await api.get('auth/profile.php');
-  if (!res.success || !res.data) {
-    state?.classList.add('hidden');
-    error?.classList.remove('hidden');
-    return;
-  }
-  displayPatientProfile(res.data);
-  state?.classList.add('hidden');
-  content?.classList.remove('hidden');
-  renderProfileHistory();
-  const edit = document.getElementById('profile-edit-button');
-  if (edit) edit.disabled = false;
-}
-
-async function renderProfileHistory() {
-  const tbody = document.getElementById('profile-history-tbody');
-  if (!tbody) return;
-  const res = await api.get('appointments/mine.php');
-  if (!res.success) { tbody.innerHTML = '<tr><td colspan="4" class="empty-cell">Failed to load appointments.</td></tr>'; return; }
-  const rows = (res.data || []).slice(0, 5);
-  tbody.innerHTML = rows.length ? rows.map((a) => {
-    const status = a.status || 'Pending';
-    return '<tr><td>' + escapeHtml(formatPatientDate(a.appointment_date)) + '</td>' +
-      '<td>' + escapeHtml(a.service_name || '') + '</td>' +
-      '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
-      '<td><span class="status-tag status-' + escapeHtml(status.toLowerCase()) + '">' + escapeHtml(status) + '</span></td></tr>';
-  }).join('') : '<tr><td colspan="4" class="empty-cell">No appointments found.</td></tr>';
-}
-
-async function renderPatientSettings() {
-  const state = document.getElementById('patient-settings-state');
-  const content = document.getElementById('patient-settings-content');
-  const error = document.getElementById('patient-settings-error');
-  state?.classList.remove('hidden');
-  if (state) state.textContent = 'Loading your settings…';
-  content?.classList.add('hidden');
-  error?.classList.add('hidden');
-  const [profileRes, preferenceRes, languageRes] = await Promise.all([
-    api.get('auth/profile.php'),
-    api.get('preferences/notifications.php'),
-    api.get('preferences/language.php'),
-  ]);
-  if (!profileRes.success || !preferenceRes.success) {
-    state?.classList.add('hidden');
-    error?.classList.remove('hidden');
-    return;
-  }
-  document.getElementById('settings-account-email').value = profileRes.data.email || '';
-  const toggle = document.getElementById('patient-inapp-notifications');
-  if (toggle) toggle.checked = Boolean(preferenceRes.data.in_app_enabled);
-  const languageSelect = document.getElementById('patient-language-select');
-  if (languageSelect) languageSelect.value = languageRes.success ? languageRes.data.language_preference : 'en';
-  state?.classList.add('hidden');
-  content?.classList.remove('hidden');
-}
-
-if (document.getElementById('profile-edit-button')) {
-  document.getElementById('profile-edit-button').addEventListener('click', () => {
-    patientProfileBaseline = { full_name: patientProfileData?.full_name || '', phone_number: patientProfileData?.phone_number || '' };
-    document.getElementById('patient-profile-readonly')?.classList.add('hidden');
-    el.patientProfileForm?.classList.remove('hidden');
-    document.getElementById('profile-edit-button').classList.add('hidden');
-    document.getElementById('profile-readonly-hint').textContent = 'Editing';
-    document.getElementById('profile-fullname')?.focus();
-  });
-}
-
-if (el.patientProfileForm) {
-  el.patientProfileForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (!el.patientProfileForm.reportValidity()) return;
-    const fullName = document.getElementById('profile-fullname').value.trim();
-    const phone = document.getElementById('profile-phone').value.trim();
-    const emergencyContact = (document.getElementById('profile-emergency')?.value || '').trim();
-    const homeAddress = (document.getElementById('profile-address')?.value || '').trim();
-    const dateOfBirth = (document.getElementById('profile-dob')?.value || '').trim();
-    setProfileError(null);
-    if (fullName.length < 2 || fullName.length > 100) { setProfileError({ field: 'name', text: 'Enter a name between 2 and 100 characters.' }); document.getElementById('profile-fullname').focus(); return; }
-    if (phone && !/^\+?[0-9 ()\-\.]{7,20}$/.test(phone)) { setProfileError({ field: 'phone', text: 'Enter a valid phone number.' }); document.getElementById('profile-phone').focus(); return; }
-    if (emergencyContact.length > 150) { showToast('The emergency contact must be 150 characters or fewer.', 'error'); return; }
-    if (homeAddress.length > 255) { showToast('The address must be 255 characters or fewer.', 'error'); return; }
-    if (dateOfBirth) {
-      const parsed = new Date(dateOfBirth + 'T00:00:00');
-      if (Number.isNaN(parsed.getTime()) || parsed > new Date()) {
-        showToast('Enter a date of birth that is not in the future.', 'error');
-        return;
-      }
-    }
-    const confirmed = await confirmModal({ title: 'Save Profile Changes', message: 'Save these changes to your profile?' });
-    if (!confirmed) return;
-    const save = document.getElementById('profile-save-button');
-    save.disabled = true;
-    const res = await api.patch('auth/profile.php', {
-      full_name: fullName,
-      phone_number: phone,
-      emergency_contact: emergencyContact,
-      home_address: homeAddress,
-      date_of_birth: dateOfBirth,
-    });
-    save.disabled = false;
-    if (!res.success) { showToast(res.message || 'Profile update failed.', 'error'); return; }
-    patientProfileData.full_name = res.data.full_name;
-    patientProfileData.phone_number = res.data.phone_number;
-    patientProfileData.emergency_contact = res.data.emergency_contact;
-    patientProfileData.home_address = res.data.home_address;
-    patientProfileData.date_of_birth = res.data.date_of_birth;
-    displayPatientProfile(patientProfileData);
-    showToast('Profile updated successfully.');
-  });
-  document.getElementById('profile-cancel-button')?.addEventListener('click', async () => {
-    if (profileFormIsDirty()) {
-      const discard = await confirmModal({ title: 'Discard Profile Changes?', message: 'Discard your unsaved profile changes?', danger: true });
-      if (!discard) return;
-    }
-    resetProfileEdit();
-  });
-}
-
-if (document.getElementById('profile-retry-button')) document.getElementById('profile-retry-button').addEventListener('click', renderPatientProfile);
-if (document.getElementById('settings-retry-button')) document.getElementById('settings-retry-button').addEventListener('click', renderPatientSettings);
-
-if (document.getElementById('language-preference-form')) {
-  document.getElementById('language-preference-form').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const select = document.getElementById('patient-language-select');
-    const saveButton = document.getElementById('language-preference-submit');
-    const status = document.getElementById('language-preference-status');
-    const language = select?.value;
-    if (!['en', 'fil'].includes(language)) {
-      if (status) status.textContent = 'Choose a valid language.';
-      return;
-    }
-    if (saveButton) saveButton.disabled = true;
-    if (status) status.textContent = 'Saving…';
-    const result = await api.patch('preferences/language.php', { language_preference: language });
-    if (saveButton) saveButton.disabled = false;
-    if (!result.success) {
-      if (status) status.textContent = 'Could not save your language preference. Please try again.';
-      showToast(result.message || 'Could not save your language preference. Please try again.', 'error');
-      return;
-    }
-    setLanguage(result.data.language_preference);
-    if (status) status.textContent = 'Language preference saved.';
-    showToast('Language preference saved.');
-  });
-}
-
-if (document.getElementById('patient-inapp-notifications')) {
-  document.getElementById('patient-inapp-notifications').addEventListener('change', async (event) => {
-    const toggle = event.currentTarget;
-    const requested = toggle.checked;
-    toggle.disabled = true;
-    const status = document.getElementById('notification-preference-status');
-    if (status) status.textContent = 'Saving…';
-    const result = await api.patch('preferences/notifications.php', { in_app_enabled: requested });
-    toggle.disabled = false;
-    if (!result.success) {
-      toggle.checked = !requested;
-      if (status) status.textContent = 'Could not save this preference. Your previous setting is still active.';
-      showToast(result.message || 'Could not save notification settings.', 'error');
-      return;
-    }
-    if (status) status.textContent = 'Preference saved.';
-    showToast('Notification preference saved.');
-  });
-}
-
-if (document.getElementById('change-password-form')) {
-  const passwordForm = document.getElementById('change-password-form');
-  passwordForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (!passwordForm.reportValidity()) return;
-    const currentPassword = document.getElementById('curr-password').value;
-    const newPassword = document.getElementById('new-password').value;
-    const confirmPassword = document.getElementById('confirm-new-password').value;
-    if (newPassword.length < 12 || newPassword.length > 72) { showToast('New password must be between 12 and 72 characters.', 'error'); return; }
-    if (newPassword !== confirmPassword) { showToast('The new passwords do not match.', 'error'); document.getElementById('confirm-new-password').focus(); return; }
-    if (newPassword === currentPassword) { showToast('Choose a new password different from your current password.', 'error'); return; }
-    const confirmed = await confirmModal({ title: 'Change Password', message: 'Change your account password?' });
-    if (!confirmed) return;
-    const submit = document.getElementById('settings-password-submit');
-    submit.disabled = true;
-    const res = await api.post('auth/password.php', { current_password: currentPassword, new_password: newPassword, confirm_password: confirmPassword });
-    submit.disabled = false;
-    if (res.success) { showToast('Password changed successfully.'); passwordForm.reset(); }
-    else showToast(res.message || 'Password change failed.', 'error');
-  });
-}
-
-if (document.getElementById('admin-pass-change-form')) {
-  const adminPasswordForm = document.getElementById('admin-pass-change-form');
-  adminPasswordForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const currentPassword = document.getElementById('admin-curr-pass').value;
-    const newPassword = document.getElementById('admin-new-pass').value;
-    const confirmPassword = document.getElementById('admin-confirm-pass')?.value || '';
-    if (newPassword.length < 12) { showToast('New password must be at least 12 characters.', 'error'); return; }
-    if (newPassword !== confirmPassword) { showToast('The new passwords do not match.', 'error'); document.getElementById('admin-confirm-pass')?.focus(); return; }
-    if (newPassword === currentPassword) { showToast('Choose a new password different from your current password.', 'error'); return; }
-    const confirmed = await confirmModal({ title: 'Change Password', message: 'Change your account password?' });
-    if (!confirmed) return;
-    const res = await api.post('auth/password.php', { current_password: currentPassword, new_password: newPassword, confirm_password: confirmPassword });
-    if (res.success) {
-      showToast('Password changed.');
-      adminPasswordForm.reset();
-    } else {
-      showToast(res.message || 'Password change failed.', 'error');
-    }
-  });
-}
 
 function bindEvents() {
   // The navigation is injected after this module loads, so resolve its controls now.
@@ -2014,6 +1451,18 @@ function bindEvents() {
   });
   // Reports buttons are wired by modules/reports.js.
   initReports();
+  // The Dental Record page lives in modules/records.js.
+  initRecords({ role, dentistInfo });
+  // Availability (weekly hours + days off) lives in modules/availability.js.
+  initAvailability({ getRole: () => role });
+  // Profile + settings pages live in modules/profile.js.
+  initProfile({
+    getRole: () => role,
+    onUserUpdated: (user) => {
+      currentUser.full_name = user.full_name;
+      if (user.email) currentUser.email = user.email;
+    },
+  });
   const printReportButton = document.getElementById('btn-print-report');
   if (printReportButton) printReportButton.addEventListener('click', () => {
     // Printing is a view action; confirm first like every other action.
@@ -2072,116 +1521,6 @@ function bindEvents() {
   // Activity log wiring lives in modules/activity.js.
   initActivityLog();
 
-  // ---- Dentist availability page ----
-  const availSelect = document.getElementById('avail-dentist-select');
-  if (availSelect) availSelect.addEventListener('change', () => loadDentistAvailability(availSelect.value));
-
-  const availDays = document.getElementById('availability-days');
-  if (availDays) {
-    // Toggling a weekday enables or disables its two time inputs.
-    availDays.addEventListener('change', (event) => {
-      const toggle = event.target.closest('[data-avail-toggle]');
-      if (!toggle) return;
-      const weekday = toggle.getAttribute('data-avail-toggle');
-      const row = toggle.closest('.availability-row');
-      row?.classList.toggle('is-off', !toggle.checked);
-      document.querySelectorAll('[data-avail-start="' + weekday + '"], [data-avail-end="' + weekday + '"]')
-        .forEach((input) => { input.disabled = !toggle.checked; });
-    });
-  }
-
-  document.getElementById('btn-apply-clinic-hours')?.addEventListener('click', () => {
-    const { start_minute, end_minute } = availabilityState.clinicHours;
-    document.querySelectorAll('[data-avail-toggle]').forEach((toggle) => {
-      toggle.checked = true;
-      const weekday = toggle.getAttribute('data-avail-toggle');
-      toggle.closest('.availability-row')?.classList.remove('is-off');
-      const startInput = document.querySelector('[data-avail-start="' + weekday + '"]');
-      const endInput = document.querySelector('[data-avail-end="' + weekday + '"]');
-      if (startInput) { startInput.disabled = false; startInput.value = minutesToTime(start_minute); }
-      if (endInput) { endInput.disabled = false; endInput.value = minutesToTime(end_minute); }
-    });
-    showToast('Clinic hours copied to every day.');
-  });
-
-  document.getElementById('btn-add-day-off')?.addEventListener('click', () => {
-    const dateField = document.getElementById('day-off-date');
-    const reasonField = document.getElementById('day-off-reason');
-    const offDate = dateField?.value || '';
-    if (!offDate) { showToast('Choose the date to take off.', 'error'); return; }
-    if (availabilityState.daysOff.some((row) => row.off_date === offDate)) {
-      showToast('That date is already listed as a day off.', 'error');
-      return;
-    }
-    availabilityState.daysOff.push({ off_date: offDate, reason: (reasonField?.value || '').trim() || null });
-    renderDaysOff();
-    if (dateField) dateField.value = '';
-    if (reasonField) reasonField.value = '';
-  });
-
-  const daysOffTbody = document.getElementById('days-off-tbody');
-  if (daysOffTbody) {
-    daysOffTbody.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-remove-day-off]');
-      if (!button) return;
-      const offDate = button.getAttribute('data-remove-day-off');
-      availabilityState.daysOff = availabilityState.daysOff.filter((row) => row.off_date !== offDate);
-      renderDaysOff();
-    });
-  }
-
-  const availabilityForm = document.getElementById('availability-form');
-  if (availabilityForm) {
-    availabilityForm.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      if (!availabilityState.dentistId) { showToast('Choose a dentist first.', 'error'); return; }
-
-      const days = collectAvailabilityFromForm();
-      // Validate the same rules the API enforces, so the error is immediate.
-      for (const day of days) {
-        const name = WEEKDAY_NAMES[day.weekday - 1];
-        if (day.start_minute === null || day.end_minute === null) {
-          showToast('Enter both times for ' + name + '.', 'error');
-          return;
-        }
-        if (day.end_minute <= day.start_minute) {
-          showToast(name + ': the end time must be after the start time.', 'error');
-          return;
-        }
-        if (day.end_minute - day.start_minute < 60) {
-          showToast(name + ': working hours must be at least 60 minutes.', 'error');
-          return;
-        }
-      }
-
-      const confirmed = await confirmModal({
-        title: 'Save availability?',
-        message: 'This changes which appointment slots patients can book for this dentist.',
-      });
-      if (!confirmed) return;
-
-      const button = document.getElementById('btn-save-availability');
-      if (button) button.disabled = true;
-      try {
-        const res = await api.patch('dentists/availability.php', {
-          dentist_id: availabilityState.dentistId,
-          availability: days,
-          days_off: availabilityState.daysOff.map((row) => ({
-            off_date: row.off_date,
-            reason: row.reason || '',
-          })),
-        });
-        if (!res.success) {
-          showToast(res.message || 'Could not save availability.', 'error');
-          return;
-        }
-        showToast('Availability saved.');
-        await loadDentistAvailability(availabilityState.dentistId);
-      } finally {
-        if (button) button.disabled = false;
-      }
-    });
-  }
   if (scheduleForm) scheduleForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const operating_days = document.getElementById('sched-days').value.trim();

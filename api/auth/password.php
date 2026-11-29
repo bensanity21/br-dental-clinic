@@ -40,11 +40,10 @@ $hash = password_hash($newPassword, PASSWORD_DEFAULT);
 $pdo->prepare('UPDATE users SET password_hash = ?, password_changed_at = NOW() WHERE id = ?')
     ->execute([$hash, $user['id']]);
 
-// Align this session's epoch with the exact DB timestamp so the current
-// session is never locked out by clock skew between PHP and MySQL.
-$stmt = $pdo->prepare('SELECT password_changed_at FROM users WHERE id = ?');
-$stmt->execute([$user['id']]);
-$changedAt = $stmt->fetchColumn();
-$_SESSION['password_epoch'] = $changedAt ? (int)strtotime((string)$changedAt) : time();
+// Align this session's epoch with the DB clock so the session performing the
+// change keeps working, while every older session is revoked on its next request.
+// brPasswordEpoch() reads UNIX_TIMESTAMP() from MySQL, the same clock that wrote
+// the column - parsing it with PHP strtotime() would mix two timezones.
+$_SESSION['password_epoch'] = brPasswordEpoch($pdo, (int)$user['id']);
 
 respondSuccess('Password changed successfully');

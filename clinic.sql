@@ -138,7 +138,7 @@ CREATE TABLE `clinic_settings` (
   `phone_number` varchar(20) NOT NULL,
   `address` text NOT NULL,
   `operating_days` varchar(100) NOT NULL DEFAULT 'Mon-Sat',
-  `operating_hours` varchar(100) NOT NULL DEFAULT '8:00 AM - 6:00 PM',
+  `operating_hours` varchar(100) NOT NULL DEFAULT '8:00 AM - 5:00 PM',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -309,8 +309,9 @@ CREATE TABLE `users` (
   `home_address` text DEFAULT NULL,
   `date_of_birth` text DEFAULT NULL,
   `language_preference` varchar(5) NOT NULL DEFAULT 'en',
-  `role` enum('patient','super-admin','clinic_admin','master_admin','doctor') NOT NULL DEFAULT 'patient',
+  `role` enum('patient','doctor','super-admin') NOT NULL DEFAULT 'patient',
   `created_at` timestamp NULL DEFAULT current_timestamp(),
+  `password_changed_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `email` (`email`),
   KEY `idx_users_phone_hash` (`phone_number_hash`)

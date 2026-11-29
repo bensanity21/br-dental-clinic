@@ -19,6 +19,41 @@ function touchSession(): void {
     $_SESSION['last_activity'] = time();
 }
 
+/**
+ * Unix timestamp of when the account's password was last changed, computed from
+ * the same clock that wrote the column (MySQL NOW()). Parsing the stored string
+ * with PHP strtotime() would compare two clocks whenever the PHP and MySQL
+ * timezones differ, and would revoke every session immediately after sign-in.
+ */
+function brPasswordEpoch($pdo, int $userId): int {
+    try {
+        $stmt = $pdo->prepare('SELECT UNIX_TIMESTAMP(password_changed_at) FROM users WHERE id = ? LIMIT 1');
+        $stmt->execute([$userId]);
+        $stamp = $stmt->fetchColumn();
+        if ($stamp !== null && $stamp !== false && (int)$stamp > 0) return (int)$stamp;
+    } catch (Throwable $e) {
+        // Column may not exist yet (migration not run): fall back to a timestamp
+        // that cannot revoke anything, instead of locking the user out.
+        error_log('password epoch unavailable: ' . $e->getMessage());
+    }
+    return 0;
+}
+
+/**
+ * "Now" on the database clock, for stamping a fresh session. Sessions must be
+ * dated with the same clock that writes password_changed_at, otherwise the
+ * comparison in requireLogin() is between two timezones.
+ */
+function brDbNow($pdo): int {
+    try {
+        $now = $pdo->query('SELECT UNIX_TIMESTAMP()')->fetchColumn();
+        if ($now !== null && $now !== false && (int)$now > 0) return (int)$now;
+    } catch (Throwable $e) {
+        error_log('database clock unavailable: ' . $e->getMessage());
+    }
+    return time();
+}
+
 // Require user to be logged in (session not expired)
 function requireLogin(): void {
     if (sessionExpired() || empty($_SESSION['user_id'])) {
@@ -32,12 +67,19 @@ function requireLogin(): void {
     // password_changed_at is the DB clock for that change.
     if (!empty($_SESSION['password_epoch'])) {
         try {
-            $stmt = $pdo->prepare('SELECT password_changed_at FROM users WHERE id = ? LIMIT 1');
+            // $pdo is created at file scope in includes/db.php, so a function
+            // body needs it from $GLOBALS - otherwise the guard silently skips
+            // (caught below) and stale sessions keep working.
+            $pdo = $GLOBALS['pdo'] ?? null;
+            if (!$pdo) throw new RuntimeException('database handle unavailable');
+            // UNIX_TIMESTAMP() keeps the comparison on the database clock: parsing
+            // the DATETIME with strtotime() would read it in PHP's timezone and can
+            // be hours off, revoking the session that just changed the password.
+            $stmt = $pdo->prepare('SELECT UNIX_TIMESTAMP(password_changed_at) FROM users WHERE id = ? LIMIT 1');
             $stmt->execute([(int)$_SESSION['user_id']]);
-            $changedAt = $stmt->fetchColumn();
-            if ($changedAt) {
-                $changedTs = strtotime((string)$changedAt);
-                if ($changedTs !== false && (int)$_SESSION['password_epoch'] < $changedTs) {
+            $changedTs = $stmt->fetchColumn();
+            if ($changedTs !== null && $changedTs !== false && (int)$changedTs > 0) {
+                if ((int)$_SESSION['password_epoch'] < (int)$changedTs) {
                     $_SESSION = [];
                     session_destroy();
                     respondError('Your password was changed. Please sign in again.', null, 401);

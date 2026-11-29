@@ -6,6 +6,7 @@ require_once "../config/config.php";
 require_once "../includes/session.php";
 require_once "../connectdb.php";
 require_once "../includes/admin_ip.php";
+require_once "../includes/auth.php";
 
 const LOGIN_MAX_ATTEMPTS   = 5;   // failures allowed before lockout
 const LOGIN_WINDOW_MINUTES = 15;  // how far back we count failures
@@ -104,8 +105,12 @@ if ($user && password_verify($password, $user['password_hash'])) {
     $_SESSION['email'] = $user['email'];
     $_SESSION['last_activity'] = time();
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    $_SESSION['signed_in_at'] = brDbNow($pdo);
     // Epoch used to revoke sessions after a password change (see requireLogin).
-    $_SESSION['password_epoch'] = time();
+    // It must come from the DB clock, because password_changed_at is written with
+    // MySQL NOW(). Using PHP time() compares two clocks that can be hours apart
+    // (PHP timezone vs server timezone), which revokes every session instantly.
+    $_SESSION['password_epoch'] = brDbNow($pdo);
 
     // Audit the sign-in, now that the session identifies who it was.
     require_once "../includes/activity.php";

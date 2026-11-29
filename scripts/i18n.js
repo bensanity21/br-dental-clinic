@@ -34,6 +34,8 @@ const filipino = {
   'No services are available right now.': 'Walang serbisyong kasalukuyang available.',
   'Our Dentist': 'Ang Aming Dentista',
   'Meet our verified clinic practitioner.': 'Kilalanin ang aming beripikadong dentista.',
+  'Meet our verified clinic practitioners.': 'Kilalanin ang aming mga beripikadong dentista.',
+  'Loading dentists…': 'Naglo-load ng mga dentista…',
   'Lead Dentist — BR Dental Clinic': 'Pangunahing Dentista — BR Dental Clinic',
   'Verified Qualifications:': 'Beripikadong Kwalipikasyon:',
   'Verified Practitioner': 'Beripikadong Dentista',

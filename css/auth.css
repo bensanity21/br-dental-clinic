@@ -1,0 +1,156 @@
+/* css/auth.css - part of the BR Dental Clinic stylesheet.
+   Load order (cascade order): base -> auth -> portal -> public -> refinements.
+   style.css is only the @import entry point; edit these files from now on.
+   Split out of the former single style.css by scripts/tools/split-css.php, which
+   keeps every rule in its original order so nothing about the cascade changed. */
+/* 07. AUTHENTICATION (split layout) --------------------------------------- */
+.auth-wrapper {
+  display: grid;
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+  align-items: stretch;
+  min-height: 100vh;
+  padding: 0;
+  background: var(--white);
+}
+
+/* Left green panel */
+.auth-visual {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: clamp(2rem, 5vw, 5.5rem);
+  color: var(--white);
+  background: var(--teal-primary);
+}
+
+.auth-visual-inner {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 470px;
+  min-height: min(620px, calc(100vh - 110px));
+  margin: 0 auto;
+}
+
+.auth-brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.auth-brand-mark {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 11px;
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.12);
+}
+
+.auth-visual-copy { max-width: 430px; padding: 3rem 0; }
+
+.auth-eyebrow, .section-kicker, .card-eyebrow {
+  color: var(--teal-dark);
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.auth-visual .auth-eyebrow { color: rgba(255, 255, 255, 0.76); }
+
+.auth-visual-copy h2 {
+  max-width: 400px;
+  margin: 0.8rem 0 1rem;
+  font-size: clamp(2.15rem, 4vw, 3.35rem);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+
+.auth-visual-copy > p:last-child {
+  max-width: 370px;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+.auth-location { color: rgba(255, 255, 255, 0.72); font-size: 0.82rem; }
+
+/* Right form card */
+.auth-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  max-width: 650px;
+  margin: 0 auto;
+  padding: clamp(2rem, 6vw, 5.5rem);
+  background: var(--white);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.auth-header { margin-bottom: 1.75rem; text-align: left; }
+.auth-kicker { margin-bottom: 0.5rem; color: var(--teal-primary); font-size: 0.86rem; font-weight: 650; }
+.auth-heading {
+  font-size: clamp(1.8rem, 2.6vw, 2.35rem);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.035em;
+  color: var(--text-main);
+}
+.auth-subtext { margin-top: 0.5rem; font-size: 0.92rem; line-height: 1.55; color: var(--text-muted); }
+.auth-form  { width: 100%; max-width: 470px; }
+.auth-alert { max-width: 470px; }
+
+#auth-screen .form-group { margin-bottom: 1rem; }
+#auth-screen .form-group label { margin-bottom: 0.42rem; font-size: 0.84rem; }
+
+#auth-screen input[type="email"],
+#auth-screen input[type="text"],
+#auth-screen input[type="password"] {
+  min-height: 49px;
+  padding: 0.72rem 0.9rem;
+  border-color: #cbd5d1;
+  border-radius: 8px;
+  background: #fff;
+}
+#auth-screen .password-input-group input { padding-right: 4.5rem; }
+
+#auth-screen .btn-primary {
+  min-height: 49px;
+  border-radius: 8px;
+  background: var(--teal-primary);
+  box-shadow: 0 3px 8px rgba(24, 139, 117, 0.16);
+}
+#auth-screen .btn-primary:hover { background: var(--teal-dark); }
+#auth-screen .form-row-between { margin: 0.2rem 0 1rem; }
+#auth-screen .btn-oauth { min-height: 45px; border-radius: 8px; }
+#auth-screen .auth-switch-text { margin-top: 1.2rem; text-align: center; }
+
+/* Divider + OAuth + switch text */
+.auth-divider { position: relative; margin: 1.1rem 0; text-align: center; }
+.auth-divider::before {
+  content: "";
+  position: absolute;
+  top: 50%; left: 0; right: 0;
+  height: 1px;
+  background: var(--border-color);
+}
+.auth-divider span {
+  position: relative;
+  padding: 0 0.5rem;
+  background: var(--white);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.oauth-group { display: flex; flex-direction: column; gap: 0.6rem; }
+.btn-oauth { background: var(--white); border: 1px solid var(--border-dark); color: var(--text-main); font-weight: 500; }
+.btn-oauth:hover { background: var(--bg-main); }
+.oauth-icon { margin-right: 0.4rem; }
+
+.auth-switch-text { margin-top: 1.2rem; text-align: center; font-size: 0.88rem; color: var(--text-muted); }

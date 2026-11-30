@@ -103,7 +103,7 @@ export function openCreateUserModal() {
     '<div class="form-group"><label for="new-user-phone">Phone number (optional)</label>' +
     '<input type="text" id="new-user-phone" placeholder="09XXXXXXXXX"></div>' +
     '<div class="form-group"><label for="new-user-password">Temporary password</label>' +
-    '<input type="password" id="new-user-password" placeholder="12–72 bytes" minlength="12" maxlength="72" required></div>';
+    '<input type="password" id="new-user-password" placeholder="Enter a temporary password" minlength="12" maxlength="72" required></div>';
 
   openModal('Create account', body, [
     { text: 'Cancel', value: false, class: 'btn-outline' },

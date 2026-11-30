@@ -49,10 +49,10 @@ if ($user['role'] === 'super-admin') {
         LEFT JOIN users u ON a.patient_id = u.id
         LEFT JOIN services s ON a.service_id = s.id
         WHERE u.full_name LIKE ? OR u.email LIKE ? OR s.service_name LIKE ? OR s.description LIKE ?
-          OR a.status LIKE ? OR CAST(a.appointment_date AS CHAR) LIKE ? OR a.time_slot LIKE ? OR a.notes LIKE ?
+          OR a.status LIKE ? OR CAST(a.appointment_date AS CHAR) LIKE ? OR a.time_slot LIKE ?
         LIMIT 20
     ");
-    $stmt->execute([$like, $like, $like, $like, $like, $like, $like, $like]);
+    $stmt->execute([$like, $like, $like, $like, $like, $like, $like]);
 } elseif ($user['role'] === 'doctor') {
     $dentistStmt = $pdo->prepare('SELECT id FROM dentists WHERE user_id = ? LIMIT 1');
     $dentistStmt->execute([$user['id']]);
@@ -64,21 +64,21 @@ if ($user['role'] === 'super-admin') {
         LEFT JOIN users u ON a.patient_id = u.id
         LEFT JOIN services s ON a.service_id = s.id
         WHERE a.dentist_id = ? AND (u.full_name LIKE ? OR u.email LIKE ? OR s.service_name LIKE ? OR s.description LIKE ?
-          OR a.status LIKE ? OR CAST(a.appointment_date AS CHAR) LIKE ? OR a.time_slot LIKE ? OR a.notes LIKE ?)
+          OR a.status LIKE ? OR CAST(a.appointment_date AS CHAR) LIKE ? OR a.time_slot LIKE ?)
         LIMIT 20
     ");
-    $stmt->execute([$dId, $like, $like, $like, $like, $like, $like, $like, $like]);
+    $stmt->execute([$dId, $like, $like, $like, $like, $like, $like, $like]);
 } else {
-    // Patients only search their own appointments and notes.
+    // Patients only search their own appointment details; notes are encrypted.
     $stmt = $pdo->prepare("
         SELECT a.id, a.appointment_date, a.time_slot, a.status, s.service_name
         FROM appointments a
         LEFT JOIN services s ON a.service_id = s.id
         WHERE a.patient_id = ? AND (s.service_name LIKE ? OR s.description LIKE ? OR a.status LIKE ?
-          OR CAST(a.appointment_date AS CHAR) LIKE ? OR a.time_slot LIKE ? OR a.notes LIKE ?)
+          OR CAST(a.appointment_date AS CHAR) LIKE ? OR a.time_slot LIKE ?)
         LIMIT 20
     ");
-    $stmt->execute([$user['id'], $like, $like, $like, $like, $like, $like]);
+    $stmt->execute([$user['id'], $like, $like, $like, $like, $like]);
 }
 
 respondSuccess('Search results', $results);

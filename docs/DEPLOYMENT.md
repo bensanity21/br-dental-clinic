@@ -8,13 +8,15 @@ How to take this project from XAMPP to a live server, and what must change first
 
 `clinic.sql` deliberately contains **no usable passwords**. Every seeded
 account has the placeholder `CHANGE_ME`, which `password_verify()` can never
-match. If this is an existing installation, however, rotate every account
-listed in `LAUNCH-CHECKLIST.md` before public deployment; those live accounts
-were reported to accept credentials found in Git history.
+match. For an existing installation, run `php tools/check-exposed.php` from a
+private terminal configured for the target database, rotate every reported
+account through the hidden-input password command, and run the checker again.
+Keep its account-level output private and release only after it reports zero
+accounts accepting a published password. Do not rely on old account lists or
+local check results for the current target.
 
 For an imported empty database, see `SETUP.md` steps 3-5. For existing exposed
-accounts, follow `PRODUCTION-SECURITY-CHECKLIST.md` and use the hidden-input
-password command, then run `php tools/check-exposed.php`.
+accounts, follow `PRODUCTION-SECURITY-CHECKLIST.md`.
 
 Generate a new encryption key for a new empty installation:
 
@@ -45,10 +47,11 @@ php tools/encrypt-phones.php --dry-run   # preview
 php tools/encrypt-phones.php             # apply (takes a backup first)
 ```
 
-The index is derived from the encryption key. **If you change
-`current_key` without keeping the old one as `previous_key`, existing blind
-indexes stop matching** and patients can no longer be found by phone. Rotate
-keys by adding `previous_key`, not by replacing it outright.
+The blind index is derived from the active encryption key. Changing the active
+key makes existing phone indexes stop matching; retaining the previous key
+keeps ciphertext readable but does not preserve phone searches. Follow the key
+rotation procedure in section 5: re-encrypt the values and rebuild their indexes
+before removing the previous key.
 
 ---
 
@@ -144,29 +147,70 @@ in the host's secret manager.
 
 Note there is no `DROP` or `ALTER` in that grant. Schema changes should be run
 deliberately with the migrations in `database/`, not by the web application.
+Before deploying the account-wide login limiter to an existing database, apply
+`database/migrate-login-rate-limits.sql` as a schema administrator. No new grant
+is needed when the application user already has DML access on the `clinic` schema.
 
 ---
 
-## 5. Encryption key
+## 5. Encryption key and safe rotation
 
-`config/config.php` reads the AES-256 key from `config/secrets.local.php`
-(gitignored) or from `BR_DENTAL_ENCRYPTION_KEY`.
+`config/config.php` reads the active AES-256 key from the ignored
+`config/secrets.local.php` or `BR_DENTAL_ENCRYPTION_KEY`. It can also read one
+previous key from `previous_key` or `BR_DENTAL_ENCRYPTION_KEY_PREVIOUS` during a
+rotation. `encryptData()` always writes with the active key; `decryptData()`
+tries the active key and then the previous key for authenticated `v2:` AES-GCM
+values. For legacy CBC it tries the previous key first, then the active key,
+and accepts only valid text payloads. Unprefixed legacy plaintext remains readable.
 
-**On a new deployment, generate a new key rather than reusing this one:**
+For a new installation, generate a new 32-byte key:
 
-```bash
-php -r "echo bin2hex(random_bytes(32));"
+```powershell
+php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
 ```
 
-Put it in `config/secrets.local.php` as `current_key`. Move any key you are
-replacing to `previous_key` so existing rows still decrypt.
+For a planned rotation, complete these steps in order:
 
-If you lose the key, encrypted patient fields (phone, address, birthdate,
-medical history, allergies, clinical notes) are **unrecoverable**. Back it up
-somewhere safe and separate from the database.
+1. Schedule a short maintenance window. Take a full database backup and export
+the currently configured key with `php tools/export-key.php`. Store the key
+file separately from the database backup and verify its copy before proceeding.
+2. Set the newly generated key as `current_key` / `BR_DENTAL_ENCRYPTION_KEY` and
+the old active key as `previous_key` /
+`BR_DENTAL_ENCRYPTION_KEY_PREVIOUS`. Keep both keys available; do not rotate a
+second time while older rows still depend on the previous key.
+3. Preview the re-encryption plan, then apply it after the backup is verified:
+
+   ```powershell
+   php tools/reencrypt-data.php --dry-run
+   php tools/reencrypt-data.php --apply
+   ```
+
+   The tool re-encrypts `v2:` values in user profile fields, dentist phones,
+   appointment notes, dental records, and sensitive fields in archive snapshots.
+   It rebuilds phone blind indexes using the active key, verifies the row
+   round-trips, and prints no plaintext. Keep the app in the maintenance window;
+   the tool rolls back if a row changed during the operation.
+4. Run `php tools/check-key.php`. It checks every current `v2:` value in those
+   columns and archive snapshots. Also sign in as a patient and staff member,
+   open a profile, view appointment notes, and search for a patient by phone.
+5. Only after re-encryption and checks pass, remove the previous key from the
+   host configuration and run `php tools/check-key.php` again. If any check
+   fails, restore the previous key and do not delete its offline copy.
+6. Take a fresh backup, restore it into a separate scratch database, configure
+the active key on the restore, and run `php tools/check-key.php` there. Never
+restore a test backup over the live database.
+
+`tools/reencrypt-data.php` handles the application's `v2:` values. If a legacy
+unprefixed CBC ciphertext is still present, keep its key configured until that
+value has been separately migrated and verified. Plaintext legacy values do not
+depend on the old key. The phone blind index is derived from the active key, so
+phone search must be verified after re-encryption.
+
+If a key is lost before encrypted data is re-encrypted, that data is
+**unrecoverable**. Keep verified offline key copies separate from the database
+and its backups.
 
 ---
-
 ## 6. HTTPS
 
 Production session cookies always set `Secure`; HTTPS must be terminated by

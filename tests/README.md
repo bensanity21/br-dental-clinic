@@ -18,6 +18,7 @@ php tests/run.php regression
 
 php tests/check-htaccess.php   # Apache-level file protection
 php tests/tools/phone-index.php  # blind index behaviour
+php tests/tools/encryption-key-rotation.php  # current/previous-key decryption without a database
 php tests/tools/smtp-matrix.php  # SMTP transports (mock server)
 php tests/stop-server.php      # stop the test server
 ```
@@ -42,10 +43,10 @@ operation against it.
 
 | Suite | Covers |
 |---|---|
-| `auth` | login, logout, wrong password, unknown email, no-enumeration message, CSRF token issuance |
+| `auth` | login, logout, wrong password, unknown email, no-enumeration message, atomic per-account/per-IP throttling, CSRF token issuance |
 | `authz` | role enforcement, self-promotion blocked, super-admin protected, dentist isolation |
 | `appointments` | booking, double-booking refusal, hourly slot rule, status changes, No-show, slot availability |
-| `users` | listing, dentist creation, super-admin creation refused, duplicate email, signup forces patient |
+| `users` | listing, dentist creation, 72-byte password cap, archive response sanitization and full-snapshot restore, super-admin creation refused, duplicate email, signup forces patient |
 | `reports` | all five report types, date validation, unknown type, CSV export permission |
 | `reset` | password reset request, single-use token, expiry, enumeration safety |
 | `phone` | phone encryption, blind-index matching, reindexing on update, archive snapshots |
@@ -61,7 +62,7 @@ modify, so a full run can be repeated without side effects.
   Apache site instead.
 - Booking is hourly, and existing slots are unique per dentist/date/time. Tests
   that book must pick an offered slot and an **unused** one.
-- The login rate limiter is per email + IP, and every test shares `127.0.0.1`.
-  `testClearRateLimits()` is called between logins for that reason.
+- Login is throttled per account and per account + IP. Tests clear both the
+  legacy signup/reset attempt table and the keyed login counters between cases.
 - Service and dentist IDs are resolved from the database at run time; the seed
   file's AUTO_INCREMENT values are not guaranteed to start at 1.

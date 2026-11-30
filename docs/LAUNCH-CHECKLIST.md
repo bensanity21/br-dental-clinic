@@ -13,97 +13,45 @@ HTTPS checklist, follow `PRODUCTION-SECURITY-CHECKLIST.md` before deployment.
 
 ---
 
-# Phase 1 — rotate every exposed password
+# Phase 1 — check and rotate exposed passwords
 
-**Why:** four live accounts still accept passwords that are committed to Git
-history. This was verified by testing each published password against each
-account, not assumed.
+Run the exposed-password check against the database used by the target release,
+including production before launch. Do not rely on historical account lists or
+prior local results; the target database may have changed.
 
-| Account | Role | Password in history |
-|---|---|---|
-| `admin@brdental.com` | Super Admin | published |
-| `elena@brdental.com` | Doctor | published |
-| `smith@brdental.com` | Doctor | published |
-| `cagurol2benedict1@gmail.com` | Patient | published |
+From a private terminal on the target host, with its production database
+configuration loaded, run:
 
-`jane@test.com` and `jhayron@gmail.com` are not affected.
-
-### The safest rotation method
-
-Two options. Pick by how much you trust the machine you are typing on.
-
-**Option A — command line (recommended, nothing appears on screen)**
-
-```bash
-cd "C:\xampp\htdocs\draft for clinic"
-php database/set-password.php admin@brdental.com
-```
-
-You are prompted twice with hidden input. The password is never echoed, never
-printed, never logged. Use your own password, at least 12 characters.
-
-**Option B — in the portal (convenient, 12 characters minimum)**
-
-Sign in as that user, open the profile card, use **Change Password**. It verifies
-the current password first.
-
-> Both the portal and the CLI now require 12 characters. Use Option A for the
-> Super Admin account.
-
-**Do not use `--generate` unless you are ready to paste the result straight into
-a password manager.** It prints the password once to the terminal, which defeats
-the point if your terminal is being recorded or is in scrollback.
-
-### What each rotation does, and why it is safe
-
-- Replaces `password_hash` with a bcrypt hash of your new password.
-- **Terminates every other active session for that account**
-  (`DELETE FROM sessions`), so anyone already signed in with the old password is
-  logged out immediately. The current session is also invalidated, so you sign in
-  again.
-- Does not touch any other table, any other account, or any patient record.
-- Refuses passwords under 12 characters and refuses the known defaults.
-
-### Order matters
-
-Rotate the Super Admin **first**, then the two dentists, then the patient.
-
-Rotating a doctor's password does not affect their clinic data — appointments and
-clinical records reference the dentist row, not the password.
-
-### Verify the old passwords are dead
-
-After each rotation, run this. It is read-only and prints no password:
-
-```bash
+```powershell
 php tools/check-exposed.php
 ```
 
-You will see one line per account: `EXPOSED` or `ok`. Expect
-`accounts still accepting a published password : 0`.
+Keep the full output private. It contains account-level information; do not
+paste it into tickets, chat, screenshots, or shared build logs. Record only the
+number of affected accounts and the verification date. Confirm the database
+name shown by the tool is the intended target before rotating anything.
 
-Then confirm in a browser: sign out, try the old password at
-`http://localhost/draft%20for%20clinic/login.html`. It must be rejected.
+For every account reported as exposed, rotate its password through the
+interactive CLI prompt:
 
-### What could go wrong
+```powershell
+php database/set-password.php <account-email>
+```
 
-| Problem | Cause | Fix |
-|---|---|---|
-| "No account with that email" | typo in the address | copy the address from Users & Roles |
-| "Use at least 12 characters" | too short | use a longer password |
-| "known default and is refused" | contains `admin`, `password`, `changeme` | pick something unrelated |
-| Locked out after rotating | old password rejected as expected | sign in with the new one |
-| Forgot what you just set | no copy saved | `php database/set-password.php <email>` again |
+Use a unique password of at least 12 characters and save it in the clinic's
+password manager. The tool invalidates existing sessions. Do not put passwords
+in command arguments, scripts, chat, or Git.
 
-### ⚠️ If you rotate and then lose the password
+Run `php tools/check-exposed.php` again against the same target database after
+all rotations. Release is blocked until it reports:
 
-There is no self-service recovery if SMTP is not configured. Recovery is
-`php database/set-password.php <email>` from a terminal on that machine. That is
-acceptable for a single-operator clinic system; it is not acceptable if staff
-must self-recover. If that matters, configure SMTP (Phase 3).
+```text
+accounts still accepting a published password : 0
+```
+
+Keep both runs' account-level output private; retain only the zero-count sign-off.
 
 ---
-
 # Phase 2 — move the encryption key off the database machine
 
 **Why:** the key exists in exactly one place, on the same disk as MySQL and the
@@ -313,9 +261,10 @@ not production deployment verification.
 4. Load or concurrency.
 5. Encryption at thousands of rows (exercised on 2).
 
-**So:** the code is ready. **Your instance is not**, until Phase 1 is done —
-because four accounts still accept published passwords — and Phase 2 is done —
-because the key lives on one disk.
+**Release decision:** run Phase 1 against the target database and block release
+until the current check reports zero exposed accounts. Historical local results
+are not production evidence. Complete Phase 2 and verify a separate restore
+before the clinic stores real patient data.
 
 ---
 

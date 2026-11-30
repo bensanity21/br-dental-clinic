@@ -121,7 +121,7 @@ php database/set-password.php smith@brdental.com --generate
 Each prints a strong password **once**. Save them, then change them from
 Account Settings after signing in.
 
-The tool refuses passwords under 12 characters and refuses the old published
+The tool refuses passwords outside 12–72 bytes and refuses the old published
 defaults (`Admin123!`, `Dentist123!`).
 
 <details>

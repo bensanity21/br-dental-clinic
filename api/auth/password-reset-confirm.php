@@ -12,6 +12,7 @@ header('Content-Type: application/json');
 require_once '../../config/config.php';
 require_once '../../connectdb.php';
 require_once '../../includes/password_reset.php';
+require_once '../../includes/login_rate_limit.php';
 
 function respond(array $payload, int $status = 200): void
 {
@@ -38,12 +39,15 @@ if ($token === '') {
     respond(['success' => false, 'message' => 'This reset link is not valid.', 'data' => null], 400);
 }
 
-if (strlen($newPassword) < 12 || strlen($newPassword) > 72) {
+if (strlen($newPassword) < 12) {
     respond([
         'success' => false,
-        'message' => 'Choose a password between 12 and 72 characters.',
+        'message' => 'Choose a password of at least 12 bytes.',
         'data'    => null,
     ], 422);
+}
+if (strlen($newPassword) > 72) {
+    respond(['success' => false, 'message' => 'New password must not exceed 72 bytes.', 'data' => null], 422);
 }
 
 if (!is_string($confirm) || trim($confirm) === '') {
@@ -88,6 +92,7 @@ $stmt = $pdo->prepare("SELECT email, full_name, role FROM users WHERE id = ?");
 $stmt->execute([$userId]);
 $user = $stmt->fetch();
 if ($user) {
+    clearLoginRateLimits($pdo, (string)$user['email']);
     $pdo->prepare("DELETE FROM login_attempts WHERE email = ?")->execute([$user['email']]);
 
     require_once '../../includes/activity.php';

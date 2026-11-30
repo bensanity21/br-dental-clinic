@@ -16,6 +16,22 @@ $date = is_string($rawDate) ? parseBookingDate($rawDate) : null;
 $dentistId = filter_var($_GET['dentist_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 if (!$date || !$dentistId) respondError('Choose a valid date and dentist.', null, 400);
 
+// Older callers may omit service_id; in that case availability uses the
+// existing 60-minute default. Booking and reschedule forms pass it explicitly.
+$serviceDuration = BOOKING_SLOT_INTERVAL_MINUTES;
+if (isset($_GET['service_id']) && $_GET['service_id'] !== '') {
+    $serviceId = filter_var($_GET['service_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if (!$serviceId) respondError('Choose a valid service.', null, 400);
+    $serviceStmt = $pdo->prepare('SELECT duration_minutes FROM services WHERE id = ?');
+    $serviceStmt->execute([$serviceId]);
+    $duration = $serviceStmt->fetchColumn();
+    if ($duration === false) respondError('Service not found.', null, 404);
+    $serviceDuration = (int)$duration;
+    if ($serviceDuration < BOOKING_MIN_SERVICE_DURATION || $serviceDuration > BOOKING_MAX_SERVICE_DURATION) {
+        respondError('Selected service has an invalid duration.', null, 422);
+    }
+}
+
 // A dentist may only inspect their own calendar.
 if ($user['role'] === 'doctor') {
     $stmt = $pdo->prepare('SELECT id FROM dentists WHERE user_id = ? LIMIT 1');
@@ -39,5 +55,5 @@ respondSuccess('Slots retrieved', [
         'start' => sprintf('%02d:%02d', intdiv($hours[0], 60), $hours[0] % 60),
         'end'   => sprintf('%02d:%02d', intdiv($hours[1], 60), $hours[1] % 60),
     ] : null,
-    'slots'   => dentistSlotsForDate($pdo, (int)$dentistId, $date),
+    'slots'   => dentistSlotsForDate($pdo, (int)$dentistId, $date, $serviceDuration),
 ]);

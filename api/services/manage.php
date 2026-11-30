@@ -6,6 +6,7 @@ require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 require_once '../../includes/activity.php';
+require_once '../../includes/booking.php';
 
 requireLogin();
 requireRole(['super-admin']);
@@ -39,7 +40,7 @@ function readServicePayload(array $data, bool $requireAll): array {
     if ($requireAll || array_key_exists('duration_minutes', $data)) {
         $durationValid = is_int($duration) || (is_string($duration) && ctype_digit($duration));
         $d = $durationValid ? (int)$duration : 0;
-        if (!$durationValid || $d < 15 || $d > 480) $errors[] = 'Duration must be an integer between 15 and 480 minutes.';
+        if (!$durationValid || $d < BOOKING_MIN_SERVICE_DURATION || $d > BOOKING_MAX_SERVICE_DURATION) $errors[] = 'Duration must be an integer between 15 and 480 minutes.';
     }
     if (array_key_exists('is_active', $data)
         && !($active === 0 || $active === 1 || $active === '0' || $active === '1')) {
@@ -118,7 +119,35 @@ if ($method === 'PATCH') {
     if (!$fields) respondError('Nothing to update.', null, 400);
 
     $params[] = $id;
-    $pdo->prepare('UPDATE services SET ' . implode(', ', $fields) . ' WHERE id = ?')->execute($params);
+    if (array_key_exists('duration_minutes', $data)) {
+        $pdo->beginTransaction();
+        try {
+            $currentStmt = $pdo->prepare('SELECT duration_minutes FROM services WHERE id = ? FOR UPDATE');
+            $currentStmt->execute([$id]);
+            $currentDuration = $currentStmt->fetchColumn();
+            if ($currentDuration === false) {
+                $pdo->rollBack();
+                respondError('Service not found.', null, 404);
+            }
+            if ((int)$currentDuration !== $parsed['values']['duration_minutes']) {
+                $activeAppointments = $pdo->prepare("SELECT COUNT(*) FROM appointments
+                    WHERE service_id = ? AND status IN ('Pending','Approved','Rescheduled')");
+                $activeAppointments->execute([$id]);
+                if ((int)$activeAppointments->fetchColumn() > 0) {
+                    $pdo->rollBack();
+                    respondError('Duration cannot be changed while this service has pending, approved, or rescheduled appointments.', null, 409);
+                }
+            }
+            $pdo->prepare('UPDATE services SET ' . implode(', ', $fields) . ' WHERE id = ?')->execute($params);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            error_log('Service update failed: ' . $e->getMessage());
+            respondError('Could not update this service.', null, 500);
+        }
+    } else {
+        $pdo->prepare('UPDATE services SET ' . implode(', ', $fields) . ' WHERE id = ?')->execute($params);
+    }
     $changedFields = array_map(fn($f) => str_replace(' = ?', '', $f), $fields);
     logActivity($pdo, 'service.update', 'services', (int)$id,
         'Service #' . (int)$id . ' updated (' . implode(', ', $changedFields) . ').',

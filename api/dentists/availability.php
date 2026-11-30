@@ -113,8 +113,8 @@ foreach ($availability as $row) {
     if ($end <= $start) {
         respondError('The end time must be after the start time.', null, 400);
     }
-    if ($end - $start < BOOKING_SLOT_MINUTES) {
-        respondError('Working hours must be at least ' . BOOKING_SLOT_MINUTES . ' minutes long.', null, 400);
+    if ($end - $start < BOOKING_MIN_SERVICE_DURATION) {
+        respondError('Working hours must be at least ' . BOOKING_MIN_SERVICE_DURATION . ' minutes long.', null, 400);
     }
 
     $seenWeekdays[$weekday] = true;
@@ -142,28 +142,41 @@ foreach ($daysOff as $row) {
     $cleanDaysOff[$offDate] = $reason !== '' ? $reason : null;
 }
 
-// ---- Reject days off that already have live appointments -----------------
-foreach (array_keys($cleanDaysOff) as $offDate) {
-    $stmt = $pdo->prepare("
-        SELECT COUNT(*)
-        FROM appointments
-        WHERE dentist_id = ? AND appointment_date = ?
-          AND status IN ('Pending','Approved','Rescheduled')
-    ");
-    $stmt->execute([$dentistId, $offDate]);
-    $live = (int)$stmt->fetchColumn();
-    if ($live > 0) {
-        respondError(
-            "You still have $live appointment(s) on $offDate. Cancel or reschedule them before taking that day off.",
-            ['off_date' => $offDate, 'appointments' => $live],
-            409
-        );
-    }
-}
-
 // ---- Persist ------------------------------------------------------------
 $pdo->beginTransaction();
 try {
+    // Booking and rescheduling lock this row before reading dentist hours or
+    // days off. Taking the same lock here makes conflict checks and schedule
+    // replacement serialize with those appointment writes.
+    $dentistLock = $pdo->prepare('SELECT id FROM dentists WHERE id = ? FOR UPDATE');
+    $dentistLock->execute([$dentistId]);
+    if (!$dentistLock->fetch()) {
+        $pdo->rollBack();
+        respondError('Dentist not found.', null, 404);
+    }
+
+    // Reject days off that already have live appointments while holding the
+    // dentist lock, so a concurrent booking cannot slip between this check
+    // and the day-off insert.
+    foreach (array_keys($cleanDaysOff) as $offDate) {
+        $stmt = $pdo->prepare("
+            SELECT COUNT(*)
+            FROM appointments
+            WHERE dentist_id = ? AND appointment_date = ?
+              AND status IN ('Pending','Approved','Rescheduled')
+        ");
+        $stmt->execute([$dentistId, $offDate]);
+        $live = (int)$stmt->fetchColumn();
+        if ($live > 0) {
+            $pdo->rollBack();
+            respondError(
+                "You still have $live appointment(s) on $offDate. Cancel or reschedule them before taking that day off.",
+                ['off_date' => $offDate, 'appointments' => $live],
+                409
+            );
+        }
+    }
+
     $pdo->prepare('DELETE FROM dentist_availability WHERE dentist_id = ?')->execute([$dentistId]);
     $insert = $pdo->prepare('
         INSERT INTO dentist_availability (dentist_id, weekday, start_minute, end_minute)

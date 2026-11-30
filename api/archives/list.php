@@ -58,9 +58,24 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $archives = $stmt->fetchAll();
 
-// Decode JSON record_data for display
+// Keep the original snapshot in archives for restore, but return only fields
+// needed by the archive summary. In particular, never serialize credentials
+// (such as password_hash) or private clinical/contact fields to the browser.
+$displayFields = [
+    'users' => ['full_name', 'email', 'role'],
+    'services' => ['service_name'],
+    'appointments' => ['appointment_date', 'time_slot', 'patient_id', 'status'],
+    'dental_records' => ['treatment_procedure'],
+    'dentists' => ['full_name'],
+];
 foreach ($archives as &$a) {
-    $a['record_data'] = json_decode($a['record_data'], true);
+    $record = json_decode($a['record_data'], true);
+    if (!is_array($record)) {
+        $a['record_data'] = [];
+        continue;
+    }
+    $allowed = $displayFields[$a['original_table']] ?? [];
+    $a['record_data'] = array_intersect_key($record, array_flip($allowed));
 }
 unset($a);
 

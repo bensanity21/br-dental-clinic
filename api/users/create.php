@@ -7,6 +7,7 @@ require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 require_once '../../includes/activity.php';
 require_once '../../includes/encrypt.php';
+require_once '../../includes/login_rate_limit.php';
 
 requireLogin();
 requireRole(['super-admin']);
@@ -24,8 +25,14 @@ $specialization = trim($data['specialization'] ?? '');
 if (!in_array($role, ['doctor', 'patient'], true)) {
     respondError('Invalid role. Only Doctor and Patient accounts can be created here.', null, 400);
 }
-if (!$fullName || !$email || !$password || strlen($password) < 12) {
-    respondError('Full name, valid email, and password (min 12 chars) are required.', null, 400);
+if (!$fullName || !$email || !is_string($password) || $password === '') {
+    respondError('Full name, valid email, and password are required.', null, 400);
+}
+if (strlen($password) < 12) {
+    respondError('Password must be at least 12 bytes.', null, 400);
+}
+if (strlen($password) > 72) {
+    respondError('Password must not exceed 72 bytes.', null, 400);
 }
 
 // Email uniqueness
@@ -48,8 +55,9 @@ try {
     // If doctor, create linked dentist profile
     if ($role === 'doctor') {
         $stmt = $pdo->prepare('INSERT INTO dentists (user_id, full_name, specialization, phone_number) VALUES (?, ?, ?, ?)');
-        $stmt->execute([$userId, $fullName, $specialization, $phone]);
+        $stmt->execute([$userId, $fullName, $specialization, $phoneStored['cipher']]);
     }
+    clearLoginRateLimits($pdo, $email);
     $pdo->commit();
 } catch (Exception $e) {
     $pdo->rollBack();

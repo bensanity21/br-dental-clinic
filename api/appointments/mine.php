@@ -7,6 +7,7 @@
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
+require_once '../../includes/encrypt.php';
 
 requireLogin();
 requireRole(['patient', 'doctor', 'super-admin']);
@@ -60,4 +61,10 @@ if ($user['role'] === 'patient') {
 }
 
 $appointments = $stmt->fetchAll();
+foreach ($appointments as &$appointment) {
+    if ($appointment['notes'] !== null) {
+        $appointment['notes'] = decryptData((string)$appointment['notes']);
+    }
+}
+unset($appointment);
 respondSuccess('Appointments retrieved', $appointments);

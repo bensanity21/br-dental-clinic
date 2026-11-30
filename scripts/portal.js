@@ -827,9 +827,11 @@ async function refreshBookingSlots() {
   if (dateError) dateError.textContent = '';
   const date = dateInput.value;
   const dentistValue = dentistSelect.value;
+  const serviceSelect = document.getElementById('book-service');
+  const serviceId = serviceSelect?.value || '';
   const dentistId = Number(dentistValue);
   const requestId = ++bookingSlotsRequestId;
-  if (!date || !dentistId) {
+  if (!date || !dentistId || !serviceId) {
     bookTimeSelect.innerHTML = '<option value="">' + escapeHtml(t('Choose a date and dentist to see available times.')) + '</option>';
     bookTimeSelect.disabled = true;
     updateBookingSummary();
@@ -838,8 +840,8 @@ async function refreshBookingSlots() {
   bookTimeSelect.disabled = true;
   bookTimeSelect.innerHTML = '<option value="">' + escapeHtml(t('Loading available times…')) + '</option>';
   try {
-    const res = await api.get('appointments/slots.php?date=' + encodeURIComponent(date) + '&dentist_id=' + encodeURIComponent(dentistId));
-    if (requestId !== bookingSlotsRequestId || dateInput.value !== date || dentistSelect.value !== dentistValue) return;
+    const res = await api.get('appointments/slots.php?date=' + encodeURIComponent(date) + '&dentist_id=' + encodeURIComponent(dentistId) + '&service_id=' + encodeURIComponent(serviceId));
+    if (requestId !== bookingSlotsRequestId || dateInput.value !== date || dentistSelect.value !== dentistValue || serviceSelect?.value !== serviceId) return;
     if (!res.success || !res.data || !Array.isArray(res.data.slots)) {
       bookTimeSelect.innerHTML = '<option value="">' + escapeHtml(t('Could not load times. Please try another date or dentist.')) + '</option>';
       bookTimeSelect.disabled = true;
@@ -867,7 +869,7 @@ async function refreshBookingSlots() {
     const n = new Date();
     dateInput.min = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
   }
-  ['book-date', 'book-dentist'].forEach((id) => document.getElementById(id)?.addEventListener('change', refreshBookingSlots));
+  ['book-date', 'book-dentist', 'book-service'].forEach((id) => document.getElementById(id)?.addEventListener('change', refreshBookingSlots));
 })();
 
 window.cancelApt = async (id) => {
@@ -943,12 +945,13 @@ window.rescheduleApt = async (id, currentDate) => {
     if (requestId !== slotRequestId || dateField.value !== chosenDate) return;
     const mine = (appts.data || []).find((a) => Number(a.id) === Number(id));
     const dentistId = mine?.dentist_id;
-    if (!appts.success || !dentistId) {
+    const serviceId = mine?.service_id;
+    if (!appts.success || !dentistId || !serviceId) {
       slotField.innerHTML = '<option value="">Could not load available times</option>';
       if (hint) hint.textContent = 'Please try again or contact the clinic for help.';
       return;
     }
-    const res = await api.get('appointments/slots.php?date=' + encodeURIComponent(chosenDate) + '&dentist_id=' + encodeURIComponent(dentistId));
+    const res = await api.get('appointments/slots.php?date=' + encodeURIComponent(chosenDate) + '&dentist_id=' + encodeURIComponent(dentistId) + '&service_id=' + encodeURIComponent(serviceId));
     if (requestId !== slotRequestId || dateField.value !== chosenDate) return;
     if (!res.success) {
       slotField.innerHTML = '<option value="">Could not load available times</option>';

@@ -45,8 +45,13 @@ if (form) {
     const confirm = document.getElementById('setup-confirm').value;
 
     let valid = true;
-    if (password.length < 12) {
-      showFieldError('setup-password', 'Use at least 12 characters.');
+    const passwordBytes = new TextEncoder().encode(password).length;
+    if (passwordBytes < 12) {
+      showFieldError('setup-password', 'Use at least 12 bytes.');
+      valid = false;
+    }
+    if (passwordBytes > 72) {
+      showFieldError('setup-password', 'Password must not exceed 72 bytes.');
       valid = false;
     }
     if (password !== confirm) {

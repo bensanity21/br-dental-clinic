@@ -4,6 +4,7 @@
 // Rate limited per IP so the form cannot be used to mass-create accounts.
 header("Content-Type: application/json");
 require_once "../connectdb.php";
+require_once "../includes/login_rate_limit.php";
 
 const SIGNUP_MAX_PER_WINDOW = 5;    // accounts per IP per hour
 const SIGNUP_WINDOW_MINUTES = 60;
@@ -49,12 +50,15 @@ if ($recentSignups >= SIGNUP_MAX_PER_WINDOW) {
 const SIGNUP_MIN_PASSWORD = 12;
 const SIGNUP_MAX_PASSWORD = 72;
 
-if (empty($fullName) || !$email || strlen($password) < SIGNUP_MIN_PASSWORD || strlen($password) > SIGNUP_MAX_PASSWORD) {
+if (empty($fullName) || !$email || !is_string($password) || strlen($password) < SIGNUP_MIN_PASSWORD) {
     respond([
         "success" => false,
-        "message" => "Please complete all fields properly. Passwords need at least " . SIGNUP_MIN_PASSWORD . " characters.",
+        "message" => "Please complete all fields properly. Passwords need at least " . SIGNUP_MIN_PASSWORD . " bytes.",
         "data" => null,
     ], 400);
+}
+if (strlen($password) > SIGNUP_MAX_PASSWORD) {
+    respond(["success" => false, "message" => "Password must not exceed 72 bytes.", "data" => null], 400);
 }
 
 $nameLength = function_exists('mb_strlen') ? mb_strlen($fullName, 'UTF-8') : strlen($fullName);
@@ -84,14 +88,18 @@ if ($checkStmt->fetch()) {
 
 // ---- Create the account -------------------------------------------------
 try {
+    $pdo->beginTransaction();
     $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
     // Role is hard-coded: the client cannot ask for a privileged account.
     $insertStmt = $pdo->prepare("INSERT INTO users (full_name, email, password_hash, role) VALUES (?, ?, ?, 'patient')");
     $insertStmt->execute([$fullName, $email, $hashedPassword]);
     $newUserId = (int)$pdo->lastInsertId();
-} catch (PDOException $e) {
+    clearLoginRateLimits($pdo, $email);
+    $pdo->commit();
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
     // A duplicate key here means the address was registered a moment ago.
-    if ($e->getCode() === '23000') {
+    if ($e instanceof PDOException && $e->getCode() === '23000') {
         respond(["success" => false, "message" => "Email address is already registered.", "data" => null], 409);
     }
     error_log('Signup failed: ' . $e->getMessage());

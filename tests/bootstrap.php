@@ -85,10 +85,10 @@ function testSeedTestPatients(): void
     }
 }
 
-/** The rate limiter is per email+IP; tests share one IP, so clear it often. */
+/** Login, account/IP, signup, and reset limits are isolated between tests. */
 function testClearRateLimits(): void
 {
-    testMysql("USE `" . TEST_DB . "`; DELETE FROM login_attempts;");
+    testMysql("USE `" . TEST_DB . "`; DELETE FROM login_attempts; DELETE FROM login_rate_limits;");
 }
 
 /** Run a statement as MySQL root through the CLI (avoids PDO buffering quirks). */

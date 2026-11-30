@@ -89,7 +89,7 @@ Verified by simulating a stale index set and repairing it.
 | Doctor navigation | visible nav items in a real browser | 5 items; no Reports/Users/Archives/Settings |
 | Deep-link bypass | doctor opening `#view-admin-reports` etc. | redirected to dashboard |
 | Password reset | single-use, expiry, reuse, enumeration | all enforced |
-| Rate limiting | login and signup | enforced |
+| Rate limiting | login per account and account+IP; signup per IP | enforced |
 | File exposure | 10 sensitive paths over HTTP | all 403 |
 | Backups over HTTP | `backups/*.sql` | 403 |
 | Secrets in Git | `git ls-files` | none; `secrets.local.php` ignored |

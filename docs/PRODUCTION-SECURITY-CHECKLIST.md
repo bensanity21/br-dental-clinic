@@ -4,39 +4,37 @@ Use this checklist before the site accepts real patient data. Do not commit
 passwords, encryption keys, SMTP credentials, or populated environment files.
 `.env.example` is a reference only; PHP does not load it automatically.
 
-## 1. Rotate exposed account passwords
+## 1. Check and rotate exposed account passwords on the target environment
 
-The accounts listed in `LAUNCH-CHECKLIST.md` were reported to accept passwords
-that appeared in Git history. Check the current database first, then rotate
-each affected account before exposing the site to the internet:
+Before release, run the checker against the database actually used by the target
+release. From a private terminal on the production host, with its production DB
+credentials/environment loaded, run:
 
 ```powershell
 Set-Location -LiteralPath 'C:\xampp\htdocs\draft for clinic'
 php tools/check-exposed.php
 ```
 
-This read-only command prints account email addresses in the local terminal.
-Keep its output private; if you need help, share only the number of affected
-accounts, not the email list.
+Confirm the database name printed by the tool matches the intended target. Its
+output includes account-level information: keep the terminal/output private and
+do not copy it into tickets, chat, screenshots, or shared CI logs. Record only
+the affected-account count and sign-off.
 
-For each account reported as exposed, run the command below. The CLI prompts
-for the new password without echoing it:
-
-```powershell
-php database/set-password.php admin@brdental.com
-```
-
-Repeat for each affected account. Use a unique password of at least 12
-characters and save it directly into the clinic's password manager. This
-invalidates existing sessions for the changed account. Then verify:
+For every reported account, rotate the password using the hidden interactive
+prompt:
 
 ```powershell
-php tools/check-exposed.php
+php database/set-password.php <account-email>
 ```
 
-Proceed only when it reports zero accounts still accepting a published
-password. Do not put new passwords in a command argument, script, chat, or Git.
+Use a unique password of at least 12 characters and store it in the clinic
+password manager. The tool invalidates existing sessions. Never put a password
+in a command argument, script, chat, or Git.
 
+Run the checker again against the same target database after all rotations.
+Release verification requires `accounts still accepting a published password : 0`.
+Do not rely on historical Git notes or a previous local check as evidence for
+the current production database.
 ## 2. Create the least-privilege MySQL account
 
 The web application needs only `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on
@@ -94,7 +92,7 @@ Store it in the secret manager as `BR_DENTAL_ENCRYPTION_KEY`. Keep a protected
 offline copy separate from the server and database backups. If restoring
 existing encrypted records, use the key that encrypted those records; do not
 replace it with a new key. For planned rotation, set the former key as
-`BR_DENTAL_ENCRYPTION_KEY_PREVIOUS` and follow the key-rotation procedure.
+`BR_DENTAL_ENCRYPTION_KEY_PREVIOUS` and follow the key-rotation and re-encryption procedure in `DEPLOYMENT.md`.
 
 Only set `TRUST_PROXY_HEADERS=1` when a trusted reverse proxy strips any
 client-supplied `X-Forwarded-Proto` and writes its own value.
@@ -123,7 +121,7 @@ is stable and valid.
 
 ## 5. Verify the live configuration
 
-- [ ] Rotate affected account passwords; `php tools/check-exposed.php` reports 0.
+- [ ] Run `php tools/check-exposed.php` against the target production database before and after password rotation; it reports 0 exposed accounts, and account-level output remains private.
 - [ ] Application connects as the dedicated database user, never `root`.
 - [ ] `SHOW GRANTS` shows only the four required privileges on `clinic`.
 - [ ] Production variables are set in the host's secret manager; no secret is in Git.

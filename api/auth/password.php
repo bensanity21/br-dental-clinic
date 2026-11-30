@@ -15,8 +15,11 @@ $confirmPassword = is_array($data) ? ($data['confirm_password'] ?? null) : null;
 
 // Minimum length matches every other password path (see docs/PASSWORD-POLICY.md).
 // bcrypt ignores bytes past 72, so that remains the upper bound.
-if (!is_string($currentPassword) || $currentPassword === '' || !is_string($newPassword) || strlen($newPassword) < 12 || strlen($newPassword) > 72) {
-    respondError('Enter your current password and a new password between 12 and 72 characters.', null, 400);
+if (!is_string($currentPassword) || $currentPassword === '' || !is_string($newPassword) || strlen($newPassword) < 12) {
+    respondError('Enter your current password and a new password of at least 12 bytes.', null, 400);
+}
+if (strlen($newPassword) > 72) {
+    respondError('New password must not exceed 72 bytes.', null, 400);
 }
 // Confirmation is required for every role so a typo cannot lock staff out either.
 if (!is_string($confirmPassword) || !hash_equals($newPassword, $confirmPassword)) {
@@ -27,7 +30,7 @@ if (hash_equals($currentPassword, $newPassword)) {
 }
 
 // Verify current password
-$stmt = $pdo->prepare('SELECT id, password_hash FROM users WHERE id = ?');
+$stmt = $pdo->prepare('SELECT id, email, password_hash FROM users WHERE id = ?');
 $stmt->execute([$user['id']]);
 $row = $stmt->fetch();
 if (!$row || !password_verify($currentPassword, $row['password_hash'])) {

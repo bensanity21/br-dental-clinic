@@ -84,22 +84,68 @@ function slotHasPassed(DateTimeImmutable $date, string $slot): bool {
     return !$dt || $dt <= new DateTimeImmutable('now', $tz);
 }
 
+function bookingTimeMinutes(string $slot): ?int {
+    $tz = new DateTimeZone(BOOKING_TZ);
+    foreach (['!h:i A', '!h:i a', '!H:i:s', '!H:i'] as $format) {
+        $parsed = DateTimeImmutable::createFromFormat($format, trim($slot), $tz);
+        $errors = DateTimeImmutable::getLastErrors();
+        if ($parsed && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))) {
+            return (int)$parsed->format('G') * 60 + (int)$parsed->format('i');
+        }
+    }
+    return null;
+}
+
+/** Return active appointment intervals in minutes from midnight. */
+function appointmentIntervals(PDO $pdo, int $dentistId, string $date, ?int $excludeAppointmentId = null): array {
+    $sql = "SELECT a.id, a.time_slot, s.duration_minutes
+        FROM appointments a
+        JOIN services s ON s.id = a.service_id
+        WHERE a.dentist_id = ? AND a.appointment_date = ?
+          AND a.status IN ('Pending','Approved','Rescheduled','Completed')";
+    $params = [$dentistId, $date];
+    if ($excludeAppointmentId !== null) {
+        $sql .= ' AND a.id <> ?';
+        $params[] = $excludeAppointmentId;
+    }
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+
+    $intervals = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $start = bookingTimeMinutes((string)$row['time_slot']);
+        $duration = (int)$row['duration_minutes'];
+        if ($start === null || $duration < BOOKING_MIN_SERVICE_DURATION || $duration > BOOKING_MAX_SERVICE_DURATION) {
+            // A malformed existing appointment blocks the day rather than
+            // being silently ignored by the overlap check.
+            $intervals[] = ['id' => (int)$row['id'], 'start' => 0, 'end' => 24 * 60];
+            continue;
+        }
+        $intervals[] = ['id' => (int)$row['id'], 'start' => $start, 'end' => $start + $duration];
+    }
+    return $intervals;
+}
+
+function bookingHasOverlap(array $intervals, int $start, int $duration): bool {
+    $end = $start + $duration;
+    foreach ($intervals as $interval) {
+        if ($start < $interval['end'] && $interval['start'] < $end) return true;
+    }
+    return false;
+}
+
 function takenSlots(PDO $pdo, int $dentistId, string $date): array {
-    // Keep this list in step with the slot_key generated column: a Cancelled or
-    // No-show appointment frees its time slot for someone else.
-    $stmt = $pdo->prepare("
-        SELECT time_slot
-        FROM appointments
+    // Compatibility helper for code that only needs existing start labels.
+    $stmt = $pdo->prepare("SELECT time_slot FROM appointments
         WHERE dentist_id = ? AND appointment_date = ?
-          AND status IN ('Pending','Approved','Rescheduled','Completed')
-    ");
+          AND status IN ('Pending','Approved','Rescheduled','Completed')");
     $stmt->execute([$dentistId, $date]);
     return $stmt->fetchAll(PDO::FETCH_COLUMN);
 }
 
-const BOOKING_SLOT_MINUTES = 60;   // change to 30 for half-hour slots
-
-// "8:00 AM - 6:00 PM" -> [480, 1080] (minutes from midnight). null = unreadable.
+const BOOKING_SLOT_INTERVAL_MINUTES = 60; // allowed appointment start-time cadence
+const BOOKING_MIN_SERVICE_DURATION = 15;
+const BOOKING_MAX_SERVICE_DURATION = 480;
 function operatingHourRange(string $text): ?array {
     if (!preg_match('/(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*(?:-|–|—|to)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i', $text, $m)) return null;
     $toMin = function (string $h, string $min, string $ap): int {
@@ -117,7 +163,7 @@ function bookingSlots(PDO $pdo): array {
     [$open, $close] = operatingHourRange($text) ?? operatingHourRange(CLINIC_HOURS);
     $base = new DateTimeImmutable('today', new DateTimeZone(BOOKING_TZ));
     $slots = [];
-    for ($m = $open; $m + BOOKING_SLOT_MINUTES <= $close; $m += BOOKING_SLOT_MINUTES) {
+    for ($m = $open; $m + BOOKING_SLOT_INTERVAL_MINUTES <= $close; $m += BOOKING_SLOT_INTERVAL_MINUTES) {
         $slots[] = $base->setTime(intdiv($m, 60), $m % 60)->format('h:i A');
     }
     return $slots;
@@ -165,36 +211,31 @@ function dentistIsOffOn(PDO $pdo, int $dentistId, string $date): ?string {
  * Each entry: ['time' => 'h:i A', 'available' => bool, 'reason' => ?string]
  * reason is one of: closed, off, passed, booked
  */
-function dentistSlotsForDate(PDO $pdo, int $dentistId, DateTimeImmutable $date): array {
+function dentistSlotsForDate(PDO $pdo, int $dentistId, DateTimeImmutable $date, int $durationMinutes = BOOKING_SLOT_INTERVAL_MINUTES): array {
     $dateStr = $date->format('Y-m-d');
-
-    // The clinic being closed or the dentist's own day off blocks everything.
     $clinicOpen = isClinicOpenOn($pdo, $date);
     $dayOff = $clinicOpen ? dentistIsOffOn($pdo, $dentistId, $dateStr) : null;
     $hours = ($clinicOpen && $dayOff === null) ? dentistHoursForDate($pdo, $dentistId, $date) : null;
-
-    $taken = $hours ? takenSlots($pdo, $dentistId, $dateStr) : [];
-    $base = new DateTimeImmutable('today', new DateTimeZone(BOOKING_TZ));
-
+    $intervals = $hours ? appointmentIntervals($pdo, $dentistId, $dateStr) : [];
+    $durationValid = $durationMinutes >= BOOKING_MIN_SERVICE_DURATION && $durationMinutes <= BOOKING_MAX_SERVICE_DURATION;
     $slots = [];
+
     foreach (bookingSlots($pdo) as $slot) {
         $reason = null;
+        $start = bookingTimeMinutes($slot);
         if (!$clinicOpen) {
             $reason = 'closed';
-        } elseif ($dayOff !== null) {
+        } elseif ($dayOff !== null || $hours === null) {
             $reason = 'off';
-        } elseif ($hours === null) {
+        } elseif (!$durationValid || $start === null) {
             $reason = 'off';
         } else {
-            // Slot must fit entirely inside the dentist's working window.
-            $slotStart = DateTimeImmutable::createFromFormat('!h:i A', $slot, new DateTimeZone(BOOKING_TZ));
-            $minuteOfDay = $slotStart ? ((int)$slotStart->format('G') * 60 + (int)$slotStart->format('i')) : -1;
             [$open, $close] = $hours;
-            if ($minuteOfDay < $open || $minuteOfDay + BOOKING_SLOT_MINUTES > $close) {
+            if ($start < $open || $start + $durationMinutes > $close) {
                 $reason = 'off';
             } elseif (slotHasPassed($date, $slot)) {
                 $reason = 'passed';
-            } elseif (in_array($slot, $taken, true)) {
+            } elseif (bookingHasOverlap($intervals, $start, $durationMinutes)) {
                 $reason = 'booked';
             }
         }

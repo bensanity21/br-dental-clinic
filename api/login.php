@@ -1,16 +1,13 @@
 <?php
 // api/login.php
-// Rate limited: 5 failed attempts per email+IP locks the pair for 15 minutes.
+// Rate limited: 5 failed attempts per account or account+IP lock for 15 minutes.
 header("Content-Type: application/json");
 require_once "../config/config.php";
 require_once "../includes/session.php";
 require_once "../connectdb.php";
 require_once "../includes/admin_ip.php";
 require_once "../includes/auth.php";
-
-const LOGIN_MAX_ATTEMPTS   = 5;   // failures allowed before lockout
-const LOGIN_WINDOW_MINUTES = 15;  // how far back we count failures
-const LOGIN_LOCK_MINUTES   = 15;  // lockout duration
+require_once "../includes/login_rate_limit.php";
 
 function clientIp(): string {
     // Trust the direct connection; don't blindly trust X-Forwarded-For.
@@ -29,40 +26,38 @@ $email = filter_var($data['email'] ?? '', FILTER_VALIDATE_EMAIL);
 $password = $data['password'] ?? '';
 $ip = clientIp();
 
-if (!$email || empty($password)) {
+if (!$email || !is_string($password) || $password === '') {
     respond(["success" => false, "message" => "Please enter a valid email address and password.", "data" => null], 400);
 }
 
-// Drop failure rows outside the lockout window so the table stays small.
-$pdo->prepare("DELETE FROM login_attempts WHERE attempted_at < (NOW() - INTERVAL ? MINUTE)")
-    ->execute([LOGIN_LOCK_MINUTES]);
+// Counters are keyed by HMACs, so their table does not retain submitted email
+// addresses or IPs. Lock both scopes through verification to serialize failures.
+try {
+    pruneLoginRateLimits($pdo);
+    $pdo->beginTransaction();
+    $rateLimit = lockLoginRateLimits($pdo, $email, $ip);
+    if (!$rateLimit['allowed']) {
+        $pdo->commit();
+        $minutesLeft = (int)$rateLimit['retry_after'];
+        respond([
+            "success" => false,
+            "message" => "Too many failed login attempts. Please try again in {$minutesLeft} minute(s).",
+            "data" => null,
+        ], 429);
+    }
 
-// Count recent failures for this email+IP pair.
-$stmt = $pdo->prepare("
-    SELECT COUNT(*) AS failures,
-           GREATEST(0, CEIL(TIMESTAMPDIFF(SECOND, MAX(attempted_at), NOW()) / 60)) AS minutes_since_last
-    FROM login_attempts
-    WHERE email = ? AND ip_address = ? AND attempted_at > (NOW() - INTERVAL ? MINUTE)
-");
-$stmt->execute([$email, $ip, LOGIN_WINDOW_MINUTES]);
-$attempt = $stmt->fetch();
-$failures = (int)($attempt['failures'] ?? 0);
+    // Fetch the user only after the same generic rate-limit decision has been
+    // made for existing and non-existing account names.
+    $stmt = $pdo->prepare("SELECT id, full_name, email, password_hash, role FROM users WHERE email = ?");
+    $stmt->execute([$email]);
+    $user = $stmt->fetch();
 
-if ($failures >= LOGIN_MAX_ATTEMPTS) {
-    $minutesLeft = max(1, LOGIN_LOCK_MINUTES - (int)$attempt['minutes_since_last']);
-    respond([
-        "success" => false,
-        "message" => "Too many failed login attempts. Please try again in {$minutesLeft} minute(s).",
-        "data" => null,
-    ], 429);
-}
+    if (!$user || !password_verify($password, $user['password_hash'])) {
+        recordLoginRateLimitFailure($pdo, $rateLimit['keys']);
+        $pdo->commit();
+        respond(["success" => false, "message" => "Invalid email or password.", "data" => null]);
+    }
 
-// Fetch user by email
-$stmt = $pdo->prepare("SELECT id, full_name, email, password_hash, role FROM users WHERE email = ?");
-$stmt->execute([$email]);
-$user = $stmt->fetch();
-
-if ($user && password_verify($password, $user['password_hash'])) {
     // Administrator accounts may be restricted to a list of allowed networks.
     // Patients are never checked, and the feature is off unless an admin has
     // added an entry. See includes/admin_ip.php.
@@ -70,10 +65,9 @@ if ($user && password_verify($password, $user['password_hash'])) {
         $ipCheck = checkAdminIpAccess($pdo);
 
         if (!$ipCheck['allowed']) {
-            // Wrong place, right credentials. Record it and refuse without
-            // revealing that the password was otherwise correct.
-            $pdo->prepare("INSERT INTO login_attempts (email, ip_address) VALUES (?, ?)")
-                ->execute([$email, $ip]);
+            // Count this as a refused sign-in and commit before audit logging.
+            recordLoginRateLimitFailure($pdo, $rateLimit['keys']);
+            $pdo->commit();
 
             require_once __DIR__ . '/../includes/activity.php';
             logActivity(
@@ -94,9 +88,18 @@ if ($user && password_verify($password, $user['password_hash'])) {
         }
     }
 
-    // Successful login clears this pair's failure history.
+    // A successful authentication clears the account counter across all IPs.
+    clearLoginRateLimits($pdo, $email);
+    // Clear any legacy pair rows created by the previous limiter implementation.
     $pdo->prepare("DELETE FROM login_attempts WHERE email = ? AND ip_address = ?")->execute([$email, $ip]);
+    $pdo->commit();
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    error_log('Login rate-limit/authentication transaction failed: ' . $e->getMessage());
+    respond(["success" => false, "message" => "Sign-in is temporarily unavailable. Please try again.", "data" => null], 500);
+}
 
+if ($user) {
     session_regenerate_id(true); // Prevent session fixation after successful authentication.
     // Save session variables
     $_SESSION['user_id'] = $user['id'];
@@ -127,10 +130,5 @@ if ($user && password_verify($password, $user['password_hash'])) {
             "csrf_token" => $_SESSION['csrf_token']
         ]
     ]);
-} else {
-    // Failed attempt: record it. Do not reveal how many guesses remain.
-    $pdo->prepare("INSERT INTO login_attempts (email, ip_address) VALUES (?, ?)")->execute([$email, $ip]);
-
-    echo json_encode(["success" => false, "message" => "Invalid email or password.", "data" => null]);
 }
 ?>

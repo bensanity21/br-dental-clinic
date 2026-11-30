@@ -63,6 +63,10 @@ function findUsableReset(PDO $pdo, string $rawToken): ?array
  */
 function consumePasswordReset(PDO $pdo, string $rawToken, string $newPassword): bool
 {
+    if (strlen($newPassword) < 12 || strlen($newPassword) > 72) {
+        return false;
+    }
+
     $pdo->beginTransaction();
     try {
         // Re-check inside the transaction: two simultaneous submissions of the

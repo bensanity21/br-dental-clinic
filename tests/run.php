@@ -45,6 +45,35 @@ try {
             (string)($r['message'] ?? '')
         );
 
+        // The pair and account counters are checked and updated under row
+        // locks, so five sequential failures exhaust the same five-attempt
+        // allowance used by concurrent requests.
+        testClearRateLimits();
+        $throttled = new TestClient('throttled-login');
+        for ($i = 0; $i < 5; $i++) {
+            [$attemptStatus, $attemptResponse] = $throttled->login('jane@test.com', 'wrong-password');
+            $t->eq(200, $attemptStatus, 'failed password attempt is recorded before lockout');
+            $t->ok(($attemptResponse['success'] ?? true) === false, 'failed password remains a generic auth failure');
+        }
+        [$s, $r] = $throttled->login('jane@test.com', 'wrong-password');
+        $t->eq(429, $s, 'the sixth failed account+IP attempt is rate limited');
+
+        // One account counter is shared across IP keys.
+        testClearRateLimits();
+        require_once testProjectRoot() . '/includes/login_rate_limit.php';
+        $ratePdo = testPdoFor(TEST_DB);
+        for ($i = 1; $i <= 5; $i++) {
+            $ratePdo->beginTransaction();
+            $limit = lockLoginRateLimits($ratePdo, 'jane@test.com', '198.51.100.' . $i);
+            $t->eq(true, $limit['allowed'], 'account-wide attempt from a separate IP is counted');
+            recordLoginRateLimitFailure($ratePdo, $limit['keys']);
+            $ratePdo->commit();
+        }
+        $accountBlocked = new TestClient('account-wide-limit');
+        [$s] = $accountBlocked->login('jane@test.com', 'TestPass123!');
+        $t->eq(429, $s, 'five failures across IPs block the account on another IP');
+        testClearRateLimits();
+
         $admin = new TestClient('admin');
         [$s, $r] = $admin->login('admin@brdental.com', 'TestPass123!');
         $t->eq(true, $r['success'] ?? null, 'valid credentials log in');
@@ -53,6 +82,14 @@ try {
             !isset($r['data']['password_hash']),
             'login response never contains a password hash'
         );
+
+        [$s, $r] = $admin->post('api/auth/password.php', [
+            'current_password' => 'TestPass123!',
+            'new_password' => str_repeat("\xC3\xA9", 37),
+            'confirm_password' => str_repeat("\xC3\xA9", 37),
+        ]);
+        $t->eq(400, $s, 'password change rejects a password over 72 bytes');
+        $t->ok(str_contains((string)($r['message'] ?? ''), '72 bytes'), 'password change explains the byte limit');
 
         [$s, $r] = $admin->get('api/auth/me.php');
         $t->eq(true, $r['success'] ?? null, 'authenticated session is accepted');
@@ -128,21 +165,21 @@ try {
         for ($offset = 0; $offset <= 14 && $date === null; $offset++) {
             $candidate = $startDate->modify('+' . $offset . ' days')->format('Y-m-d');
             [$slotStatus, $slotResponse] = $patient->get(
-                'api/appointments/slots.php?date=' . $candidate . '&dentist_id=' . $dentistId
+                'api/appointments/slots.php?date=' . $candidate . '&dentist_id=' . $dentistId . '&service_id=' . $serviceId
             );
             $freeSlots = array_values(array_filter(
                 $slotResponse['data']['slots'] ?? [],
                 static fn($slot) => !empty($slot['available'])
             ));
-            if ($slotStatus === 200 && count($freeSlots) >= 2) {
+            if ($slotStatus === 200 && count($freeSlots) >= 3) {
                 $date = $candidate;
                 $offeredTimes = array_column($freeSlots, 'time');
             }
         }
-        $t->ok($date !== null, 'test fixture has a future date with two available slots');
+        $t->ok($date !== null, 'test fixture has a future date with three available slots');
         if ($date === null) {
             $date = $startDate->format('Y-m-d'); // allow remaining assertions to report normally
-            $offeredTimes = ['09:00 AM', '11:00 AM'];
+            $offeredTimes = ['09:00 AM', '10:00 AM', '11:00 AM'];
         }
         $payload = [
             'service_id'       => $serviceId,
@@ -155,6 +192,16 @@ try {
         [$s, $r] = $patient->post('api/appointments/book.php', $payload);
         $t->eq(true, $r['success'] ?? null, 'patient can book an appointment');
         $bookedId = (int)($r['data']['id'] ?? $r['data']['appointment_id'] ?? 0);
+        $storedNotes = $pdo->prepare('SELECT notes FROM appointments WHERE id = ?');
+        $storedNotes->execute([$bookedId]);
+        $storedNote = $storedNotes->fetchColumn();
+        $t->ok(is_string($storedNote) && str_starts_with($storedNote, 'v2:'), 'appointment notes are encrypted at rest');
+        [$s, $mineResponse] = $patient->get('api/appointments/mine.php');
+        $visibleNote = null;
+        foreach (($mineResponse['data'] ?? []) as $appointment) {
+            if ((int)$appointment['id'] === $bookedId) { $visibleNote = $appointment['notes'] ?? null; break; }
+        }
+        $t->eq('Automated test booking', $visibleNote, 'patient appointment view decrypts their own notes');
 
         // Same dentist + date + slot must be refused.
         testClearRateLimits();
@@ -173,6 +220,21 @@ try {
         [$s, $r] = $second->post('api/appointments/book.php', $payload2);
         $t->eq(true, $r['success'] ?? null, 'a different slot books fine', (string)($r['message'] ?? ''));
 
+        // A pending appointment can be rescheduled once; its encrypted notes remain readable.
+        [$s, $r] = $patient->patch('api/appointments/reschedule.php', [
+            'id' => $bookedId,
+            'appointment_date' => $date,
+            'time_slot' => $offeredTimes[2],
+        ]);
+        $t->eq(true, $r['success'] ?? null, 'patient can reschedule a pending appointment', (string)($r['message'] ?? ''));
+        $t->eq('Pending', $r['data']['status'] ?? null, 'reschedule returns the re-approval status');
+        [$s, $mineResponse] = $patient->get('api/appointments/mine.php');
+        $visibleNote = null;
+        foreach (($mineResponse['data'] ?? []) as $appointment) {
+            if ((int)$appointment['id'] === $bookedId) { $visibleNote = $appointment['notes'] ?? null; break; }
+        }
+        $t->eq('Automated test booking', $visibleNote, 'rescheduled appointment notes remain readable');
+
         // A slot the clinic does not offer is rejected (booking is hourly).
         $payload3 = $payload;
         $payload3['time_slot'] = '11:30 AM';
@@ -190,8 +252,80 @@ try {
         // Admin can, and No-show frees the slot.
         $admin = new TestClient('admin');
         $admin->login('admin@brdental.com', 'TestPass123!');
+        [$s, $schedule] = $admin->get('api/dentists/availability.php?dentist_id=' . $dentistId);
+        $daysOffWithConflict = $schedule['data']['days_off'] ?? [];
+        $daysOffWithConflict[] = ['off_date' => $date, 'reason' => 'QA conflict'];
+        [$s, $r] = $admin->patch('api/dentists/availability.php', [
+            'dentist_id' => $dentistId,
+            'availability' => $schedule['data']['availability'] ?? [],
+            'days_off' => $daysOffWithConflict,
+        ]);
+        $t->eq(409, $s, 'a day off conflicting with live appointments is rejected under the dentist lock');
+
+        [$s, $allResponse] = $admin->get('api/appointments/all.php?limit=200');
+        $adminVisibleNote = null;
+        foreach (($allResponse['data'] ?? []) as $appointment) {
+            if ((int)$appointment['id'] === $bookedId) { $adminVisibleNote = $appointment['notes'] ?? null; break; }
+        }
+        $t->eq('Automated test booking', $adminVisibleNote, 'authorized admin appointment view decrypts notes');
         [$s, $r] = $admin->patch('api/appointments/status.php', ['id' => $bookedId, 'status' => 'No-show']);
         $t->eq(true, $r['success'] ?? null, 'admin can mark an appointment No-show', (string)($r['message'] ?? ''));
+
+        // A two-hour service blocks the following hourly start, even though its
+        // start label differs; duration edits are refused while it is booked.
+        $longName = 'QA overlap ' . bin2hex(random_bytes(4));
+        $shortName = 'QA short ' . bin2hex(random_bytes(4));
+        $insertService = $pdo->prepare('INSERT INTO services (service_name, description, price, duration_minutes, is_active) VALUES (?, ?, 0, ?, 1)');
+        $insertService->execute([$longName, 'Test-only long service', 120]);
+        $longServiceId = (int)$pdo->lastInsertId();
+        $insertService->execute([$shortName, 'Test-only short service', 30]);
+        $shortServiceId = (int)$pdo->lastInsertId();
+        $overlapBooking = null;
+        $startDate = new DateTimeImmutable('+60 days', new DateTimeZone('Asia/Manila'));
+        for ($offset = 0; $offset < 30 && $overlapBooking === null; $offset++) {
+            $candidate = $startDate->modify('+' . $offset . ' days')->format('Y-m-d');
+            [$slotStatus, $slotResponse] = $patient->get('api/appointments/slots.php?date=' . $candidate . '&dentist_id=' . $dentistId . '&service_id=' . $longServiceId);
+            $candidateSlots = $slotResponse['data']['slots'] ?? [];
+            for ($i = 0; $slotStatus === 200 && $i + 1 < count($candidateSlots); $i++) {
+                if (!empty($candidateSlots[$i]['available']) && !empty($candidateSlots[$i + 1]['available'])) {
+                    $overlapBooking = [
+                        'service_id' => $longServiceId,
+                        'dentist_id' => $dentistId,
+                        'appointment_date' => $candidate,
+                        'time_slot' => $candidateSlots[$i]['time'],
+                        'next_time' => $candidateSlots[$i + 1]['time'],
+                    ];
+                    break;
+                }
+            }
+        }
+        $t->ok($overlapBooking !== null, 'test fixture has two adjacent available start times');
+        if ($overlapBooking !== null) {
+            $nextTime = $overlapBooking['next_time'];
+            unset($overlapBooking['next_time']);
+            [$s, $r] = $patient->post('api/appointments/book.php', $overlapBooking);
+            $t->eq(true, $r['success'] ?? null, 'long-duration service can be booked');
+            $longAppointmentId = (int)($r['data']['id'] ?? 0);
+            [$s, $slotResponse] = $patient->get('api/appointments/slots.php?date=' . $overlapBooking['appointment_date'] . '&dentist_id=' . $dentistId . '&service_id=' . $shortServiceId);
+            $nextSlot = null;
+            foreach (($slotResponse['data']['slots'] ?? []) as $slot) {
+                if (($slot['time'] ?? '') === $nextTime) { $nextSlot = $slot; break; }
+            }
+            $t->eq(false, $nextSlot['available'] ?? true, 'overlap blocks the next hourly start in availability');
+            [$s, $r] = $second->post('api/appointments/book.php', [
+                'service_id' => $shortServiceId,
+                'dentist_id' => $dentistId,
+                'appointment_date' => $overlapBooking['appointment_date'],
+                'time_slot' => $nextTime,
+            ]);
+            $t->eq(409, $s, 'transactional booking refuses overlapping start times');
+            [$s] = $admin->patch('api/services/manage.php', ['id' => $longServiceId, 'duration_minutes' => 90]);
+            $t->eq(409, $s, 'service duration cannot change while appointments are pending');
+            [$s] = $admin->patch('api/appointments/status.php', ['id' => $longAppointmentId, 'status' => 'No-show']);
+            $t->eq(200, $s, 'test long appointment can be released');
+            [$s] = $admin->patch('api/services/manage.php', ['id' => $longServiceId, 'duration_minutes' => 90]);
+            $t->eq(200, $s, 'duration can change after active appointments are released');
+        }
 
         [$s, $r] = $admin->patch('api/appointments/status.php', ['id' => $bookedId, 'status' => 'Nonsense']);
         $t->ok(($r['success'] ?? true) === false, 'an invalid status is rejected');
@@ -216,14 +350,71 @@ try {
         $t->eq(true, $r['success'] ?? null, 'admin can list users');
         $t->ok(is_array($r['data'] ?? null) && count($r['data']) > 0, 'user list returns a non-empty collection');
 
+        [$s, $r] = $admin->post('api/users/create.php', [
+            'full_name' => 'Too Long Password',
+            'email' => 'toolong-' . bin2hex(random_bytes(4)) . '@test.local',
+            'password' => str_repeat("\xC3\xA9", 37),
+            'role' => 'patient',
+        ]);
+        $t->eq(400, $s, 'admin-created account rejects a password over 72 bytes');
+        $t->ok(str_contains((string)($r['message'] ?? ''), '72 bytes'), 'admin account validation explains the byte limit');
+
         $email = 'doctor' . time() . '@test.local';
         [$s, $r] = $admin->post('api/users/create.php', [
             'full_name' => 'Test Dentist',
             'email'     => $email,
             'password'  => 'TestPass123!',
             'role'      => 'doctor',
+            'phone_number' => '0917 555 0123',
         ]);
         $t->eq(true, $r['success'] ?? null, 'admin can create a dentist account');
+        $createdDentistId = (int)($r['data']['user_id'] ?? 0);
+        $dentistPhone = testPdoFor(TEST_DB)->prepare('SELECT phone_number FROM dentists WHERE user_id = ?');
+        $dentistPhone->execute([$createdDentistId]);
+        $storedDentistPhone = $dentistPhone->fetchColumn();
+        $t->ok(is_string($storedDentistPhone) && str_starts_with($storedDentistPhone, 'v2:'), 'new dentist phone is encrypted in dentists table');
+        $doctor = new TestClient('created-doctor');
+        $doctor->login($email, 'TestPass123!');
+        [$s, $me] = $doctor->get('api/auth/me.php');
+        $t->eq('0917 555 0123', $me['data']['dentist']['phone_number'] ?? null, 'doctor self response decrypts dentist phone');
+
+        // Archived user snapshots retain the password hash for restoration,
+        // while the archive-list response only contains summary fields.
+        $archiveEmail = 'archive-' . bin2hex(random_bytes(4)) . '@test.local';
+        [$s, $created] = $admin->post('api/users/create.php', [
+            'full_name' => 'Test Archive User',
+            'email' => $archiveEmail,
+            'password' => 'ArchiveUserPass123!',
+            'role' => 'patient',
+        ]);
+        $t->eq(true, $created['success'] ?? null, 'archive privacy fixture account is created');
+        $archiveUserId = (int)($created['data']['user_id'] ?? 0);
+        $archiveUser = testPdoFor(TEST_DB)->prepare('SELECT password_hash FROM users WHERE id = ?');
+        $archiveUser->execute([$archiveUserId]);
+        $archivePasswordHash = $archiveUser->fetchColumn();
+        [$s, $r] = $admin->delete('api/users/delete.php', ['id' => $archiveUserId, 'table' => 'users']);
+        $t->eq(true, $r['success'] ?? null, 'archive privacy fixture is archived');
+        $archiveSnapshot = testPdoFor(TEST_DB)->prepare("SELECT id, record_data FROM archives WHERE original_table = 'users' AND record_id = ? ORDER BY id DESC LIMIT 1");
+        $archiveSnapshot->execute([$archiveUserId]);
+        $storedArchive = $archiveSnapshot->fetch();
+        $storedRecord = json_decode((string)($storedArchive['record_data'] ?? ''), true);
+        $t->eq($archivePasswordHash, $storedRecord['password_hash'] ?? null, 'server archive keeps the password hash for restore');
+        [$s, $listed] = $admin->get('api/archives/list.php?table=users&q=' . rawurlencode($archiveEmail));
+        $listedArchive = null;
+        foreach (($listed['data'] ?? []) as $entry) {
+            if ((int)($entry['id'] ?? 0) === (int)($storedArchive['id'] ?? 0)) { $listedArchive = $entry; break; }
+        }
+        $t->ok(is_array($listedArchive), 'sanitized archived user remains visible in the list');
+        $t->eq('Test Archive User', $listedArchive['record_data']['full_name'] ?? null, 'archive summary still has its user name');
+        $t->eq($archiveEmail, $listedArchive['record_data']['email'] ?? null, 'archive summary still has its email');
+        $t->ok(!array_key_exists('password_hash', $listedArchive['record_data'] ?? []), 'archive-list response omits password_hash');
+        $t->ok(!array_key_exists('phone_number', $listedArchive['record_data'] ?? []), 'archive-list response omits private phone data');
+        [$s, $r] = $admin->post('api/archives/restore.php', ['id' => (int)($storedArchive['id'] ?? 0)]);
+        $t->eq(true, $r['success'] ?? null, 'sanitized archive can still be restored from its full snapshot');
+        $restoredHash = testPdoFor(TEST_DB)->prepare('SELECT password_hash FROM users WHERE email = ?');
+        $restoredHash->execute([$archiveEmail]);
+        $t->eq($archivePasswordHash, $restoredHash->fetchColumn(), 'restored account retains its original password hash');
+        testPdoFor(TEST_DB)->prepare('DELETE FROM users WHERE email = ?')->execute([$archiveEmail]);
 
         // Nobody may create a super-admin through this endpoint.
         [$s, $r] = $admin->post('api/users/create.php', [
@@ -246,6 +437,13 @@ try {
         // Self-registration always lands as patient.
         testClearRateLimits();
         $anon = new TestClient('anon');
+        [$s, $r] = $anon->post('api/signup.php', [
+            'fullName' => 'Long Password',
+            'email' => 'signup-long-' . bin2hex(random_bytes(4)) . '@test.local',
+            'password' => str_repeat("\xC3\xA9", 37),
+        ]);
+        $t->eq(400, $s, 'public signup rejects a password over 72 bytes');
+        $t->ok(str_contains((string)($r['message'] ?? ''), '72 bytes'), 'signup explains the byte limit');
         $signupEmail = 'self' . time() . '@test.local';
         [$s, $r] = $anon->post('api/signup.php', [
             'fullName' => 'Self Signup',
@@ -396,6 +594,14 @@ try {
         require_once testProjectRoot() . '/includes/password_reset.php';
         $janeId = (int)$pdo->query("SELECT id FROM users WHERE email = 'jane@test.com'")->fetchColumn();
         $raw = createPasswordReset($pdo, $janeId, '127.0.0.1');
+
+        [$s, $r] = $anon->post('api/auth/password-reset-confirm.php', [
+            'token' => $raw,
+            'new_password' => str_repeat("\xC3\xA9", 37),
+            'confirm_password' => str_repeat("\xC3\xA9", 37),
+        ]);
+        $t->eq(422, $s, 'password reset rejects a password over 72 bytes');
+        $t->ok(str_contains((string)($r['message'] ?? ''), '72 bytes'), 'password reset explains the byte limit');
 
         // A token of the wrong shape is refused without touching the database.
         [$s, $r] = $anon->post('api/auth/password-reset-confirm.php', [
@@ -1041,6 +1247,12 @@ try {
 
         [$s, $r] = $anon->get('api/dentists/list.php');
         $t->eq(true, $r['success'] ?? null, 'public dentist list loads without login');
+        $dentistFieldsArePublicOnly = true;
+        foreach (($r['data'] ?? []) as $dentist) {
+            $dentistFieldsArePublicOnly = $dentistFieldsArePublicOnly
+                && !array_diff(array_keys($dentist), ['id', 'full_name', 'specialization']);
+        }
+        $t->eq(true, $dentistFieldsArePublicOnly, 'public dentist list omits private contact and account fields');
 
         // Mutations without a CSRF token must be refused.
         testClearRateLimits();

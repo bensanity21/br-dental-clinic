@@ -103,7 +103,7 @@ export function openCreateUserModal() {
     '<div class="form-group"><label for="new-user-phone">Phone number (optional)</label>' +
     '<input type="text" id="new-user-phone" placeholder="09XXXXXXXXX"></div>' +
     '<div class="form-group"><label for="new-user-password">Temporary password</label>' +
-    '<input type="password" id="new-user-password" placeholder="At least 12 characters" minlength="12" maxlength="72" required></div>';
+    '<input type="password" id="new-user-password" placeholder="12–72 bytes" minlength="12" maxlength="72" required></div>';
 
   openModal('Create account', body, [
     { text: 'Cancel', value: false, class: 'btn-outline' },
@@ -118,8 +118,13 @@ export function openCreateUserModal() {
           phone_number: document.getElementById('new-user-phone')?.value.trim() || '',
           password: document.getElementById('new-user-password')?.value || '',
         };
-        if (!payload.full_name || !payload.email || payload.password.length < 12) {
-          showToast('Full name, email and a password of at least 12 characters are required.', 'error');
+        const passwordBytes = new TextEncoder().encode(payload.password).length;
+        if (!payload.full_name || !payload.email || passwordBytes < 12) {
+          showToast('Full name, email and a password of at least 12 bytes are required.', 'error');
+          return false;
+        }
+        if (passwordBytes > 72) {
+          showToast('Password must not exceed 72 bytes.', 'error');
           return false;
         }
         const res = await api.post('users/create.php', payload);

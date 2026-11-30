@@ -4,6 +4,7 @@
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
+require_once '../../includes/encrypt.php';
 
 requireLogin();
 requireRole(['doctor', 'super-admin']);
@@ -76,6 +77,12 @@ $stmt = $pdo->prepare("
 $stmt->execute($params);
 
 $appointments = $stmt->fetchAll();
+foreach ($appointments as &$appointment) {
+    if ($appointment['notes'] !== null) {
+        $appointment['notes'] = decryptData((string)$appointment['notes']);
+    }
+}
+unset($appointment);
 
 // The stored phone number is ciphertext; decrypt it for staff looking at the
 // appointment list. Anything unencrypted (legacy) passes through unchanged.

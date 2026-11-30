@@ -35,6 +35,9 @@ if (!$validId($serviceId) || !$validId($dentistId)
 $serviceId = (int)$serviceId;
 $dentistId = (int)$dentistId;
 $notes = trim($notes ?? '');
+if (mb_strlen($notes, 'UTF-8') > 10000) {
+    respondError('Notes must be 10,000 characters or fewer.', null, 422);
+}
 
 // Validate required fields
 if (!$date || !$timeSlot) {
@@ -42,35 +45,21 @@ if (!$date || !$timeSlot) {
 }
 
 // Validate the service before applying the date and availability rules.
-$stmt = $pdo->prepare('SELECT id FROM services WHERE id = ? AND is_active = 1');
+$stmt = $pdo->prepare('SELECT id, duration_minutes FROM services WHERE id = ? AND is_active = 1');
 $stmt->execute([$serviceId]);
-if (!$stmt->fetch()) {
+$service = $stmt->fetch();
+if (!$service) {
     respondError('Selected service is unavailable.', null, 422);
+}
+$serviceDuration = (int)$service['duration_minutes'];
+if ($serviceDuration < BOOKING_MIN_SERVICE_DURATION || $serviceDuration > BOOKING_MAX_SERVICE_DURATION) {
+    respondError('Selected service has an invalid duration. Please contact the clinic.', null, 422);
 }
 
 // Validate date and offered slot once before checking availability.
 $dateObj = is_string($date) ? parseBookingDate($date) : null;
 if (!$dateObj || !is_string($timeSlot) || !in_array($timeSlot, bookingSlots($pdo), true)) {
     respondError('Enter a valid appointment date and time slot.', null, 400);
-}
-if (!isClinicOpenOn($pdo, $dateObj)) {
-    respondError('The clinic is closed on that day. Please choose another date.', null, 422);
-}
-// The dentist may keep shorter hours or be taking that day off.
-$dayOff = dentistIsOffOn($pdo, (int)$dentistId, $dateObj->format('Y-m-d'));
-if ($dayOff !== null) {
-    respondError('The selected dentist is not available on that day' . ($dayOff !== 'Day off' ? " ($dayOff)" : '') . '. Please choose another date.', null, 422);
-}
-$dentistHours = dentistHoursForDate($pdo, (int)$dentistId, $dateObj);
-if ($dentistHours === null) {
-    respondError('The selected dentist does not work on that day. Please choose another date.', null, 422);
-}
-$slotMinutes = (function (string $slot): int {
-    $t = DateTimeImmutable::createFromFormat('!h:i A', $slot, new DateTimeZone(BOOKING_TZ));
-    return $t ? ((int)$t->format('G') * 60 + (int)$t->format('i')) : -1;
-})($timeSlot);
-if ($slotMinutes < $dentistHours[0] || $slotMinutes + BOOKING_SLOT_MINUTES > $dentistHours[1]) {
-    respondError('That time is outside the dentist\'s working hours. Please choose another time.', null, 422);
 }
 if (slotHasPassed($dateObj, $timeSlot)) {
     respondError('Cannot book appointments in the past.', null, 400);
@@ -84,19 +73,67 @@ if (!$dentist) {
     respondError('Selected dentist does not exist.', null, 400);
 }
 
-// Lock the dentist row so two patients can't take the same slot at once
+// Lock service then dentist so duration changes and concurrent bookings serialize.
 $pdo->beginTransaction();
 try {
-    $pdo->prepare('SELECT id FROM dentists WHERE id = ? FOR UPDATE')->execute([$dentistId]);
-    if (in_array($timeSlot, takenSlots($pdo, (int)$dentistId, $date), true)) {
+    $serviceLock = $pdo->prepare('SELECT duration_minutes FROM services WHERE id = ? AND is_active = 1 FOR UPDATE');
+    $serviceLock->execute([$serviceId]);
+    $lockedService = $serviceLock->fetch();
+    if (!$lockedService) {
         $pdo->rollBack();
-        respondError('This time slot is already booked. Please choose another time.', null, 409);
+        respondError('Selected service is unavailable.', null, 422);
     }
+    $serviceDuration = (int)$lockedService['duration_minutes'];
+    if ($serviceDuration < BOOKING_MIN_SERVICE_DURATION || $serviceDuration > BOOKING_MAX_SERVICE_DURATION) {
+        $pdo->rollBack();
+        respondError('Selected service has an invalid duration. Please contact the clinic.', null, 422);
+    }
+    $dentistLock = $pdo->prepare('SELECT id FROM dentists WHERE id = ? FOR UPDATE');
+    $dentistLock->execute([$dentistId]);
+    if (!$dentistLock->fetch()) {
+        $pdo->rollBack();
+        respondError('Selected dentist does not exist.', null, 400);
+    }
+
+    // Schedule/day-off updates use this same dentist-row lock. Read the clinic
+    // calendar and dentist availability only after acquiring it so the insert
+    // is checked against the schedule that will remain in effect.
+    $lockedDayOff = dentistIsOffOn($pdo, $dentistId, $dateObj->format('Y-m-d'));
+    $clinicOpen = isClinicOpenOn($pdo, $dateObj);
+    if (!$clinicOpen) {
+        $pdo->rollBack();
+        respondError('The clinic is closed on that day. Please choose another date.', null, 422);
+    }
+    if ($lockedDayOff !== null) {
+        $pdo->rollBack();
+        respondError('The selected dentist is not available on that day' . ($lockedDayOff !== 'Day off' ? " ($lockedDayOff)" : '') . '. Please choose another date.', null, 422);
+    }
+    $lockedHours = $clinicOpen && $lockedDayOff === null
+        ? dentistHoursForDate($pdo, $dentistId, $dateObj)
+        : null;
+    if ($lockedHours === null) {
+        $pdo->rollBack();
+        respondError('The selected dentist does not work on that day. Please choose another date.', null, 422);
+    }
+    $slotMinutes = bookingTimeMinutes($timeSlot);
+    if (!in_array($timeSlot, bookingSlots($pdo), true) || !$lockedHours || $slotMinutes === null
+        || $slotMinutes < $lockedHours[0] || $slotMinutes + $serviceDuration > $lockedHours[1]
+        || slotHasPassed($dateObj, $timeSlot)) {
+        $pdo->rollBack();
+        respondError('That time is no longer available for this service. Please choose another time.', null, 409);
+    }
+
+    $intervals = appointmentIntervals($pdo, $dentistId, $date);
+    if (bookingHasOverlap($intervals, $slotMinutes, $serviceDuration)) {
+        $pdo->rollBack();
+        respondError('This time overlaps another appointment. Please choose another time.', null, 409);
+    }
+    $storedNotes = $notes === '' ? null : encryptData($notes);
     $stmt = $pdo->prepare("
         INSERT INTO appointments (patient_id, service_id, dentist_id, appointment_date, time_slot, notes, status)
         VALUES (?, ?, ?, ?, ?, ?, 'Pending')
     ");
-    $stmt->execute([$user['id'], $serviceId, $dentistId, $date, $timeSlot, $notes]);
+    $stmt->execute([$user['id'], $serviceId, $dentistId, $date, $timeSlot, $storedNotes]);
     $appointmentId = $pdo->lastInsertId();
     $pdo->commit();
 } catch (Throwable $e) {

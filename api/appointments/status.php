@@ -25,18 +25,31 @@ if ((!is_int($appointmentId) && !(is_string($appointmentId) && ctype_digit($appo
 }
 $appointmentId = (int)$appointmentId;
 
-$snapshot = $pdo->prepare('SELECT status FROM appointments WHERE id = ?');
+$snapshot = $pdo->prepare('SELECT status, service_id, dentist_id FROM appointments WHERE id = ?');
 $snapshot->execute([$appointmentId]);
-$initialStatus = $snapshot->fetchColumn();
-if ($initialStatus === false) {
+$initial = $snapshot->fetch();
+if (!$initial) {
     respondError('Appointment not found.', null, 404);
 }
 
 $pdo->beginTransaction();
 try {
-    // Serialize all transitions for this appointment. A competing request
-    // reads the committed status after this transaction releases the lock.
-    $stmt = $pdo->prepare('SELECT id, patient_id, dentist_id, appointment_date, time_slot, status FROM appointments WHERE id = ? FOR UPDATE');
+    // Keep service -> dentist -> appointment lock order across all appointment
+    // mutations so booking, reschedule, and status changes serialize safely.
+    $serviceLock = $pdo->prepare('SELECT id FROM services WHERE id = ? FOR UPDATE');
+    $serviceLock->execute([$initial['service_id']]);
+    if (!$serviceLock->fetch()) {
+        $pdo->rollBack();
+        respondError('Appointment service was not found.', null, 409);
+    }
+    $dentistLock = $pdo->prepare('SELECT id FROM dentists WHERE id = ? FOR UPDATE');
+    $dentistLock->execute([$initial['dentist_id']]);
+    if (!$dentistLock->fetch()) {
+        $pdo->rollBack();
+        respondError('Appointment dentist was not found.', null, 409);
+    }
+
+    $stmt = $pdo->prepare('SELECT id, patient_id, service_id, dentist_id, appointment_date, time_slot, status FROM appointments WHERE id = ? FOR UPDATE');
     $stmt->execute([$appointmentId]);
     $lockedAppointment = $stmt->fetch();
     if (!$lockedAppointment) {
@@ -48,7 +61,12 @@ try {
     $stmt->execute([$appointmentId]);
     $names = $stmt->fetch() ?: [];
     $apt = array_merge($lockedAppointment, $names);
-    if ($apt['status'] !== $initialStatus) {
+    if ((int)$apt['service_id'] !== (int)$initial['service_id']
+        || (int)$apt['dentist_id'] !== (int)$initial['dentist_id']) {
+        $pdo->rollBack();
+        respondError('This appointment changed while it was being updated. Refresh and try again.', null, 409);
+    }
+    if ($apt['status'] !== $initial['status']) {
         $pdo->rollBack();
         respondError('This appointment was updated by another request. Refresh and try again.', null, 409);
     }

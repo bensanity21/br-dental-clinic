@@ -85,7 +85,7 @@ CREATE TABLE `appointments` (
   `dentist_id` int(10) unsigned NOT NULL,
   `appointment_date` date NOT NULL,
   `time_slot` varchar(50) NOT NULL,
-  `notes` text DEFAULT NULL,
+  `notes` text DEFAULT NULL COMMENT 'AES-256-GCM ciphertext (v2:...) or legacy plaintext',
   `status` enum('Pending','Approved','Completed','Cancelled','Rescheduled','No-show') NOT NULL DEFAULT 'Pending',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
@@ -209,7 +209,7 @@ CREATE TABLE `dentists` (
   `user_id` int(10) unsigned DEFAULT NULL,
   `full_name` varchar(100) NOT NULL,
   `specialization` varchar(100) DEFAULT NULL,
-  `phone_number` varchar(20) DEFAULT NULL,
+  `phone_number` varchar(255) DEFAULT NULL COMMENT 'AES-256-GCM ciphertext (v2:...)',
   PRIMARY KEY (`id`),
   KEY `fk_dentists_user` (`user_id`),
   CONSTRAINT `fk_dentists_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
@@ -227,6 +227,22 @@ CREATE TABLE `login_attempts` (
   KEY `idx_email_ip` (`email`,`ip_address`),
   KEY `idx_attempted_at` (`attempted_at`)
 ) ENGINE=InnoDB AUTO_INCREMENT=18 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `login_rate_limits`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `login_rate_limits` (
+  `scope` enum('account','pair') NOT NULL,
+  `rate_key` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `account_key` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `failure_count` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `window_started_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `locked_until` datetime DEFAULT NULL,
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`scope`,`rate_key`),
+  KEY `idx_login_rate_account` (`account_key`),
+  KEY `idx_login_rate_updated` (`updated_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `notifications`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -289,7 +305,7 @@ CREATE TABLE `services` (
   `service_name` varchar(100) NOT NULL,
   `description` text DEFAULT NULL,
   `price` decimal(10,2) DEFAULT NULL,
-  `duration_minutes` int(10) unsigned NOT NULL DEFAULT 60,
+  `duration_minutes` int(10) unsigned NOT NULL DEFAULT 60 COMMENT 'Service length in minutes; application accepts 15 through 480',
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   KEY `idx_services_active` (`is_active`,`service_name`)
@@ -344,8 +360,8 @@ INSERT INTO `users` (`id`, `full_name`, `email`, `password_hash`, `role`) VALUES
 (3, 'Dr. John Smith', 'smith@brdental.com', 'CHANGE_ME', 'doctor');
 
 INSERT INTO `dentists` (`id`, `user_id`, `full_name`, `specialization`, `phone_number`) VALUES
-(1, 2, 'Dr. Ma. Elena B. Retuerna', 'General Dentistry', '09066636112'),
-(2, 3, 'Dr. John Smith', 'Oral Surgery', '0917999888');
+(1, 2, 'Dr. Ma. Elena B. Retuerna', 'General Dentistry', NULL),
+(2, 3, 'Dr. John Smith', 'Oral Surgery', NULL);
 
 -- Services
 INSERT INTO `services` (`service_name`, `description`, `price`, `duration_minutes`, `is_active`) VALUES

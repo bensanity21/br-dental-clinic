@@ -14,7 +14,10 @@ define('CLINIC_HOURS', '8:00 AM - 5:00 PM');
 $localSecretsPath = __DIR__ . '/secrets.local.php';
 $localSecrets = is_file($localSecretsPath) ? require $localSecretsPath : [];
 $currentEncryptionKey = getenv('BR_DENTAL_ENCRYPTION_KEY') ?: ($localSecrets['current_key'] ?? '');
-$previousEncryptionKey = getenv('BR_DENTAL_ENCRYPTION_KEY_PREVIOUS') ?: ($localSecrets['previous_key'] ?? '');
+$previousEncryptionKey = getenv('BR_DENTAL_ENCRYPTION_KEY_PREVIOUS');
+if ($previousEncryptionKey === false || trim($previousEncryptionKey) === '') {
+    $previousEncryptionKey = $localSecrets['previous_key'] ?? '';
+}
 if (!preg_match('/^[a-f0-9]{64}$/i', $currentEncryptionKey)) {
     throw new RuntimeException('A 32-byte BR Dental encryption key must be configured outside source control.');
 }
@@ -23,6 +26,10 @@ if ($previousEncryptionKey !== '' && !preg_match('/^[a-f0-9]{64}$/i', $previousE
 }
 define('ENCRYPTION_KEY', $currentEncryptionKey);
 define('ENCRYPTION_KEY_PREVIOUS', $previousEncryptionKey);
+define('ENCRYPTION_KEY_CANDIDATES', array_values(array_unique(array_filter([
+    ENCRYPTION_KEY,
+    ENCRYPTION_KEY_PREVIOUS,
+]))));
 
 if ((getenv('APP_ENV') ?: 'development') === 'production'
     && (!getenv('DB_USER') || getenv('DB_PASSWORD') === false || getenv('DB_PASSWORD') === '')) {

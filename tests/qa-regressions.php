@@ -7,6 +7,8 @@ function runQaRegressionTests(TestRunner $t): void
     $pdo = testPdoFor(TEST_DB);
     require_once testProjectRoot() . '/includes/password_reset.php';
     require_once testProjectRoot() . '/includes/booking.php';
+    $t->eq(true, bookingHasOverlap([['start' => 540, 'end' => 630]], 600, 15), 'half-open intervals detect a real overlap');
+    $t->eq(false, bookingHasOverlap([['start' => 540, 'end' => 630]], 630, 15), 'appointments may start exactly when the prior interval ends');
 
     // Password reset confirmation is required and a bad confirmation must not
     // consume the valid token.

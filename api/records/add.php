@@ -118,7 +118,6 @@ if ($patientId !== null) {
 }
 
 logActivity($pdo, 'record.create', 'dental_records', $newRecordId,
-    "Clinical record #$newRecordId added for patient #" . ($patientId ?? '?') . ".",
-    ['patient_id' => $patientId]);
+    "Clinical record #$newRecordId added.");
 
 respondSuccess('Dental record added', ['id' => $newRecordId], 201);

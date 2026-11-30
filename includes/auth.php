@@ -54,6 +54,38 @@ function brDbNow($pdo): int {
     return time();
 }
 
+/** Start a short-lived, restricted pre-authentication session for an admin MFA step. */
+function brBeginMfaChallenge(array $user, string $kind): string
+{
+    if (!in_array($kind, ['login', 'enroll'], true)) {
+        throw new InvalidArgumentException('Invalid MFA challenge type.');
+    }
+    session_regenerate_id(true);
+    $_SESSION = [];
+    $_SESSION['mfa_pending_user_id'] = (int)$user['id'];
+    $_SESSION['mfa_pending_kind'] = $kind;
+    $_SESSION['mfa_pending_expires'] = time() + 300;
+    $_SESSION['mfa_pending_ip'] = (string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+    $_SESSION['mfa_pending_csrf'] = bin2hex(random_bytes(32));
+    return $_SESSION['mfa_pending_csrf'];
+}
+
+/** Upgrade a successfully verified login into the normal authenticated session. */
+function brCompleteLoginSession(PDO $pdo, array $user): string
+{
+    session_regenerate_id(true);
+    $_SESSION = [];
+    $_SESSION['user_id'] = (int)$user['id'];
+    $_SESSION['role'] = (string)$user['role'];
+    $_SESSION['full_name'] = (string)$user['full_name'];
+    $_SESSION['email'] = (string)$user['email'];
+    $_SESSION['last_activity'] = time();
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    $_SESSION['signed_in_at'] = brDbNow($pdo);
+    $_SESSION['password_epoch'] = brDbNow($pdo);
+    return $_SESSION['csrf_token'];
+}
+
 // Require user to be logged in (session not expired)
 function requireLogin(): void {
     if (sessionExpired() || empty($_SESSION['user_id'])) {
@@ -70,15 +102,22 @@ function requireLogin(): void {
     if (!$pdo instanceof PDO) {
         respondError('Your session could not be verified. Please try again.', null, 503);
     }
-    $roleStmt = $pdo->prepare('SELECT role FROM users WHERE id = ? LIMIT 1');
+    $roleStmt = $pdo->prepare('SELECT role, email_verified_at, mfa_enabled_at FROM users WHERE id = ? LIMIT 1');
     $roleStmt->execute([(int)$_SESSION['user_id']]);
-    $databaseRole = $roleStmt->fetchColumn();
+    $account = $roleStmt->fetch(PDO::FETCH_ASSOC);
+    $databaseRole = $account['role'] ?? null;
     $sessionRole = $_SESSION['role'] ?? null;
     if (!is_string($databaseRole) || $databaseRole === '' || !is_string($sessionRole)
         || $sessionRole === '' || !hash_equals($databaseRole, $sessionRole)) {
         $_SESSION = [];
         session_destroy();
         respondError('Your account permissions changed. Please sign in again.', null, 401);
+    }
+    if (($databaseRole === 'patient' && empty($account['email_verified_at']))
+        || ($databaseRole === 'super-admin' && empty($account['mfa_enabled_at']))) {
+        $_SESSION = [];
+        session_destroy();
+        respondError('Complete the required account verification before continuing.', null, 403);
     }
 
     // Sessions issued before the last password change are revoked here.

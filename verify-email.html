@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BR Dental Clinic - Verify Email</title>
+  <meta name="description" content="Verify the email address for your BR Dental Clinic patient account.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+  <meta name="theme-color" content="#0F766E">
+  <link rel="stylesheet" href="style.css?v=42">
+</head>
+<body>
+  <main id="auth-screen" class="auth-wrapper">
+    <section class="auth-visual" aria-label="BR Dental Clinic">
+      <div class="auth-visual-inner">
+        <a class="auth-brand-lockup" href="index.html" aria-label="BR Dental Clinic home">
+          <img class="auth-brand-mark" src="brand-icon.png" alt="">
+          <span>BR Dental Clinic</span>
+        </a>
+        <div class="auth-visual-copy">
+          <p class="auth-eyebrow">PATIENT ACCOUNT</p>
+          <h2>Verify your email.</h2>
+          <p>Confirm that you can receive messages at the address used for your patient account.</p>
+        </div>
+        <p class="auth-location" data-clinic="address">73 Nyugan Road · Dasmariñas City, Cavite</p>
+      </div>
+    </section>
+
+    <section class="auth-card" aria-labelledby="auth-title">
+      <header class="auth-header">
+        <p class="auth-kicker">Email verification</p>
+        <h1 id="auth-title" class="auth-heading">Confirm your email</h1>
+        <p class="auth-subtext">Verification links are single-use and expire after 30 minutes.</p>
+      </header>
+
+      <div id="verification-status" class="alert hidden" role="status" aria-live="polite"></div>
+      <form id="resend-verification-form" class="auth-form" novalidate>
+        <div class="form-group">
+          <label for="verification-email">Email Address <span class="req">*</span></label>
+          <input type="email" id="verification-email" name="email" autocomplete="email" required placeholder="name@example.com">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Send a new verification link</button>
+        <p class="auth-switch-text"><a class="btn-link" href="login.html">Back to sign in</a></p>
+      </form>
+    </section>
+  </main>
+  <script type="module" src="scripts/api.js?v=5"></script>
+  <script type="module" src="scripts/verify-email.js?v=1"></script>
+</body>
+</html>

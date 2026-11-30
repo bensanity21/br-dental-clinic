@@ -340,10 +340,46 @@ CREATE TABLE `users` (
   `role` enum('patient','doctor','super-admin') NOT NULL DEFAULT 'patient',
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `password_changed_at` datetime DEFAULT NULL,
+  `email_verified_at` datetime DEFAULT current_timestamp() COMMENT 'NULL means a public patient signup still needs mailbox verification',
+  `mfa_totp_secret` text DEFAULT NULL COMMENT 'AES-256-GCM encrypted TOTP secret for super-admin accounts',
+  `mfa_enabled_at` datetime DEFAULT NULL,
+  `mfa_last_used_step` bigint(20) unsigned DEFAULT NULL COMMENT 'Last accepted TOTP time-step; prevents replay',
   PRIMARY KEY (`id`),
   UNIQUE KEY `email` (`email`),
-  KEY `idx_users_phone_hash` (`phone_number_hash`)
+  KEY `idx_users_phone_hash` (`phone_number_hash`),
+  KEY `idx_users_email_verified` (`email_verified_at`)
 ) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `email_verifications`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `email_verifications` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` int(10) unsigned NOT NULL,
+  `token_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'SHA-256 of the emailed token; raw token is never stored',
+  `expires_at` datetime NOT NULL,
+  `used_at` datetime DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_email_verifications_token` (`token_hash`),
+  KEY `idx_email_verifications_user_created` (`user_id`,`created_at`),
+  KEY `idx_email_verifications_expiry` (`expires_at`),
+  CONSTRAINT `fk_email_verifications_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `mfa_recovery_codes`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `mfa_recovery_codes` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` int(10) unsigned NOT NULL,
+  `code_hash` varchar(255) NOT NULL COMMENT 'password_hash() of a single-use recovery code',
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `used_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_mfa_recovery_user_used` (`user_id`,`used_at`),
+  CONSTRAINT `fk_mfa_recovery_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 

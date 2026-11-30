@@ -9,6 +9,22 @@ require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/session.php';
 
 if (!function_exists('logActivity')) {
+    /** Drop secret values and unnecessary patient profile/clinical data from audit details. */
+    function sanitizeActivityDetails(array $details): array
+    {
+        $sensitiveKey = '/password|token|secret|recovery|email|phone|contact|address|date[_-]?of[_-]?birth|\\bdob\\b|clinical|symptom|patient[_-]?name|full[_-]?name|record[_-]?data|notes?/i';
+        $clean = [];
+        foreach ($details as $key => $value) {
+            if (preg_match($sensitiveKey, (string)$key)) continue;
+            if (is_array($value)) {
+                $clean[$key] = sanitizeActivityDetails($value);
+            } elseif (is_scalar($value) || $value === null) {
+                $clean[$key] = $value;
+            }
+        }
+        return $clean;
+    }
+
     /**
      * Record one audit entry.
      *
@@ -34,6 +50,13 @@ if (!function_exists('logActivity')) {
         $userId = $actor['id'] ?? ($_SESSION['user_id'] ?? null);
         $userName = $actor['name'] ?? ($_SESSION['full_name'] ?? '');
         $userRole = $actor['role'] ?? ($_SESSION['role'] ?? '');
+
+        // Audit records can identify the patient by their internal user id;
+        // avoid duplicating their name and contact/profile data in the log.
+        if ($userRole === 'patient' && $userId !== null) {
+            $userName = 'Patient #' . (int)$userId;
+        }
+        if ($details !== null) $details = sanitizeActivityDetails($details);
 
         $ip = $_SERVER['REMOTE_ADDR'] ?? '';
 

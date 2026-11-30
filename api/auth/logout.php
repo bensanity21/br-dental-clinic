@@ -14,9 +14,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 require_once '../../includes/activity.php';
 require_once '../../includes/db.php';
 $loggingOutId = (int)($_SESSION['user_id'] ?? 0);
-$loggingOutName = (string)($_SESSION['full_name'] ?? '');
 if ($loggingOutId > 0) {
-    logActivity($pdo, 'auth.logout', 'users', $loggingOutId, "$loggingOutName signed out.");
+    logActivity($pdo, 'auth.logout', 'users', $loggingOutId, 'User signed out.');
 }
 
 $_SESSION = [];

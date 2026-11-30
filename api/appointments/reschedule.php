@@ -155,8 +155,8 @@ logActivity(
     'appointment.reschedule',
     'appointments',
     $appointmentId,
-    "Appointment #$appointmentId moved from {$apt['appointment_date']} {$apt['time_slot']} to $dateString $timeSlot.",
-    ['from' => $apt['appointment_date'] . ' ' . $apt['time_slot'], 'to' => $dateString . ' ' . $timeSlot]
+    "Appointment #$appointmentId was rescheduled.",
+    ['status' => 'Pending']
 );
 
 respondSuccess('Appointment rescheduled', ['id' => $appointmentId, 'appointment_date' => $dateString, 'time_slot' => $timeSlot, 'status' => 'Pending']);

@@ -65,7 +65,7 @@ try {
 }
 
 logActivity($pdo, 'user.create', 'users', $userId,
-    "$role account created for $fullName ($email).",
+    'User account created.',
     ['role' => $role]);
 
 respondSuccess("$role account created successfully", ['user_id' => $userId, 'role' => $role], 201);

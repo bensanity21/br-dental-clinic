@@ -159,7 +159,7 @@ logActivity(
     'appointment.status',
     'appointments',
     (int)$appointmentId,
-    "Appointment #$appointmentId ({$apt['patient_name']}, {$apt['appointment_date']}) changed from {$from} to {$newStatus}.",
+    "Appointment #$appointmentId status changed from {$from} to {$newStatus}.",
     ['from' => $from, 'to' => $newStatus]
 );
 

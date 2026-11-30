@@ -165,7 +165,7 @@ logActivity(
     'appointment.create',
     'appointments',
     (int)$appointmentId,
-    "{$user['full_name']} booked appointment #$appointmentId for $date at $timeSlot.",
+    "Appointment #$appointmentId booked.",
     ['dentist_id' => (int)$dentistId, 'service_id' => (int)$serviceId]
 );
 

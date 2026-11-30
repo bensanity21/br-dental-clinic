@@ -1,0 +1,78 @@
+<?php
+// Public email-verification resend flow. Responses never reveal account state.
+require_once '../../includes/db.php';
+require_once '../../includes/response.php';
+require_once '../../includes/email_verification.php';
+require_once '../../includes/ip_request_limit.php';
+require_once '../../includes/activity.php';
+
+const EMAIL_VERIFY_IP_LIMIT = 5;
+
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    header('Allow: POST');
+    respondError('Method not allowed.', null, 405);
+}
+
+$data = json_decode(file_get_contents('php://input'), true);
+$email = is_array($data) ? filter_var(trim((string)($data['email'] ?? '')), FILTER_VALIDATE_EMAIL) : false;
+if (!$email) respondError('Enter a valid email address.', null, 400);
+
+$ip = (string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+try {
+    $rate = recordIpRequest($pdo, 'verify', $ip, EMAIL_VERIFY_IP_LIMIT, 60);
+} catch (Throwable $e) {
+    error_log('Email verification resend rate-limit failed.');
+    respondError('If this address can be verified, a new link will be sent. Try again later.', null, 503);
+}
+if ($rate['busy']) {
+    respondError('If this address can be verified, a new link will be sent. Try again later.', null, 503);
+}
+if ($rate['limited']) {
+    respondError('If this address can be verified, a new link will be sent. Try again later.', null, 429);
+}
+
+$generic = 'If this address belongs to an unverified patient account, a new link will be sent. Verification links expire after 30 minutes.';
+$lookup = $pdo->prepare("SELECT id FROM users WHERE email = ? AND role = 'patient' LIMIT 1");
+$lookup->execute([$email]);
+$userId = (int)$lookup->fetchColumn();
+if ($userId < 1) respondSuccess($generic);
+
+$sent = false;
+try {
+    $pdo->beginTransaction();
+    $userStmt = $pdo->prepare("SELECT id, email, role, email_verified_at FROM users WHERE id = ? FOR UPDATE");
+    $userStmt->execute([$userId]);
+    $user = $userStmt->fetch();
+    if (!$user || $user['role'] !== 'patient' || !empty($user['email_verified_at'])) {
+        $pdo->rollBack();
+        respondSuccess($generic);
+    }
+
+    $recent = $pdo->prepare('SELECT COUNT(*) FROM email_verifications
+        WHERE user_id = ? AND created_at > (NOW() - INTERVAL 60 MINUTE)');
+    $recent->execute([$userId]);
+    if ((int)$recent->fetchColumn() >= EMAIL_VERIFICATION_MAX_SENDS_PER_HOUR) {
+        $pdo->rollBack();
+        respondSuccess($generic);
+    }
+
+    $token = createEmailVerificationToken($pdo, $userId);
+    $sent = sendEmailVerification((string)$user['email'], $token) === 'sent';
+    if ($sent) {
+        $pdo->commit();
+    } else {
+        $pdo->rollBack();
+    }
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    error_log('Email verification resend failed.');
+    respondSuccess($generic);
+}
+
+if ($sent) {
+    logActivity($pdo, 'auth.email_verification_resent', 'users', $userId,
+        'Patient email verification link reissued.', null,
+        ['id' => $userId, 'name' => 'Patient', 'role' => 'patient']);
+}
+respondSuccess($generic);

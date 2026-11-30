@@ -13,6 +13,7 @@ header('Content-Type: application/json');
 require_once '../../config/config.php';
 require_once '../../connectdb.php';
 require_once '../../includes/password_reset.php';
+require_once '../../includes/ip_request_limit.php';
 
 const RESET_REQUEST_MAX_PER_HOUR = 5;
 
@@ -46,24 +47,31 @@ if (!$email) {
     respond(['success' => false, 'message' => 'Enter a valid email address.', 'data' => null], 400);
 }
 
-// ---- Rate limit ---------------------------------------------------------
-$pdo->prepare("DELETE FROM login_attempts WHERE attempted_at < (NOW() - INTERVAL 60 MINUTE)")
-    ->execute();
-
-$stmt = $pdo->prepare(
-    "SELECT COUNT(*) FROM login_attempts
-     WHERE email = 'reset' AND ip_address = ? AND attempted_at > (NOW() - INTERVAL 60 MINUTE)"
-);
-$stmt->execute([$ip]);
-if ((int)$stmt->fetchColumn() >= RESET_REQUEST_MAX_PER_HOUR) {
+// ---- Atomic per-IP rate limit ------------------------------------------
+try {
+    $rateLimit = recordIpRequest($pdo, 'reset', $ip, RESET_REQUEST_MAX_PER_HOUR, 60);
+} catch (Throwable $e) {
+    error_log('Password reset rate-limit check failed: ' . $e->getMessage());
+    respond([
+        'success' => false,
+        'message' => 'Password reset is temporarily unavailable. Please try again later.',
+        'data' => null,
+    ], 503);
+}
+if ($rateLimit['busy']) {
+    respond([
+        'success' => false,
+        'message' => 'Password reset is temporarily unavailable. Please try again later.',
+        'data' => null,
+    ], 503);
+}
+if ($rateLimit['limited']) {
     respond([
         'success' => false,
         'message' => 'Too many reset requests from this connection. Please try again later.',
         'data'    => null,
     ], 429);
 }
-
-$pdo->prepare("INSERT INTO login_attempts (email, ip_address) VALUES ('reset', ?)")->execute([$ip]);
 
 // ---- Issue the token ----------------------------------------------------
 // Keep the same message for registered, unregistered, and limited addresses.

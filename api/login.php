@@ -48,14 +48,14 @@ try {
 
     // Fetch the user only after the same generic rate-limit decision has been
     // made for existing and non-existing account names.
-    $stmt = $pdo->prepare("SELECT id, full_name, email, password_hash, role FROM users WHERE email = ?");
+    $stmt = $pdo->prepare("SELECT id, full_name, email, password_hash, role, email_verified_at, mfa_enabled_at FROM users WHERE email = ?");
     $stmt->execute([$email]);
     $user = $stmt->fetch();
 
     if (!$user || !password_verify($password, $user['password_hash'])) {
         recordLoginRateLimitFailure($pdo, $rateLimit['keys']);
         $pdo->commit();
-        respond(["success" => false, "message" => "Invalid email or password.", "data" => null]);
+        respond(["success" => false, "message" => "Invalid email or password. If you recently registered, verify your email before signing in.", "data" => null]);
     }
 
     // Administrator accounts may be restricted to a list of allowed networks.
@@ -88,15 +88,40 @@ try {
         }
     }
 
-    // A successful authentication clears the account counter across all IPs.
-    clearLoginRateLimits($pdo, $email);
-    // Clear any legacy pair rows created by the previous limiter implementation.
-    $pdo->prepare("DELETE FROM login_attempts WHERE email = ? AND ip_address = ?")->execute([$email, $ip]);
+    if ($user['role'] === 'patient' && empty($user['email_verified_at'])) {
+        // Keep the response consistent with invalid credentials. The public
+        // resend flow is available on the sign-in page.
+        recordLoginRateLimitFailure($pdo, $rateLimit['keys']);
+        $pdo->commit();
+        respond(["success" => false, "message" => "Invalid email or password. If you recently registered, verify your email before signing in.", "data" => null]);
+    }
+
+    if ($user['role'] !== 'super-admin') {
+        // Admin failures remain in place until the second factor succeeds.
+        clearLoginRateLimits($pdo, $email);
+        $pdo->prepare("DELETE FROM login_attempts WHERE email = ? AND ip_address = ?")->execute([$email, $ip]);
+    }
     $pdo->commit();
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
     error_log('Login rate-limit/authentication transaction failed: ' . $e->getMessage());
     respond(["success" => false, "message" => "Sign-in is temporarily unavailable. Please try again.", "data" => null], 500);
+}
+
+if ($user['role'] === 'super-admin') {
+    $kind = !empty($user['mfa_enabled_at']) ? 'login' : 'enroll';
+    $challengeToken = brBeginMfaChallenge($user, $kind);
+    respond([
+        'success' => true,
+        'message' => $kind === 'login'
+            ? 'Enter your authenticator code to continue.'
+            : 'Set up an authenticator app to finish administrator sign-in.',
+        'data' => [
+            'mfa_required' => $kind === 'login',
+            'mfa_enrollment_required' => $kind === 'enroll',
+            'csrf_token' => $challengeToken,
+        ],
+    ]);
 }
 
 if ($user) {
@@ -117,7 +142,7 @@ if ($user) {
 
     // Audit the sign-in, now that the session identifies who it was.
     require_once "../includes/activity.php";
-    logActivity($pdo, 'auth.login', 'users', (int)$user['id'], $user['full_name'] . ' signed in.');
+    logActivity($pdo, 'auth.login', 'users', (int)$user['id'], 'User signed in.');
 
     echo json_encode([
         "success" => true,

@@ -5,6 +5,8 @@
 header("Content-Type: application/json");
 require_once "../connectdb.php";
 require_once "../includes/login_rate_limit.php";
+require_once "../includes/ip_request_limit.php";
+require_once "../includes/email_verification.php";
 
 const SIGNUP_MAX_PER_WINDOW = 5;    // requests per IP per hour
 const SIGNUP_WINDOW_MINUTES = 60;
@@ -16,66 +18,18 @@ function respond(array $payload, int $status = 200): void {
 }
 
 $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-$signupRateSecret = hex2bin(ENCRYPTION_KEY_PREVIOUS !== '' ? ENCRYPTION_KEY_PREVIOUS : ENCRYPTION_KEY);
-$signupRateLock = 'br_signup_' . substr(hash_hmac('sha256', "ip\0" . $ip, $signupRateSecret), 0, 48);
-$lockAcquired = false;
-$rateLimited = false;
-$lockBusy = false;
-$rateLimitFailed = false;
-
-// Serialize per-IP signup attempts on a MySQL advisory lock. The counter
-// insert and limit check happen in the same transaction, so simultaneous
-// requests cannot all pass the same count.
+$rateLimit = null;
 try {
-    $pdo->beginTransaction();
-    $lockStmt = $pdo->prepare('SELECT GET_LOCK(?, 5)');
-    $lockStmt->execute([$signupRateLock]);
-    $lockAcquired = (int)$lockStmt->fetchColumn() === 1;
-
-    if (!$lockAcquired) {
-        $pdo->rollBack();
-        $lockBusy = true;
-    } else {
-        $pdo->prepare("DELETE FROM login_attempts
-            WHERE email = 'signup' AND attempted_at < (NOW() - INTERVAL " . SIGNUP_WINDOW_MINUTES . " MINUTE)")
-            ->execute();
-
-        $countStmt = $pdo->prepare("SELECT COUNT(*) FROM login_attempts
-            WHERE email = 'signup' AND ip_address = ?
-              AND attempted_at > (NOW() - INTERVAL " . SIGNUP_WINDOW_MINUTES . " MINUTE)");
-        $countStmt->execute([$ip]);
-        $recentAttempts = (int)$countStmt->fetchColumn();
-
-        if ($recentAttempts >= SIGNUP_MAX_PER_WINDOW) {
-            $pdo->commit();
-            $rateLimited = true;
-        } else {
-            $pdo->prepare("INSERT INTO login_attempts (email, ip_address) VALUES ('signup', ?)")
-                ->execute([$ip]);
-            $pdo->commit();
-        }
-    }
+    $rateLimit = recordIpRequest($pdo, 'signup', $ip, SIGNUP_MAX_PER_WINDOW, SIGNUP_WINDOW_MINUTES);
 } catch (Throwable $e) {
-    if ($pdo->inTransaction()) $pdo->rollBack();
     error_log('Signup rate-limit check failed: ' . $e->getMessage());
-    $rateLimitFailed = true;
-} finally {
-    if ($lockAcquired) {
-        try {
-            $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$signupRateLock]);
-        } catch (Throwable $e) {
-            error_log('Signup rate-limit lock release failed: ' . $e->getMessage());
-        }
-    }
-}
-
-if ($rateLimitFailed) {
     respond(["success" => false, "message" => "Sign-up is temporarily unavailable. Please try again.", "data" => null], 503);
 }
-if ($lockBusy) {
+
+if ($rateLimit['busy']) {
     respond(["success" => false, "message" => "Sign-up is busy right now. Please try again.", "data" => null], 503);
 }
-if ($rateLimited) {
+if ($rateLimit['limited']) {
     respond([
         "success" => false,
         "message" => "Too many sign-up attempts from this connection. Please try again later.",
@@ -85,7 +39,7 @@ if ($rateLimited) {
 
 $signupAccepted = [
     "success" => true,
-    "message" => "If this address was not already registered, your patient account is ready. If you already have an account, sign in or reset your password.",
+    "message" => "If this address can be registered, a verification email has been sent. Verify it within 30 minutes before signing in. If you already have an account, sign in or reset your password; you can request another verification email from the sign-in page.",
     "data" => null,
 ];
 
@@ -143,9 +97,10 @@ try {
     $pdo->beginTransaction();
     $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
     // Role is hard-coded: the client cannot ask for a privileged account.
-    $insertStmt = $pdo->prepare("INSERT INTO users (full_name, email, password_hash, role) VALUES (?, ?, ?, 'patient')");
+    $insertStmt = $pdo->prepare("INSERT INTO users (full_name, email, password_hash, role, email_verified_at) VALUES (?, ?, ?, 'patient', NULL)");
     $insertStmt->execute([$fullName, $email, $hashedPassword]);
     $newUserId = (int)$pdo->lastInsertId();
+    $verificationToken = createEmailVerificationToken($pdo, $newUserId);
     clearLoginRateLimits($pdo, $email);
     $pdo->commit();
 } catch (Throwable $e) {
@@ -158,15 +113,26 @@ try {
     respond(["success" => false, "message" => "Failed to create account in database.", "data" => null], 500);
 }
 
+try {
+    $emailDelivery = sendEmailVerification($email, $verificationToken);
+    if ($emailDelivery !== 'sent') {
+        error_log('Signup verification email was not accepted by SMTP.');
+    }
+} catch (Throwable $e) {
+    // The account remains pending and can use the public resend flow. Never log
+    // the raw token or the generated verification URL.
+    error_log('Signup verification email could not be issued.');
+}
+
 require_once "../includes/activity.php";
 logActivity(
     $pdo,
     'user.signup',
     'users',
     $newUserId,
-    "New patient account registered: $fullName ($email).",
-    ['role' => 'patient'],
-    ['id' => $newUserId, 'name' => $fullName, 'role' => 'patient']
+    'New patient account awaiting email verification.',
+    null,
+    ['id' => $newUserId, 'name' => 'Patient', 'role' => 'patient']
 );
 
 respond($signupAccepted, 200);

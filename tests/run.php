@@ -10,8 +10,6 @@
  * Runs the real endpoints over HTTP against an isolated test database.
  */
 
-putenv('APP_ENV=testing');
-
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/qa-regressions.php';
 
@@ -913,11 +911,14 @@ try {
         $t->suite('Outgoing mail (SMTP)');
 
         require_once testProjectRoot() . '/includes/mailer.php';
+        require_once testProjectRoot() . '/tests/tools/smtp-test-isolation.php';
 
-        // With no SMTP_HOST set, the mailer must report "not configured" so
-        // local development keeps working without a mail server.
-        putenv('SMTP_HOST');
-        $t->eq('not-configured', sendMail('nobody@example.com', 'x', 'y'), 'no SMTP host means not-configured');
+        // Hide local SMTP configuration only for this assertion. The helper
+        // restores the secrets file and process environment immediately after.
+        $noHostResult = withoutLocalSmtpSettings(
+            static fn() => sendMail('nobody@example.com', 'x', 'y')
+        );
+        $t->eq('not-configured', $noHostResult, 'no SMTP host means not-configured');
 
         // A full session against a local mock server. proc_open is used rather
         // than 'start /B' because that is unreliable from inside exec() on
@@ -925,6 +926,7 @@ try {
         $logPath = sys_get_temp_dir() . '/br_mock_smtp_test.log';
         @unlink($logPath);
         $port = 2533;
+        $smtpEnvironmentBeforeMock = smtpTestEnvironment();
 
         $cmd = sprintf(
             '"C:\xampp\php\php.exe" %s %d %s',
@@ -1002,9 +1004,7 @@ try {
             @proc_terminate($proc);
             @proc_close($proc);
 
-            foreach (['SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM'] as $var) {
-                putenv($var);
-            }
+            restoreSmtpTestEnvironment($smtpEnvironmentBeforeMock);
         }
     }
 

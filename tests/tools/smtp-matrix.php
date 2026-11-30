@@ -19,9 +19,8 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
-putenv('APP_ENV=testing');
-
 require_once __DIR__ . '/../../includes/mailer.php';
+require_once __DIR__ . '/smtp-test-isolation.php';
 
 $root = dirname(__DIR__, 2);
 
@@ -78,8 +77,8 @@ echo str_repeat('=', 66) . "\n\n";
 
 // ---- 1. not configured ---------------------------------------------------
 echo "1. No SMTP_HOST set (local XAMPP default)\n";
-configure([]);
-check(sendMail('a@b.test', 's', 'b') === 'not-configured', 'returns not-configured, so the app falls back to logging');
+$notConfigured = withoutLocalSmtpSettings(static fn() => sendMail('a@b.test', 's', 'b'));
+check($notConfigured === 'not-configured', 'returns not-configured, so the app falls back to logging');
 
 // ---- 2. plain TCP --------------------------------------------------------
 echo "\n2. Plain TCP (SMTP_SECURE=none) - the mode this project can test locally\n";

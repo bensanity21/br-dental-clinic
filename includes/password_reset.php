@@ -6,14 +6,68 @@
  *  - The raw token is generated with random_bytes() and only ever sent to the
  *    user. The database stores a SHA-256 hash, so a database leak does not let
  *    an attacker reset passwords.
- *  - Tokens are single use (used_at) and time limited (expires_at).
+ *  - Tokens are single use (used_at) and expire after five minutes.
+ *  - At most three SMTP-accepted links are issued per account each clinic
+ *    calendar month; account-row locks serialize concurrent requests.
  *  - Requesting a reset never reveals whether an email is registered.
  *  - Any existing unused token for that user is invalidated on a new request,
  *    so an old link stops working when a new one is requested.
  */
 
-const RESET_TOKEN_TTL_MINUTES = 30;
-const RESET_MAX_REQUESTS_PER_HOUR = 5;
+const RESET_TOKEN_TTL_MINUTES = 5;
+const RESET_MAX_REQUESTS_PER_MONTH = 3;
+const RESET_QUOTA_TIMEZONE = 'Asia/Manila';
+
+/** Calendar-month key in the clinic's local timezone. */
+function passwordResetMonthStart(?DateTimeImmutable $now = null): string
+{
+    $timezone = new DateTimeZone(RESET_QUOTA_TIMEZONE);
+    $localNow = $now ? $now->setTimezone($timezone) : new DateTimeImmutable('now', $timezone);
+    return $localNow->format('Y-m-01');
+}
+
+/**
+ * Lock the account and its monthly usage row. All reset-link requests for one
+ * account serialize on the user row so concurrent requests cannot pass the
+ * monthly limit together.
+ */
+function lockPasswordResetMonthlyUsage(PDO $pdo, int $userId, string $monthStart): ?int
+{
+    if (!$pdo->inTransaction()) {
+        throw new LogicException('Password reset usage must be locked inside a transaction.');
+    }
+
+    $userLock = $pdo->prepare('SELECT id FROM users WHERE id = ? FOR UPDATE');
+    $userLock->execute([$userId]);
+    if (!$userLock->fetchColumn()) return null;
+
+    $pdo->prepare('INSERT INTO password_reset_monthly_usage (user_id, month_start, sent_count)
+        VALUES (?, ?, 0)
+        ON DUPLICATE KEY UPDATE sent_count = sent_count')->execute([$userId, $monthStart]);
+
+    $usage = $pdo->prepare('SELECT sent_count FROM password_reset_monthly_usage
+        WHERE user_id = ? AND month_start = ? FOR UPDATE');
+    $usage->execute([$userId, $monthStart]);
+    $count = $usage->fetchColumn();
+    if ($count === false) throw new RuntimeException('Password reset usage row could not be locked.');
+    return (int)$count;
+}
+
+/** Count a request only after the SMTP server accepts the reset email. */
+function recordPasswordResetLinkSent(PDO $pdo, int $userId, string $monthStart): void
+{
+    if (!$pdo->inTransaction()) {
+        throw new LogicException('Password reset usage must be updated inside a transaction.');
+    }
+
+    $stmt = $pdo->prepare('UPDATE password_reset_monthly_usage
+        SET sent_count = sent_count + 1
+        WHERE user_id = ? AND month_start = ? AND sent_count < ?');
+    $stmt->execute([$userId, $monthStart, RESET_MAX_REQUESTS_PER_MONTH]);
+    if ($stmt->rowCount() !== 1) {
+        throw new RuntimeException('Password reset monthly limit could not be recorded.');
+    }
+}
 
 /** Create a reset token for a user. Returns the raw token (never stored). */
 function createPasswordReset(PDO $pdo, int $userId, ?string $ip = null): string
@@ -57,6 +111,21 @@ function findUsableReset(PDO $pdo, string $rawToken): ?array
     return $row ?: null;
 }
 
+/** Distinguish expired links from invalid or already-used links for the UI. */
+function passwordResetTokenState(PDO $pdo, string $rawToken): string
+{
+    if (!preg_match('/^[a-f0-9]{64}$/', $rawToken)) return 'invalid';
+
+    $stmt = $pdo->prepare('SELECT used_at, (expires_at <= NOW()) AS is_expired
+        FROM password_resets WHERE token_hash = ? LIMIT 1');
+    $stmt->execute([hash('sha256', $rawToken)]);
+    $row = $stmt->fetch();
+    if (!$row) return 'invalid';
+    if ($row['used_at'] !== null) return 'used';
+    if ((int)$row['is_expired'] === 1) return 'expired';
+    return 'usable';
+}
+
 /**
  * Burn a token and set the new password in one transaction.
  * Returns true on success, false when the token is no longer usable.
@@ -67,16 +136,36 @@ function consumePasswordReset(PDO $pdo, string $rawToken, string $newPassword): 
         return false;
     }
 
+    if (!preg_match('/^[a-f0-9]{64}$/', $rawToken)) return false;
+
     $pdo->beginTransaction();
     try {
-        // Re-check inside the transaction: two simultaneous submissions of the
-        // same link must not both succeed.
+        // Read the owner first, then lock user -> token. Reset-link requests
+        // use the same lock order when enforcing the account's monthly quota.
+        $tokenHash = hash('sha256', $rawToken);
+        $ownerStmt = $pdo->prepare('SELECT user_id FROM password_resets WHERE token_hash = ? LIMIT 1');
+        $ownerStmt->execute([$tokenHash]);
+        $ownerId = $ownerStmt->fetchColumn();
+        if ($ownerId === false) {
+            $pdo->rollBack();
+            return false;
+        }
+
+        $userLock = $pdo->prepare('SELECT id FROM users WHERE id = ? FOR UPDATE');
+        $userLock->execute([(int)$ownerId]);
+        if (!$userLock->fetchColumn()) {
+            $pdo->rollBack();
+            return false;
+        }
+
+        // Re-check expiry and single-use state under lock: two simultaneous
+        // submissions of the same link must not both succeed.
         $stmt = $pdo->prepare(
             "SELECT id, user_id FROM password_resets
              WHERE token_hash = ? AND used_at IS NULL AND expires_at > NOW()
              LIMIT 1 FOR UPDATE"
         );
-        $stmt->execute([hash('sha256', $rawToken)]);
+        $stmt->execute([$tokenHash]);
         $row = $stmt->fetch();
 
         if (!$row) {
@@ -104,7 +193,7 @@ function consumePasswordReset(PDO $pdo, string $rawToken, string $newPassword): 
     }
 }
 
-/** Housekeeping: drop rows that are long dead. Called opportunistically. */
+/** Remove long-expired rows while retaining recent ones for clear expiry feedback. */
 function prunePasswordResets(PDO $pdo): void
 {
     $pdo->prepare(

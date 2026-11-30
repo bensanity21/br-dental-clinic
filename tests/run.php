@@ -10,6 +10,8 @@
  * Runs the real endpoints over HTTP against an isolated test database.
  */
 
+putenv('APP_ENV=testing');
+
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/qa-regressions.php';
 
@@ -561,6 +563,7 @@ try {
     // --------------------------------------------------------- password reset
     if ($only === null || $only === 'reset') {
         $t->suite('Password reset');
+        require_once testProjectRoot() . '/includes/password_reset.php';
 
         testClearRateLimits();
         $anon = new TestClient('anon');
@@ -570,6 +573,10 @@ try {
         $t->eq(true, $r['success'] ?? null, 'reset request for a real account succeeds');
         $realMessage = (string)($r['message'] ?? '');
         $t->eq(null, $r['data'] ?? null, 'reset response never exposes the reset link or token');
+        $janeId = (int)testPdoFor(TEST_DB)->query("SELECT id FROM users WHERE email = 'jane@test.com'")->fetchColumn();
+        $sentThisMonth = testPdoFor(TEST_DB)->prepare('SELECT sent_count FROM password_reset_monthly_usage WHERE user_id = ? AND month_start = ?');
+        $sentThisMonth->execute([$janeId, passwordResetMonthStart()]);
+        $t->eq(false, $sentThisMonth->fetchColumn(), 'an SMTP delivery failure does not consume monthly quota');
 
         // Requesting for an unknown account must be indistinguishable.
         testClearRateLimits();
@@ -581,12 +588,6 @@ try {
         [$s, $r] = $anon->post('api/auth/password-reset.php', ['email' => 'not-an-email']);
         $t->ok(($r['success'] ?? true) === false, 'a malformed email is rejected');
 
-        // Only the hash is stored, never the token.
-        $row = testPdoFor(TEST_DB)->query(
-            "SELECT token_hash FROM password_resets ORDER BY id DESC LIMIT 1"
-        )->fetch();
-        $t->ok(preg_match('/^[a-f0-9]{64}$/', (string)($row['token_hash'] ?? '')) === 1, 'only a 64-char SHA-256 hash is stored');
-
         // Drive a full reset through the helper layer (the token is only ever
         // returned to the caller, never stored, so fetch it via the API).
         testClearRateLimits();
@@ -594,6 +595,70 @@ try {
         require_once testProjectRoot() . '/includes/password_reset.php';
         $janeId = (int)$pdo->query("SELECT id FROM users WHERE email = 'jane@test.com'")->fetchColumn();
         $raw = createPasswordReset($pdo, $janeId, '127.0.0.1');
+        $hashStmt = $pdo->prepare('SELECT token_hash FROM password_resets WHERE token_hash = ?');
+        $hashStmt->execute([hash('sha256', $raw)]);
+        $storedHash = $hashStmt->fetchColumn();
+        $t->ok(preg_match('/^[a-f0-9]{64}$/', (string)$storedHash) === 1, 'only a 64-char SHA-256 hash is stored');
+        $ttlStmt = $pdo->prepare('SELECT TIMESTAMPDIFF(SECOND, created_at, expires_at) FROM password_resets WHERE token_hash = ?');
+        $ttlStmt->execute([hash('sha256', $raw)]);
+        $t->eq(300, (int)$ttlStmt->fetchColumn(), 'reset token expires exactly five minutes after issue');
+        $t->eq('usable', passwordResetTokenState($pdo, $raw), 'a reset link is valid within its five-minute window');
+
+        // The monthly counter is serialized by the account row and counts
+        // only SMTP-accepted links. A new calendar month starts with a fresh
+        // counter even when the prior month reached its limit.
+        $quotaEmail = 'reset-quota-' . bin2hex(random_bytes(5)) . '@test.local';
+        $quotaUserInsert = $pdo->prepare("INSERT INTO users (full_name, email, password_hash, role) VALUES (?, ?, ?, 'patient')");
+        $quotaUserInsert->execute(['Reset Quota Test', $quotaEmail, testHash('TestPass123!')]);
+        $quotaUserId = (int)$pdo->lastInsertId();
+        $testMonth = passwordResetMonthStart(new DateTimeImmutable('now', new DateTimeZone(RESET_QUOTA_TIMEZONE)));
+        $nextMonth = passwordResetMonthStart(
+            (new DateTimeImmutable($testMonth, new DateTimeZone(RESET_QUOTA_TIMEZONE)))->modify('first day of next month')
+        );
+        $t->eq('2026-12-01', passwordResetMonthStart(new DateTimeImmutable('2026-11-30 16:00:00', new DateTimeZone('UTC'))), 'monthly reset uses the clinic calendar timezone');
+
+        try {
+            // Simulate a delivery failure: leaving the transaction without a
+            // sent-count update must leave this month's quota untouched.
+            $pdo->beginTransaction();
+            $count = lockPasswordResetMonthlyUsage($pdo, $quotaUserId, $testMonth);
+            $t->eq(0, $count, 'new account starts with no reset links sent this month');
+            $pdo->rollBack();
+
+            for ($request = 1; $request <= RESET_MAX_REQUESTS_PER_MONTH; $request++) {
+                $pdo->beginTransaction();
+                $count = lockPasswordResetMonthlyUsage($pdo, $quotaUserId, $testMonth);
+                $t->eq($request - 1, $count, "monthly reset request $request is within the limit");
+                recordPasswordResetLinkSent($pdo, $quotaUserId, $testMonth);
+                $pdo->commit();
+            }
+
+            $pdo->beginTransaction();
+            $count = lockPasswordResetMonthlyUsage($pdo, $quotaUserId, $testMonth);
+            $t->eq(RESET_MAX_REQUESTS_PER_MONTH, $count, 'three sent links consume the monthly quota');
+            $t->eq(false, $count < RESET_MAX_REQUESTS_PER_MONTH, 'the fourth monthly request is blocked');
+            $pdo->rollBack();
+
+            $tokenCount = $pdo->prepare('SELECT COUNT(*) FROM password_resets WHERE user_id = ?');
+            $tokenCount->execute([$quotaUserId]);
+            $tokensBeforeFourthRequest = (int)$tokenCount->fetchColumn();
+            [$limitStatus, $limitResponse] = $anon->post('api/auth/password-reset.php', ['email' => $quotaEmail]);
+            $t->eq(200, $limitStatus, 'monthly limit keeps the same response status to prevent enumeration');
+            $t->eq(true, $limitResponse['success'] ?? null, 'monthly limit response preserves account privacy');
+            $t->eq($realMessage, $limitResponse['message'] ?? null, 'monthly limit response matches the generic reset message');
+            $t->ok(str_contains((string)($limitResponse['message'] ?? ''), '3 reset links per calendar month'), 'reset response clearly explains the monthly cap');
+            $tokenCount->execute([$quotaUserId]);
+            $t->eq($tokensBeforeFourthRequest, (int)$tokenCount->fetchColumn(), 'the fourth request does not issue another token');
+
+            $pdo->beginTransaction();
+            $count = lockPasswordResetMonthlyUsage($pdo, $quotaUserId, $nextMonth);
+            $t->eq(0, $count, 'reset quota returns to zero in the next calendar month');
+            recordPasswordResetLinkSent($pdo, $quotaUserId, $nextMonth);
+            $pdo->commit();
+        } finally {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            $pdo->prepare('DELETE FROM users WHERE id = ?')->execute([$quotaUserId]);
+        }
 
         [$s, $r] = $anon->post('api/auth/password-reset-confirm.php', [
             'token' => $raw,
@@ -655,14 +720,17 @@ try {
 
         // An expired token is refused.
         $rawExpired = createPasswordReset($pdo, $janeId, '127.0.0.1');
-        $pdo->prepare("UPDATE password_resets SET expires_at = (NOW() - INTERVAL 1 MINUTE) WHERE token_hash = ?")
+        $pdo->prepare("UPDATE password_resets SET expires_at = NOW() WHERE token_hash = ?")
             ->execute([hash('sha256', $rawExpired)]);
+        $t->eq('expired', passwordResetTokenState($pdo, $rawExpired), 'a link expires at the exact expiry timestamp');
+        $t->eq(false, consumePasswordReset($pdo, $rawExpired, 'ExpiredPass123!'), 'password-reset consumption rejects an expired token');
         [$s, $r] = $anon->post('api/auth/password-reset-confirm.php', [
             'token' => $rawExpired,
             'new_password' => 'ExpiredPass123!',
             'confirm_password' => 'ExpiredPass123!',
         ]);
-        $t->ok(($r['success'] ?? true) === false, 'an expired token is refused');
+        $t->eq(400, $s, 'an expired token is refused');
+        $t->eq('This reset link expired after 5 minutes. Request a new one.', $r['message'] ?? null, 'expired link response explains the five-minute window');
 
         // Requesting a new link invalidates the previous one.
         $first = createPasswordReset($pdo, $janeId, '127.0.0.1');

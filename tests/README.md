@@ -48,12 +48,13 @@ operation against it.
 | `appointments` | booking, double-booking refusal, hourly slot rule, status changes, No-show, slot availability |
 | `users` | listing, dentist creation, 72-byte password cap, archive response sanitization and full-snapshot restore, super-admin creation refused, duplicate email, signup forces patient |
 | `reports` | all five report types, date validation, unknown type, CSV export permission |
-| `reset` | password reset request, single-use token, expiry, enumeration safety |
+| `reset` | five-minute token expiry, single use, three-per-month delivered-link limit, calendar rollover, enumeration safety |
 | `phone` | phone encryption, blind-index matching, reindexing on update, archive snapshots |
 | `regression` | public endpoints, CSRF enforcement, HTTP method enforcement |
 
-`reset` is added alongside that feature. Suites restore any account they
-modify, so a full run can be repeated without side effects.
+`reset` also covers token expiry, the monthly delivery quota, and calendar
+rollover. Suites restore any account they modify, so a full run can be repeated
+without side effects.
 
 ## Notes
 

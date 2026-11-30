@@ -60,6 +60,10 @@ before removing the previous key.
 Password reset messages are sent through PHPMailer and Gmail SMTP. The reset
 token is never returned in the API response or written to logs. Install the
 Composer dependency from the project root with `composer install` after cloning.
+Reset links expire exactly 5 minutes after issuance. Each account can receive
+up to 3 reset links per calendar month in the clinic timezone (Asia/Manila);
+only SMTP-accepted links count. Existing databases should apply
+`database/migrate-password-reset-monthly-limit.sql` as a schema administrator.
 
 For local XAMPP, add the settings to the returned array in the ignored
 `config/secrets.local.php`. `.env.example` is a reference only; PHP does not

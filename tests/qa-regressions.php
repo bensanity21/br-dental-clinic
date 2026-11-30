@@ -83,6 +83,39 @@ function runQaRegressionTests(TestRunner $t): void
     // Service management validates string fields before trim()/SQL.
     $admin = new TestClient('qa-admin');
     $admin->login('admin@brdental.com', 'TestPass123!');
+
+    // A required audit write must fail the mutation transaction, not silently
+    // allow an unaudited appointment status change to commit.
+    if ($booking !== null) {
+        [$bookingStatus, $bookingResponse] = $patient->post('api/appointments/book.php', $booking);
+        $t->eq(true, $bookingResponse['success'] ?? null, 'audit rollback fixture appointment is booked');
+        $auditAppointmentId = (int)($bookingResponse['data']['id'] ?? 0);
+        if ($auditAppointmentId > 0) {
+            $activityTableRenamed = false;
+            try {
+                testMysql('RENAME TABLE `' . TEST_DB . '`.activity_logs TO `' . TEST_DB . '`.activity_logs_qa_hold;');
+                $activityTableRenamed = true;
+
+                [$auditStatus, $auditResponse] = $admin->patch('api/appointments/status.php', [
+                    'id' => $auditAppointmentId,
+                    'status' => 'Approved',
+                ]);
+                $t->eq(500, $auditStatus, 'required audit failure returns a server error');
+                $t->eq(false, $auditResponse['success'] ?? null, 'audit failure is surfaced to the caller');
+
+                $statusCheck = $pdo->prepare('SELECT status FROM appointments WHERE id = ?');
+                $statusCheck->execute([$auditAppointmentId]);
+                $t->eq('Pending', $statusCheck->fetchColumn(), 'audit failure rolls back the appointment status change');
+            } finally {
+                if ($activityTableRenamed) {
+                    testMysql('RENAME TABLE `' . TEST_DB . '`.activity_logs_qa_hold TO `' . TEST_DB . '`.activity_logs;');
+                }
+            }
+        } else {
+            $t->ok(false, 'audit rollback fixture has a persisted appointment id');
+        }
+    }
+
     [$status] = $admin->post('api/services/manage.php', [
         'service_name' => [],
         'description' => 'Malformed type regression',

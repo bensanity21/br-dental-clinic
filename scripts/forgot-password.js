@@ -28,7 +28,7 @@ if (form) {
       if (res && res.success) {
         // The API answers the same way for a registered and an unregistered
         // address, so this message never reveals whether the account exists.
-        setAuthAlert(res.message, "success");
+        setAuthAlert(res.message, "info");
       } else {
         setAuthAlert(res && res.message ? res.message : "Could not send the reset link.", "danger");
       }

@@ -18,7 +18,7 @@ if (token && window.history && window.history.replaceState) {
 // A missing token means the link was truncated or hand-edited.
 if (!token) {
   setAuthAlert(
-    "This page needs a reset link. Request a new one from the sign-in page.",
+    "This page needs a reset link. Links expire after 5 minutes; request a new one from the sign-in page.",
     "danger"
   );
   if (form) form.querySelector("button[type=submit]").disabled = true;
@@ -68,7 +68,7 @@ if (form && token) {
         }, 2200);
       } else {
         setAuthAlert(
-          res && res.message ? res.message : "This reset link is no longer valid.",
+          res && res.message ? res.message : "This reset link may have expired after 5 minutes. Request a new one.",
           "danger"
         );
         submitBtn.disabled = false;

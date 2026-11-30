@@ -3,13 +3,13 @@
  * includes/mailer.php - PHPMailer SMTP transport.
  *
  * Settings are loaded from process environment variables first, then the
- * gitignored config/secrets.local.php file. Never put mailbox credentials in
- * tracked source files.
+ * gitignored config/secrets.local.php file outside tests. Test runs must never
+ * fall back to a developer's real SMTP credentials.
  */
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
-/** Read a mail setting from the environment, then secrets.local.php. */
+/** Read a mail setting from the environment, then local secrets outside tests. */
 function mailerSetting(string $key, ?string $default = null): ?string
 {
     $value = getenv($key);
@@ -19,7 +19,7 @@ function mailerSetting(string $key, ?string $default = null): ?string
     if ($secrets === null) {
         $secrets = [];
         $path = __DIR__ . '/../config/secrets.local.php';
-        if (is_file($path)) {
+        if ((getenv('APP_ENV') ?: 'development') !== 'testing' && is_file($path)) {
             $loaded = require $path;
             if (is_array($loaded)) $secrets = $loaded;
         }

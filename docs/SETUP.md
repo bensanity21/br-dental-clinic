@@ -67,7 +67,8 @@ Verify:
 C:\xampp\mysql\bin\mysql.exe -u root -e "USE clinic; SHOW TABLES;"
 ```
 
-Expect 17 tables including `sessions`, `password_resets`, `admin_ip_allowlist`.
+Expect 19 tables including `sessions`, `password_resets`,
+`password_reset_monthly_usage`, and `admin_ip_allowlist`.
 
 ---
 
@@ -198,9 +199,12 @@ Sign in as the Super Admin with the password from step 5.
 
 ## 8. Optional: email delivery
 
-Password reset links are sent by PHPMailer through SMTP. The API never returns
-the token to the browser, and delivery failures are written to the PHP error
-log without exposing SMTP credentials or reset tokens.
+Password reset links are sent by PHPMailer through SMTP, expire after 5 minutes,
+and are limited to 3 SMTP-accepted links per account per calendar month
+(Asia/Manila). The API never returns the token to the browser, and delivery
+failures are written to the PHP error log without exposing SMTP credentials or
+reset tokens. Existing databases should apply
+`database/migrate-password-reset-monthly-limit.sql` once.
 
 On local XAMPP, add these SMTP entries inside the existing `return [...]` array
 in `config/secrets.local.php` (do not replace its encryption key):

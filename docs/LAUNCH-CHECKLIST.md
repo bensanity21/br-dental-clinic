@@ -176,6 +176,9 @@ That last row is the whole reason this phase exists.
 Skip this phase only if password resets are not needed. Reset tokens are never
 shown on the request page or written to the PHP error log; without valid SMTP
 credentials, email delivery fails and the API keeps the same generic response.
+Reset links expire after 5 minutes, and each account is limited to 3 links per
+calendar month. Existing databases need the monthly usage migration before the
+updated reset flow is deployed.
 
 For real use you need an SMTP account. Gmail requires 2-Step Verification, then
 an **App Password** — your normal password will be rejected.

@@ -70,9 +70,12 @@ if (preg_match('/^(password|12345678|qwerty|letmein|admin)/', $lower)) {
 
 $usable = findUsableReset($pdo, $token);
 if (!$usable) {
+    $tokenState = passwordResetTokenState($pdo, $token);
     respond([
         'success' => false,
-        'message' => 'This reset link has expired or has already been used. Request a new one.',
+        'message' => $tokenState === 'expired'
+            ? 'This reset link expired after 5 minutes. Request a new one.'
+            : 'This reset link is invalid or has already been used. Request a new one.',
         'data'    => null,
     ], 400);
 }
@@ -80,9 +83,12 @@ if (!$usable) {
 $userId = (int)$usable['user_id'];
 
 if (!consumePasswordReset($pdo, $token, $newPassword)) {
+    $tokenState = passwordResetTokenState($pdo, $token);
     respond([
         'success' => false,
-        'message' => 'This reset link has expired or has already been used. Request a new one.',
+        'message' => $tokenState === 'expired'
+            ? 'This reset link expired after 5 minutes. Request a new one.'
+            : 'This reset link is invalid or has already been used. Request a new one.',
         'data'    => null,
     ], 400);
 }

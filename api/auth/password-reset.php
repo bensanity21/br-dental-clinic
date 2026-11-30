@@ -4,8 +4,9 @@
 //
 // POST { email }
 //
-// Always answers with the same success message, whether or not the address is
-// registered, so the endpoint cannot be used to discover valid accounts.
+// Always answers with the same message, whether or not the address is
+// registered or has reached its monthly sending limit, so the endpoint cannot
+// be used to discover valid accounts.
 // Rate limited per IP to stop the form being used to spam a mailbox.
 
 header('Content-Type: application/json');
@@ -54,11 +55,11 @@ if ((int)$stmt->fetchColumn() >= RESET_REQUEST_MAX_PER_HOUR) {
 $pdo->prepare("INSERT INTO login_attempts (email, ip_address) VALUES ('reset', ?)")->execute([$ip]);
 
 // ---- Issue the token ----------------------------------------------------
-// Keep the same message for registered and unregistered addresses. Reset
-// links are emailed only and are never included in the API response.
+// Keep the same message for registered, unregistered, and limited addresses.
+// Reset links are emailed only and are never included in the API response.
 $genericReply = [
     'success' => true,
-    'message' => 'If that email address is registered, a password reset link has been sent to your email.',
+    'message' => 'If this email is registered, check your inbox for a reset link. Links expire after 5 minutes, and accounts may receive up to 3 reset links per calendar month. If you have reached the limit, try again next month.',
     'data'    => null,
 ];
 
@@ -71,9 +72,36 @@ if (!$user) {
 }
 
 prunePasswordResets($pdo);
-$token = createPasswordReset($pdo, (int)$user['id'], $ip);
-$link  = resetLink($token);
-$delivered = sendResetLink($user['email'], $link);
+$monthStart = passwordResetMonthStart();
+$delivered = false;
+
+try {
+    $pdo->beginTransaction();
+    $sentCount = lockPasswordResetMonthlyUsage($pdo, (int)$user['id'], $monthStart);
+
+    if ($sentCount === null || $sentCount >= RESET_MAX_REQUESTS_PER_MONTH) {
+        $pdo->rollBack();
+        respond($genericReply);
+    }
+
+    // Token invalidation, issuance, SMTP delivery, and quota accounting are
+    // serialized per account. A failed delivery rolls the transaction back,
+    // preserving any previous usable link and not consuming this month's quota.
+    $token = createPasswordReset($pdo, (int)$user['id'], $ip);
+    $link = resetLink($token);
+    $delivered = sendResetLink($user['email'], $link);
+
+    if ($delivered) {
+        recordPasswordResetLinkSent($pdo, (int)$user['id'], $monthStart);
+        $pdo->commit();
+    } else {
+        $pdo->rollBack();
+    }
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    error_log('Password reset request failed: ' . $e->getMessage());
+    throw $e;
+}
 
 require_once '../../includes/activity.php';
 logActivity(

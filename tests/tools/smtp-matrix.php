@@ -19,6 +19,8 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
+putenv('APP_ENV=testing');
+
 require_once __DIR__ . '/../../includes/mailer.php';
 
 $root = dirname(__DIR__, 2);

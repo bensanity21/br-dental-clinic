@@ -3,7 +3,8 @@
 // All mutations require confirmModal + go through API endpoints (PDO, prepared statements).
 
 import { api, setCsrfToken } from './api.js?v=8';
-import { confirmModal, openModal, closeModal } from './modal.js?v=10';
+import { confirmModal, openModal, closeModal } from './modal.js?v=11';
+import { bindPatientAppointmentActions } from './patient-appointment-actions.js?v=1';
 import { showToast } from './toast.js';
 import { setLanguage, t } from './i18n.js?v=6';
 import { renderReport, initReports } from './modules/reports.js?v=2';
@@ -611,8 +612,8 @@ async function renderPatientAppointments() {
         '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
         '<td><span class="status-tag status-' + escapeHtml((a.status || 'Pending').toLowerCase().replace(/[^a-z-]/g, '')) + '">' + escapeHtml(a.status || '') + '</span></td>' +
         '<td>' + (a.status === 'Pending' || a.status === 'Approved'
-          ? '<button type="button" class="btn btn-sm btn-outline" onclick="rescheduleApt(' + Number(a.id) + ', \'' + escapeHtml(a.appointment_date) + '\')">Reschedule</button> ' +
-            '<button type="button" class="btn btn-sm btn-outline" onclick="cancelApt(' + Number(a.id) + ')">Cancel</button>'
+          ? '<button type="button" class="btn btn-sm btn-outline" data-patient-appointment-action="reschedule" data-appointment-id="' + Number(a.id) + '" data-appointment-date="' + escapeHtml(a.appointment_date) + '">Reschedule</button> ' +
+            '<button type="button" class="btn btn-sm btn-outline" data-patient-appointment-action="cancel" data-appointment-id="' + Number(a.id) + '">Cancel</button>'
           : '-') + '</td>' +
         '</tr>'
       )).join('');
@@ -760,7 +761,7 @@ if (document.getElementById('booking-form')) {
     const notes = document.getElementById('book-notes').value;
     if (!serviceId || !dentistId || !date || !time) { showToast('Please choose a service, dentist, date, and time slot.', 'error'); return; }
     const svcText = document.getElementById('book-service').selectedOptions[0]?.text || 'service';
-    const confirmed = await confirmModal({ title: 'Confirm Appointment', message: 'Book ' + escapeHtml(svcText) + ' on ' + date + ' at ' + time + '?' });
+    const confirmed = await confirmModal({ title: 'Confirm Appointment', message: 'Book ' + svcText + ' on ' + date + ' at ' + time + '?' });
     if (!confirmed) return;
     const res = await api.post('appointments/book.php', {
       service_id: parseInt(serviceId),
@@ -875,7 +876,7 @@ async function refreshBookingSlots() {
 window.cancelApt = async (id) => {
   const confirmed = await confirmModal({ title: 'Cancel Appointment', message: 'Are you sure you want to cancel this appointment?', danger: true });
   if (!confirmed) return;
-  const cancelButton = document.querySelector('button[onclick="cancelApt(' + Number(id) + ')"]');
+  const cancelButton = document.querySelector('button[data-patient-appointment-action="cancel"][data-appointment-id="' + Number(id) + '"]');
   if (cancelButton) cancelButton.disabled = true;
   const res = await api.patch('appointments/status.php', { id, status: 'Cancelled' });
   if (res.success) {
@@ -1320,6 +1321,11 @@ async function submitAdminIp(address, label) {
 // loads the dentist list and then that dentist's working hours.
 
 function bindEvents() {
+  bindPatientAppointmentActions(el.patientAppointmentsTbody, {
+    reschedule: (id, date) => window.rescheduleApt(id, date),
+    cancel: (id) => window.cancelApt(id),
+  });
+
   // The navigation is injected after this module loads, so resolve its controls now.
   const sidebarToggleBtn = document.getElementById('sidebar-toggle-btn');
   const appSidebar = document.getElementById('app-sidebar');

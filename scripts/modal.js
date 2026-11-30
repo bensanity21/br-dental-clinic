@@ -10,7 +10,7 @@ let currentResolve = null;
 let previousFocus = null;
 const modalDialog = modalBackdrop?.querySelector('.modal-dialog');
 
-export function openModal(title, bodyHTML, actions = []) {
+export function openModal(title, bodyContent, actions = []) {
   return new Promise((resolve) => {
     if (!modalBackdrop || !modalTitle || !modalBody || !modalFooter || !modalDialog) {
       resolve(false);
@@ -19,8 +19,14 @@ export function openModal(title, bodyHTML, actions = []) {
     previousFocus = document.activeElement;
     currentResolve = resolve;
     modalTitle.textContent = title;
-    modalBody.innerHTML = bodyHTML;
-    modalFooter.innerHTML = '';
+    if (bodyContent instanceof Node) {
+      modalBody.replaceChildren(bodyContent);
+    } else {
+      // String bodies are the existing trusted form templates. Dynamic values
+      // included in those templates must be escaped for their HTML context.
+      modalBody.innerHTML = String(bodyContent ?? '');
+    }
+    modalFooter.replaceChildren();
 
     actions.forEach((act) => {
       const btn = document.createElement('button');
@@ -108,7 +114,10 @@ export function closeModal(result = false) {
 
 // Confirmation dialog: returns true if confirmed, false if cancelled
 export function confirmModal({ title = 'Confirm action', message = 'Are you sure?', danger = false, confirmLabel = 'Confirm', cancelLabel = 'Cancel' } = {}) {
-  return openModal(title, `<p style="margin:0 0 1rem 0">${message}</p>`, [
+  const messageElement = document.createElement('p');
+  messageElement.style.margin = '0 0 1rem 0';
+  messageElement.textContent = String(message ?? '');
+  return openModal(title, messageElement, [
     { text: cancelLabel, class: 'btn-outline', value: false },
     { text: confirmLabel, class: 'btn-primary', value: true, danger },
   ]);

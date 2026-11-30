@@ -38,7 +38,7 @@ if (form) {
       const res = await api.post("signup.php", { fullName: fullname, email, password });
 
       if (res.success) {
-        showToast("Account created! You can now sign in.");
+        showToast(res.message || "Request received. Sign in or use password recovery if you already have an account.");
         form.reset();
         const intent = new URLSearchParams(window.location.search).get('intent');
         const loginPath = intent === 'booking' ? './login.html?intent=booking' : './login.html';

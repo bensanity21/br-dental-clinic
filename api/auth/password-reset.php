@@ -27,6 +27,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     respond(['success' => false, 'message' => 'Method not allowed.', 'data' => null], 405);
 }
 
+// Fail before looking up an address so a missing local reset-link setting
+// cannot create different responses for registered and unregistered emails.
+if (!defined('APP_BASE_URL') || APP_BASE_URL === '') {
+    error_log('Password reset is unavailable because APP_BASE_URL is not configured.');
+    respond([
+        'success' => false,
+        'message' => 'Password reset is temporarily unavailable. Please contact the clinic.',
+        'data' => null,
+    ], 503);
+}
+
 $data  = json_decode(file_get_contents('php://input'), true) ?: [];
 $email = filter_var($data['email'] ?? '', FILTER_VALIDATE_EMAIL);
 $ip    = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';

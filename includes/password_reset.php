@@ -202,28 +202,14 @@ function prunePasswordResets(PDO $pdo): void
 }
 
 /**
- * Build the reset link handed to the user.
- *
- * The host comes from the request so the link works wherever the app is
- * deployed. Only REMOTE_ADDR-derived values are trusted elsewhere; for a link
- * the scheme and host are the deployment's own, not user input.
+ * Build the reset link handed to the user from the configured canonical URL.
+ * Never derive password-reset hosts from request headers.
  */
 function resetLink(string $rawToken): string
 {
-    $configuredBase = rtrim((string)(getenv('APP_BASE_URL') ?: ''), '/');
-    if ($configuredBase !== '') {
-        $base = $configuredBase;
-    } else {
-        $https = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== '' && strtolower((string)$_SERVER['HTTPS']) !== 'off';
-        $trustedProxyHttps = getenv('TRUST_PROXY_HEADERS') === '1'
-            && strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
-        $scheme = ($https || $trustedProxyHttps) ? 'https' : 'http';
-        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-
-        // The app lives in a subdirectory on XAMPP; derive it from the script path.
-        $script = $_SERVER['SCRIPT_NAME'] ?? '';
-        $path = preg_replace('#/api/.*$#', '', $script) ?: '';
-        $base = $scheme . '://' . $host . $path;
+    $base = defined('APP_BASE_URL') ? APP_BASE_URL : '';
+    if ($base === '') {
+        throw new RuntimeException('APP_BASE_URL is required before password-reset links can be issued.');
     }
 
     // A fragment is not included in the HTTP request, so Apache access logs

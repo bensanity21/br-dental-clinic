@@ -38,13 +38,9 @@ export function setContext(patch) {
 // cannot drift onto different versions of api.js or modal.js.
 export { api, setCsrfToken, confirmModal, openModal, closeModal, showToast, setLanguage, t };
 
-/**
- * Escape a value for safe interpolation into innerHTML.
- * Mirrors the implementation in portal.js so behaviour is identical.
- */
+/** Escape a value for text nodes and quoted HTML attributes. */
 export function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text ?? '';
-  return div.innerHTML;
+  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(text ?? '').replace(/[&<>"']/g, (character) => entities[character]);
 }
 

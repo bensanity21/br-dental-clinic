@@ -62,16 +62,30 @@ function requireLogin(): void {
         respondError('Your session has expired. Please log in again.', null, 401);
     }
 
+    // Roles are copied into the session at sign-in for fast routing, but they
+    // must not outlive the authorization stored on the account. A demotion,
+    // promotion, or account deletion invalidates the old session and requires
+    // the user to authenticate again before any protected route can proceed.
+    $pdo = $GLOBALS['pdo'] ?? null;
+    if (!$pdo instanceof PDO) {
+        respondError('Your session could not be verified. Please try again.', null, 503);
+    }
+    $roleStmt = $pdo->prepare('SELECT role FROM users WHERE id = ? LIMIT 1');
+    $roleStmt->execute([(int)$_SESSION['user_id']]);
+    $databaseRole = $roleStmt->fetchColumn();
+    $sessionRole = $_SESSION['role'] ?? null;
+    if (!is_string($databaseRole) || $databaseRole === '' || !is_string($sessionRole)
+        || $sessionRole === '' || !hash_equals($databaseRole, $sessionRole)) {
+        $_SESSION = [];
+        session_destroy();
+        respondError('Your account permissions changed. Please sign in again.', null, 401);
+    }
+
     // Sessions issued before the last password change are revoked here.
     // password_epoch is set at login and refreshed on password change;
     // password_changed_at is the DB clock for that change.
     if (!empty($_SESSION['password_epoch'])) {
         try {
-            // $pdo is created at file scope in includes/db.php, so a function
-            // body needs it from $GLOBALS - otherwise the guard silently skips
-            // (caught below) and stale sessions keep working.
-            $pdo = $GLOBALS['pdo'] ?? null;
-            if (!$pdo) throw new RuntimeException('database handle unavailable');
             // UNIX_TIMESTAMP() keeps the comparison on the database clock: parsing
             // the DATETIME with strtotime() would read it in PHP's timezone and can
             // be hours off, revoking the session that just changed the password.

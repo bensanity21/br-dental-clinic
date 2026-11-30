@@ -7,7 +7,7 @@ require_once '../../includes/db.php';
 require_once '../../includes/notifications.php';
 require_once '../../includes/activity.php';
 
-requireLogin();
+requireRole(['patient', 'doctor', 'super-admin']);
 $user = currentUser();
 
 $data = json_decode(file_get_contents('php://input'), true);
@@ -25,10 +25,18 @@ if ((!is_int($appointmentId) && !(is_string($appointmentId) && ctype_digit($appo
 }
 $appointmentId = (int)$appointmentId;
 
-$snapshot = $pdo->prepare('SELECT status, service_id, dentist_id FROM appointments WHERE id = ?');
+$snapshot = $pdo->prepare('SELECT a.status, a.patient_id, a.service_id, a.dentist_id, d.user_id AS dentist_user_id
+    FROM appointments a
+    LEFT JOIN dentists d ON d.id = a.dentist_id
+    WHERE a.id = ?');
 $snapshot->execute([$appointmentId]);
 $initial = $snapshot->fetch();
 if (!$initial) {
+    respondError('Appointment not found.', null, 404);
+}
+if (($user['role'] === 'patient' && (int)$initial['patient_id'] !== (int)$user['id'])
+    || ($user['role'] === 'doctor' && (int)($initial['dentist_user_id'] ?? 0) !== (int)$user['id'])) {
+    // Do not distinguish an unowned appointment from an unknown ID.
     respondError('Appointment not found.', null, 404);
 }
 
@@ -61,6 +69,11 @@ try {
     $stmt->execute([$appointmentId]);
     $names = $stmt->fetch() ?: [];
     $apt = array_merge($lockedAppointment, $names);
+    if (($user['role'] === 'patient' && (int)$apt['patient_id'] !== (int)$user['id'])
+        || ($user['role'] === 'doctor' && (int)($apt['dentist_user_id'] ?? 0) !== (int)$user['id'])) {
+        $pdo->rollBack();
+        respondError('Appointment not found.', null, 404);
+    }
     if ((int)$apt['service_id'] !== (int)$initial['service_id']
         || (int)$apt['dentist_id'] !== (int)$initial['dentist_id']) {
         $pdo->rollBack();
@@ -82,34 +95,23 @@ $allowedTransitions = [
     'No-show'     => ['Pending'], // lets the clinic correct a mistaken no-show
 ];
 $from = $apt['status'];
+
+// Check the caller's permitted action after ownership is established but
+// before exposing the current-status transition result.
+if ($user['role'] === 'patient' && $newStatus !== 'Cancelled') {
+    $pdo->rollBack();
+    respondError('Patients can only cancel their own appointments.', null, 403);
+}
+if ($user['role'] === 'doctor' && $newStatus === 'Pending') {
+    $pdo->rollBack();
+    respondError('Dentists cannot set an appointment back to pending.', null, 403);
+}
+
 if (!in_array($newStatus, $allowedTransitions[$from] ?? [], true)) {
     $pdo->rollBack();
     respondError("An appointment that is already {$from} cannot be changed to {$newStatus}.", null, 422);
 }
-
-// Authorization
-if ($user['role'] === 'patient') {
-    // Patients may only cancel their own appointment.
-    if ((int)$apt['patient_id'] !== (int)$user['id']) {
-        $pdo->rollBack();
-        respondError('You can only modify your own appointments.', null, 403);
-    }
-    if ($newStatus !== 'Cancelled') {
-        $pdo->rollBack();
-        respondError('Patients can only cancel their own appointments.', null, 403);
-    }
-} elseif ($user['role'] === 'doctor') {
-    // Dentists only touch their own appointments and never set one back to Pending.
-    if ((int)($apt['dentist_user_id'] ?? 0) !== (int)$user['id']) {
-        $pdo->rollBack();
-        respondError('You can only modify your own appointments.', null, 403);
-    }
-    if ($newStatus === 'Pending') {
-        $pdo->rollBack();
-        respondError('Dentists cannot set an appointment back to pending.', null, 403);
-    }
-}
-// super-admin can perform any permitted transition
+// The role guard above explicitly limits the remaining path to super-admin.
 
 $stmt = $pdo->prepare('UPDATE appointments SET status = ? WHERE id = ? AND status = ?');
 $stmt->execute([$newStatus, $appointmentId, $from]);

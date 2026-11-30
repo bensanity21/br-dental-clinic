@@ -27,9 +27,11 @@ php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
 Store the key in a protected environment/secret manager or in the gitignored
 local `config/secrets.local.php`. Never commit it.
 
-> The browser alternative is `setup.html`, which works **only** while the
-> administrator still has the `CHANGE_ME` placeholder and closes permanently
-> the first time a real password is saved.
+> The browser alternative is `setup.html`, which is restricted to requests from
+> the clinic server itself and works only while the administrator still has
+> the `CHANGE_ME` placeholder. For remote hosting, use
+> `php database/set-password.php admin@brdental.com --generate` in the server's
+> terminal.
 
 ---
 
@@ -123,8 +125,10 @@ snippet. In addition to the database variables, production requires
 3. Forces session cookies to use the `Secure` flag, so they are never sent over
    plain HTTP. Configure HTTPS and an HTTP-to-HTTPS redirect before enabling
    production mode.
-4. Requires `APP_BASE_URL` to be the canonical HTTPS URL, preventing reset
-   links from being built from an untrusted Host header.
+4. Requires `APP_BASE_URL` to be the canonical HTTPS URL for reset links.
+   Missing or invalid configuration disables password-reset requests with a
+   service-unavailable response; links are never built from an untrusted Host
+   header.
 
 `display_errors=Off` is a PHP configuration requirement; `APP_ENV` does not
 change it. Apply the PHP/Apache settings in section 7 separately.

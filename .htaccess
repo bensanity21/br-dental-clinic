@@ -15,6 +15,15 @@ Options -Indexes
     Require all denied
 </FilesMatch>
 
+# First-admin setup is a local installation task. Use the CLI password tool
+# when configuring a server remotely; never expose this browser flow publicly.
+<Files "setup.html">
+    Require local
+</Files>
+<Files "first-admin.php">
+    Require local
+</Files>
+
 # Development-only artefacts that must never be downloadable.
 <FilesMatch "^(full_codebase\.txt|\.gitignore)$">
     Require all denied

@@ -18,8 +18,6 @@
  */
 
 header('Content-Type: application/json');
-require_once '../../config/config.php';
-require_once '../../connectdb.php';
 
 const SETUP_SENTINEL = 'CHANGE_ME';
 const SETUP_MAX_PER_HOUR = 10;
@@ -30,6 +28,17 @@ function respond(array $payload, int $status = 200): void
     echo json_encode($payload);
     exit();
 }
+
+// This endpoint is only for first-time setup on the clinic server itself.
+// Keep a server-side restriction as defense in depth if Apache rules are not
+// applied by a hosting environment.
+$remoteAddress = strtolower(trim((string)($_SERVER['REMOTE_ADDR'] ?? '')));
+if (!in_array($remoteAddress, ['127.0.0.1', '::1', '::ffff:127.0.0.1'], true)) {
+    respond(['success' => false, 'message' => 'Not found.', 'data' => null], 404);
+}
+
+require_once '../../config/config.php';
+require_once '../../connectdb.php';
 
 /** The seeded super-admin that still needs a password, or null. */
 function pendingFirstAdmin(PDO $pdo): ?array

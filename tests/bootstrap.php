@@ -165,6 +165,7 @@ function testServerEnsure(): void
     $env = [
         'DB_NAME'  => TEST_DB,
         'APP_ENV'  => 'testing',
+        'APP_BASE_URL' => TEST_BASE,
         // Keep API integration tests from using a developer's SMTP secrets.
         // The loopback port is intentionally closed, so delivery fails fast.
         'SMTP_HOST' => '127.0.0.1',
@@ -206,7 +207,7 @@ function testServerEnsure(): void
         ($err !== '' ? "Server output:\n" . $err . "\n" : '') .
         'Start it manually in another terminal:' . "\n" .
         '  cd "' . $root . '"' . "\n" .
-        '  DB_NAME=' . TEST_DB . ' APP_ENV=testing php -S 127.0.0.1:' . TEST_PORT . ' -t .'
+        '  DB_NAME=' . TEST_DB . ' APP_ENV=testing APP_BASE_URL=' . TEST_BASE . ' php -S 127.0.0.1:' . TEST_PORT . ' -t .'
     );
 }
 

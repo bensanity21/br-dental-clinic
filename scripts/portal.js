@@ -1870,7 +1870,10 @@ function updateSidebarAccessibility() {
   sidebar.setAttribute('aria-hidden', String(hiddenFromAccessTree));
   if (toggle) toggle.setAttribute('aria-expanded', String(isOpen));
 }
-function escapeHtml(text) { const div = document.createElement('div'); div.textContent = text ?? ''; return div.innerHTML; }
+function escapeHtml(text) {
+  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(text ?? '').replace(/[&<>"']/g, (character) => entities[character]);
+}
 
 // Global error handlers — prevent crashes from breaking the page
 window.addEventListener('error', (e) => {

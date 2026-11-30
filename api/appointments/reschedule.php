@@ -39,7 +39,7 @@ $stmt->execute([$appointmentId]);
 $initial = $stmt->fetch();
 if (!$initial) respondError('Appointment not found.', null, 404);
 if ((int)$initial['patient_id'] !== (int)$user['id']) {
-    respondError('You can only modify your own appointments.', null, 403);
+    respondError('Appointment not found.', null, 404);
 }
 
 $pdo->beginTransaction();
@@ -77,7 +77,7 @@ try {
     }
     if ((int)$apt['patient_id'] !== (int)$user['id']) {
         $pdo->rollBack();
-        respondError('You can only modify your own appointments.', null, 403);
+        respondError('Appointment not found.', null, 404);
     }
     if ((int)$apt['service_id'] !== (int)$initial['service_id']
         || (int)$apt['dentist_id'] !== (int)$initial['dentist_id']) {

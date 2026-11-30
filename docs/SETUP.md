@@ -86,6 +86,8 @@ Create `config/secrets.local.php`:
 <?php
 return [
     'current_key' => 'paste-the-64-hex-characters-here',
+    // Set this to the exact browser base URL for local password-reset links.
+    'app_base_url' => 'http://localhost/draft%20for%20clinic',
 ];
 ```
 
@@ -126,11 +128,11 @@ The tool refuses passwords outside 12–72 bytes and refuses the old published
 defaults (`Admin123!`, `Dentist123!`).
 
 <details>
-<summary>Alternative: browser setup for the first admin</summary>
+<summary>Local-only alternative: browser setup for the first admin</summary>
 
-Open `setup.html`. It only works while the super-admin still has the
-`CHANGE_ME` placeholder, and closes permanently once a real password is saved.
-It cannot be used to take over a running site.
+Open `setup.html` on the clinic server itself. Apache and the endpoint accept
+this flow only from loopback. For a remote server, use
+`php database/set-password.php admin@brdental.com --generate` in its terminal.
 </details>
 
 ---

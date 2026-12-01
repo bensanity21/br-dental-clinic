@@ -148,12 +148,9 @@ ErrorDocument 404 /brdentalclinic/404.html
     <FilesMatch "\.(png|jpe?g|svg|webp|ico|gif|woff2?)$">
         Header set Cache-Control "public, max-age=2592000"
     </FilesMatch>
-    # Public marketing HTML: short shared cache. Auth/portal shells above
-    # force no-store via a more specific FilesMatch (later rules win when
-    # both match — keep the auth FilesMatch after this one in file order;
-    # Apache merges: more specific FilesMatch for auth still applies from
-    # the earlier block). Prefer explicit public pages:
+    # Public marketing HTML: very short cache so content/fixes appear immediately.
+    # Auth/portal shells above force no-store via a more specific FilesMatch.
     <FilesMatch "^(index|about|services|dentists|privacy|404)\.html$">
-        Header set Cache-Control "public, max-age=300"
+        Header set Cache-Control "public, max-age=60"
     </FilesMatch>
 </IfModule>

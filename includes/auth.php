@@ -64,9 +64,12 @@ function brBeginMfaChallenge(array $user, string $kind): string
     $_SESSION = [];
     $_SESSION['mfa_pending_user_id'] = (int)$user['id'];
     $_SESSION['mfa_pending_kind'] = $kind;
-    $_SESSION['mfa_pending_expires'] = time() + 300;
+    // 15 minutes: first-time authenticator enrollment (install app, paste key,
+    // enter code) regularly exceeds the old 5-minute window.
+    $_SESSION['mfa_pending_expires'] = time() + 900;
     $_SESSION['mfa_pending_ip'] = (string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
     $_SESSION['mfa_pending_csrf'] = bin2hex(random_bytes(32));
+    $_SESSION['last_activity'] = time();
     return $_SESSION['mfa_pending_csrf'];
 }
 
@@ -88,7 +91,20 @@ function brCompleteLoginSession(PDO $pdo, array $user): string
 
 // Require user to be logged in (session not expired)
 function requireLogin(): void {
-    if (sessionExpired() || empty($_SESSION['user_id'])) {
+    // An MFA challenge session intentionally has no user_id yet. Do not destroy
+    // it here: a stray auth/me.php (redirectIfSignedIn, bfcache pageshow, etc.)
+    // would otherwise wipe the pending enrollment/challenge mid-setup.
+    $hasMfaPending = !empty($_SESSION['mfa_pending_user_id'])
+        && (int)($_SESSION['mfa_pending_expires'] ?? 0) >= time();
+    if (empty($_SESSION['user_id'])) {
+        if ($hasMfaPending) {
+            respondError('Finish the sign-in verification step to continue.', null, 401);
+        }
+        $_SESSION = [];
+        session_destroy();
+        respondError('Your session has expired. Please log in again.', null, 401);
+    }
+    if (sessionExpired()) {
         $_SESSION = [];
         session_destroy();
         respondError('Your session has expired. Please log in again.', null, 401);

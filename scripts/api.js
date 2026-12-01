@@ -34,11 +34,21 @@ async function apiRequest(path, options = {}) {
   try {
     const res = await fetch(url, config);
 
-    // Session expired -> redirect to login
+    // Session expired -> redirect to login, except when we are already on the
+    // sign-in page. During MFA, a 401 means the pending challenge expired; a
+    // hard redirect would wipe the panel and hide the real error message.
     if (res.status === 401) {
       sessionStorage.removeItem('br-dental-clinic-session');
-      window.location.replace(new URL('./login.html', document.baseURI).href);
-      return { success: false, message: 'Session expired', data: null };
+      const onLoginPage = /(^|\/)login\.html(?:[?#]|$)/.test(window.location.pathname + window.location.search + window.location.hash);
+      if (!onLoginPage) {
+        window.location.replace(new URL('./login.html', document.baseURI).href);
+      }
+      let message = 'Session expired. Please sign in again.';
+      try {
+        const body = await res.clone().json();
+        if (body && body.message) message = body.message;
+      } catch { /* keep default message */ }
+      return { success: false, message, data: null, status: 401 };
     }
 
     // A missing endpoint or a server crash returns HTML, not JSON. Report the

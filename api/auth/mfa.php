@@ -44,6 +44,11 @@ if (ipAllowlistAppliesTo('super-admin') && checkAdminIpAccess($pdo)['allowed'] !
 if ($action === 'begin-enrollment') {
     if ($pendingKind !== 'enroll') respondError('This sign-in is not awaiting enrollment.', null, 409);
 
+    // Restart the challenge clock when the setup key is actually shown, so the
+    // user gets a full window to install an authenticator and enter a code.
+    $_SESSION['mfa_pending_expires'] = time() + 900;
+    $_SESSION['last_activity'] = time();
+
     $stmt = $pdo->prepare("SELECT id, email, role, mfa_enabled_at FROM users WHERE id = ? LIMIT 1");
     $stmt->execute([$pendingUserId]);
     $user = $stmt->fetch();

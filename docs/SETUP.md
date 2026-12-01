@@ -1,4 +1,6 @@
-﻿# Setup guide
+# Setup guide
+
+> System diagram: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 From nothing to a running clinic system on XAMPP. Roughly 15 minutes.
 

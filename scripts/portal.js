@@ -7,6 +7,7 @@ import { confirmModal, openModal, closeModal } from './modal.js?v=11';
 import { bindPatientAppointmentActions } from './patient-appointment-actions.js?v=1';
 import { showToast } from './toast.js';
 import { setLanguage, t } from './i18n.js?v=6';
+import { escapeHtml } from './escape.js';
 import { renderReport, initReports } from './modules/reports.js?v=2';
 import { renderActivityLog, initActivityLog } from './modules/activity.js?v=2';
 import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=2';
@@ -16,6 +17,11 @@ import {
   renderPatientProfile, renderPatientSettings, initProfile,
   profileFormIsDirty, resetProfileEdit,
 } from './modules/profile.js?v=2';
+import { createNotifications } from './modules/notifications.js?v=1';
+import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=1';
+import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=1';
+import { createAppointments } from './modules/appointments.js?v=1';
+import { createBooking } from './modules/booking.js?v=1';
 
 let currentUser = null;
 let role = '';
@@ -33,10 +39,7 @@ let dentistInfo = null;
 let serviceCatalog = [];
 const servicePageByContainer = new WeakMap();
 const SERVICE_PAGE_SIZE = 8;
-let knownNotificationIds = null;
-let notificationsRequestInFlight = false;
-let lastNotificationSnapshot = null;
-let adminApptPage = 1;
+let notificationsApi = null;
 
 async function loadSession() {
   const res = await api.get('auth/me.php');
@@ -80,6 +83,39 @@ const el = {
   kpiActiveDentists: document.getElementById('kpi-active-dentists'),
   kpiPendingRequests: document.getElementById('kpi-pending-requests'),
 };
+
+notificationsApi = createNotifications({ el });
+
+const appointmentsApi = createAppointments({
+  el,
+  getRole: () => role,
+  refreshNotifications: () => renderNotifications(),
+});
+
+const bookingApi = createBooking({
+  getServiceCatalog: () => serviceCatalog,
+  onBooked: async () => { await switchView('patient-appointments'); },
+});
+
+const {
+  renderPatientAppointments,
+  renderAdminAppointments,
+  renderAdminTodayAppointments,
+} = appointmentsApi;
+
+const { updateBookingSummary, refreshBookingSlots } = bookingApi;
+
+// Legacy globals used by patient-appointment-actions delegation.
+window.cancelApt = (id) => appointmentsApi.cancelApt(id);
+window.rescheduleApt = (id, date) => appointmentsApi.rescheduleApt(id, date);
+
+async function renderNotifications() {
+  await notificationsApi.renderNotifications();
+}
+
+function startNotificationPolling() {
+  notificationsApi.startNotificationPolling();
+}
 
 async function initApp() {
   try {
@@ -597,389 +633,6 @@ async function renderDentists() {
 }
 async function populateBookingDentist() { await renderDentists(); }
 
-async function renderPatientAppointments() {
-  const res = await api.get('appointments/mine.php');
-  if (!res.success) { showToast('Failed to load appointments.', 'error'); return; }
-  const appts = res.data || [];
-  if (el.patientAppointmentsTbody) {
-    if (appts.length === 0) {
-      el.patientAppointmentsTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No appointments found.</td></tr>';
-    } else {
-      el.patientAppointmentsTbody.innerHTML = appts.map((a) => (
-        '<tr>' +
-        '<td>' + escapeHtml(a.appointment_date) + ' at ' + escapeHtml(a.time_slot) + '</td>' +
-        '<td>' + escapeHtml(a.service_name || '') + '</td>' +
-        '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
-        '<td><span class="status-tag status-' + escapeHtml((a.status || 'Pending').toLowerCase().replace(/[^a-z-]/g, '')) + '">' + escapeHtml(a.status || '') + '</span></td>' +
-        '<td>' + (a.status === 'Pending' || a.status === 'Approved'
-          ? '<button type="button" class="btn btn-sm btn-outline" data-patient-appointment-action="reschedule" data-appointment-id="' + Number(a.id) + '" data-appointment-date="' + escapeHtml(a.appointment_date) + '">Reschedule</button> ' +
-            '<button type="button" class="btn btn-sm btn-outline" data-patient-appointment-action="cancel" data-appointment-id="' + Number(a.id) + '">Cancel</button>'
-          : '-') + '</td>' +
-        '</tr>'
-      )).join('');
-    }
-  }
-}
-
-async function renderAdminAppointments() {
-  const res = await api.get('appointments/all.php?page=' + adminApptPage + '&limit=50');
-  if (!res.success) { showToast('Failed to load appointments.', 'error'); return; }
-  const appts = res.data || [];
-  const pagination = res.pagination || res.meta?.pagination || null;
-  const selectedStatus = el.adminAppointmentFilter?.value || 'ALL';
-  const visibleAppointments = selectedStatus === 'ALL'
-    ? appts
-    : appts.filter((appointment) => String(appointment.status || '').toLowerCase() === selectedStatus.toLowerCase());
-  if (el.adminAppointmentsTbody) {
-    if (visibleAppointments.length === 0) {
-      const emptyMessage = appts.length ? 'No appointments match this status.' : 'No appointments found.';
-      el.adminAppointmentsTbody.innerHTML = '<tr><td colspan="6" class="empty-cell">' + emptyMessage + '</td></tr>';
-    } else {
-      const iconButton = (a, action, label, icon, variant) =>
-        '<button type="button" class="icon-action-button ' + variant + '" data-id="' + Number(a.id) + '" data-action="' + action + '" aria-label="' + label + ' appointment" title="' + label + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + icon + '</svg></button>';
-      const checkIcon = '<path d="m5 12 4 4L19 6"></path>';
-      const cancelIcon = '<path d="m6 6 12 12M18 6 6 18"></path>';
-      const trashIcon = '<path d="M3 6h18M8 6V4h8v2m3 0-.9 14H5.9L5 6m4 4v6m6-6v6"></path>';
-      // A person with a diagonal slash: the patient did not arrive.
-      const noShowIcon = '<circle cx="12" cy="8" r="4"></circle><path d="M4 21v-1a8 8 0 0 1 13.3-6"></path><path d="m16 19 5-5M21 19l-5-5"></path>';
-      el.adminAppointmentsTbody.innerHTML = visibleAppointments.map((a) => {
-        const statusClass = 'status-' + escapeHtml((a.status || 'Pending').toLowerCase().replace(/[^a-z-]/g, ''));
-        let actions;
-        if (a.status === 'Pending') {
-          actions = iconButton(a, 'approve', 'Approve', checkIcon, 'icon-action-success') +
-                    iconButton(a, 'cancel', 'Cancel', cancelIcon, 'icon-action-neutral');
-        } else if (a.status === 'Approved') {
-          actions = iconButton(a, 'complete', 'Complete', checkIcon, 'icon-action-success') +
-                    iconButton(a, 'no-show', 'Mark as no-show', noShowIcon, 'icon-action-neutral') +
-                    iconButton(a, 'cancel', 'Cancel', cancelIcon, 'icon-action-neutral');
-        } else if (a.status === 'Rescheduled') {
-          actions = iconButton(a, 'approve', 'Approve', checkIcon, 'icon-action-success') +
-                    iconButton(a, 'cancel', 'Cancel', cancelIcon, 'icon-action-neutral');
-        } else {
-          actions = '';
-        }
-        if (role === 'super-admin') actions += iconButton(a, 'archive', 'Delete', trashIcon, 'icon-action-danger');
-        return (
-          '<tr>' +
-          '<td>' + escapeHtml(a.appointment_date) + ' (' + escapeHtml(a.time_slot) + ')</td>' +
-          '<td>' + (role === 'super-admin' ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(a.patient_id) + '">' + escapeHtml(a.patient_name || '') + '</button>' : escapeHtml(a.patient_name || '')) + '</td>' +
-          '<td>' + escapeHtml(a.service_name || '') + '</td>' +
-          '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
-          '<td><span class="status-tag ' + statusClass + '">' + escapeHtml(a.status || '') + '</span></td>' +
-          '<td>' + actions + '</td>' +
-          '</tr>'
-        );
-      }).join('');
-    }
-  }
-  renderPaginationNav(document.getElementById('admin-appointments-pagination'), pagination, (page) => {
-    adminApptPage = page;
-    renderAdminAppointments();
-  });
-}
-
-/** Local calendar date as YYYY-MM-DD (avoids UTC off-by-one vs the clinic day). */
-function localDateKey(date = new Date()) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return y + '-' + m + '-' + d;
-}
-
-/**
- * Dashboard "Today" list: query the API for today's date range only.
- * Must not reuse the paginated appointments slice — those rows can sit on
- * any page and would silently empty the schedule.
- */
-async function renderAdminTodayAppointments() {
-  if (!el.adminTodayTbody) return;
-  const today = localDateKey();
-  const res = await api.get(
-    'appointments/all.php?date_from=' + encodeURIComponent(today) +
-    '&date_to=' + encodeURIComponent(today) +
-    '&limit=200'
-  );
-  if (!res.success) {
-    el.adminTodayTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">Failed to load today\'s appointments.</td></tr>';
-    return;
-  }
-  const todayAppts = (res.data || []).slice().sort((a, b) =>
-    String(a.time_slot || '').localeCompare(String(b.time_slot || ''))
-  );
-  if (todayAppts.length === 0) {
-    el.adminTodayTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No appointments today.</td></tr>';
-    return;
-  }
-  el.adminTodayTbody.innerHTML = todayAppts.map((a) => (
-    '<tr>' +
-    '<td>' + escapeHtml(a.time_slot) + '</td>' +
-    '<td>' + (role === 'super-admin' ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(a.patient_id) + '">' + escapeHtml(a.patient_name || '') + '</button>' : escapeHtml(a.patient_name || '')) + '</td>' +
-    '<td>' + escapeHtml(a.service_name || '') + '</td>' +
-    '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
-    '<td><span class="status-tag status-' + escapeHtml((a.status || 'Pending').toLowerCase().replace(/[^a-z-]/g, '')) + '">' + escapeHtml(a.status || '') + '</span></td>' +
-    '</tr>'
-  )).join('');
-}
-
-/** Shared page-control painter for admin tables. */
-function renderPaginationNav(nav, pagination, onPage) {
-  if (!nav) return;
-  if (!pagination || !pagination.total_pages || pagination.total_pages <= 1) {
-    nav.innerHTML = '';
-    return;
-  }
-  const page = Number(pagination.page) || 1;
-  const pages = Number(pagination.total_pages) || 1;
-  const total = Number(pagination.total) || 0;
-  const numbers = [...new Set([1, pages, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pages))].sort((a, b) => a - b);
-  let previous = 0;
-  const items = numbers.map((n) => {
-    const gap = n - previous > 1 ? '<span class="pagination-ellipsis" aria-hidden="true">…</span>' : '';
-    previous = n;
-    return gap + '<button type="button" class="pagination-page' + (n === page ? ' is-active' : '') + '" data-page="' + n + '"' + (n === page ? ' aria-current="page"' : '') + '>' + n + '</button>';
-  }).join('');
-  nav.innerHTML =
-    '<button type="button" class="pagination-page" data-page="' + Math.max(1, page - 1) + '" aria-label="Previous page"' + (page <= 1 ? ' disabled' : '') + '>‹</button>' +
-    items +
-    '<button type="button" class="pagination-page" data-page="' + Math.min(pages, page + 1) + '" aria-label="Next page"' + (page >= pages ? ' disabled' : '') + '>›</button>' +
-    '<span class="pagination-count">' + total + ' records</span>';
-  nav.onclick = (event) => {
-    const btn = event.target.closest('[data-page]');
-    if (!btn || btn.disabled) return;
-    const next = Number(btn.getAttribute('data-page'));
-    if (next && next !== page) onPage(next);
-  };
-}
-
-if (document.getElementById('booking-form')) {
-  document.getElementById('booking-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const serviceId = document.getElementById('book-service').value;
-    const dentistId = Number(document.getElementById('book-dentist').value);
-    const date = document.getElementById('book-date').value;
-    const time = document.getElementById('book-time').value;
-    const notes = document.getElementById('book-notes').value;
-    if (!serviceId || !dentistId || !date || !time) { showToast('Please choose a service, dentist, date, and time slot.', 'error'); return; }
-    const svcText = document.getElementById('book-service').selectedOptions[0]?.text || 'service';
-    const confirmed = await confirmModal({ title: 'Confirm Appointment', message: 'Book ' + svcText + ' on ' + date + ' at ' + time + '?' });
-    if (!confirmed) return;
-    const res = await api.post('appointments/book.php', {
-      service_id: parseInt(serviceId),
-      dentist_id: dentistId,
-      appointment_date: date,
-      time_slot: time,
-      notes,
-    });
-    if (res.success) {
-      showToast('Appointment booked successfully!');
-      document.getElementById('booking-form').reset();
-      refreshBookingSlots(); 
-      await switchView('patient-appointments');
-    } else { showToast(res.message || 'Booking failed.', 'error'); refreshBookingSlots(); }
-  });
-}
-
-// Live slot availability for the booking form
-const bookTimeSelect = document.getElementById('book-time');
-const DEFAULT_SLOTS = bookTimeSelect ? Array.from(bookTimeSelect.options).map((o) => o.value).filter(Boolean) : [];
-const SLOT_REASONS = { booked: 'Booked', passed: 'Unavailable', closed: 'Closed', off: 'Outside hours' };
-let bookingSlotsRequestId = 0;
-
-function updateBookingSummary() {
-  const serviceSelect = document.getElementById('book-service');
-  const dentistSelect = document.getElementById('book-dentist');
-  const dateInput = document.getElementById('book-date');
-  const timeSelect = document.getElementById('book-time');
-  const service = serviceCatalog.find((item) => String(item.id) === serviceSelect?.value);
-  const setText = (id, value) => {
-    const node = document.getElementById(id);
-    if (node) node.textContent = value || 'Select in the form';
-  };
-  setText('booking-summary-service', service?.service_name || 'Select in the form');
-  const price = service ? Number(service.price) : NaN;
-  setText('booking-summary-price', Number.isFinite(price) ? '₱' + price.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) : 'Shown after service selection');
-  const minutes = Number(service?.duration_minutes);
-  setText('booking-summary-duration', Number.isFinite(minutes) && minutes > 0 ? minutes + ' minutes' : 'Shown after service selection');
-  setText('booking-summary-dentist', dentistSelect?.selectedOptions[0]?.value ? dentistSelect.selectedOptions[0].text : 'Select in the form');
-  setText('booking-summary-date', dateInput?.value || 'Select in the form');
-  setText('booking-summary-time', timeSelect?.value || 'Select in the form');
-}
-
-['book-service', 'book-dentist', 'book-date', 'book-time'].forEach((id) => {
-  document.getElementById(id)?.addEventListener('change', updateBookingSummary);
-});
-updateBookingSummary();
-
-function renderTimeOptions(slots) {
-  if (!bookTimeSelect) return;
-  const previous = bookTimeSelect.value;
-  bookTimeSelect.innerHTML = '<option value="">' + escapeHtml(t('-- Choose Time --')) + '</option>' +
-    slots.map((s) => '<option value="' + escapeHtml(s.time) + '"' + (s.available ? '' : ' disabled') + '>' +
-      escapeHtml(s.available ? s.time : s.time + ' — ' + t(SLOT_REASONS[s.reason] || 'Unavailable')) + '</option>').join('');
-  const keep = Array.from(bookTimeSelect.options).find((o) => o.value === previous && !o.disabled);
-  bookTimeSelect.value = keep ? previous : '';
-}
-
-async function refreshBookingSlots() {
-  const dateInput = document.getElementById('book-date');
-  const dentistSelect = document.getElementById('book-dentist');
-  const dateError = document.getElementById('book-date-error');
-  if (!dateInput || !dentistSelect || !bookTimeSelect) return;
-  if (dateError) dateError.textContent = '';
-  const date = dateInput.value;
-  const dentistValue = dentistSelect.value;
-  const serviceSelect = document.getElementById('book-service');
-  const serviceId = serviceSelect?.value || '';
-  const dentistId = Number(dentistValue);
-  const requestId = ++bookingSlotsRequestId;
-  if (!date || !dentistId || !serviceId) {
-    bookTimeSelect.innerHTML = '<option value="">' + escapeHtml(t('Choose a date and dentist to see available times.')) + '</option>';
-    bookTimeSelect.disabled = true;
-    updateBookingSummary();
-    return;
-  }
-  bookTimeSelect.disabled = true;
-  bookTimeSelect.innerHTML = '<option value="">' + escapeHtml(t('Loading available times…')) + '</option>';
-  try {
-    const res = await api.get('appointments/slots.php?date=' + encodeURIComponent(date) + '&dentist_id=' + encodeURIComponent(dentistId) + '&service_id=' + encodeURIComponent(serviceId));
-    if (requestId !== bookingSlotsRequestId || dateInput.value !== date || dentistSelect.value !== dentistValue || serviceSelect?.value !== serviceId) return;
-    if (!res.success || !res.data || !Array.isArray(res.data.slots)) {
-      bookTimeSelect.innerHTML = '<option value="">' + escapeHtml(t('Could not load times. Please try another date or dentist.')) + '</option>';
-      bookTimeSelect.disabled = true;
-      updateBookingSummary();
-      return;
-    }
-    renderTimeOptions(res.data.slots);
-    const hasAvailableSlot = res.data.slots.some((slot) => slot.available);
-    bookTimeSelect.disabled = !hasAvailableSlot;
-    if (!hasAvailableSlot && bookTimeSelect.options[0]) {
-      bookTimeSelect.options[0].textContent = t('No slots available. Choose another date or dentist.');
-    }
-    updateBookingSummary();
-  } catch (error) {
-    if (requestId !== bookingSlotsRequestId || dateInput.value !== date || dentistSelect.value !== dentistValue) return;
-    bookTimeSelect.innerHTML = '<option value="">' + escapeHtml(t('Could not load times. Please try again or choose another date or dentist.')) + '</option>';
-    bookTimeSelect.disabled = true;
-    updateBookingSummary();
-  }
-}
-
-(() => {
-  const dateInput = document.getElementById('book-date');
-  if (dateInput) {
-    const n = new Date();
-    dateInput.min = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
-  }
-  ['book-date', 'book-dentist', 'book-service'].forEach((id) => document.getElementById(id)?.addEventListener('change', refreshBookingSlots));
-})();
-
-window.cancelApt = async (id) => {
-  const confirmed = await confirmModal({ title: 'Cancel Appointment', message: 'Are you sure you want to cancel this appointment?', danger: true });
-  if (!confirmed) return;
-  const cancelButton = document.querySelector('button[data-patient-appointment-action="cancel"][data-appointment-id="' + Number(id) + '"]');
-  if (cancelButton) cancelButton.disabled = true;
-  const res = await api.patch('appointments/status.php', { id, status: 'Cancelled' });
-  if (res.success) {
-    showToast('Appointment cancelled.');
-    await renderPatientAppointments();
-    await renderAdminAppointments();
-    await renderAdminTodayAppointments();
-    await renderNotifications();
-  } else { showToast(res.message || 'Failed to cancel.', 'error'); if (cancelButton) cancelButton.disabled = false; }
-};
-
-// Patient reschedule: pick a new date, then a free slot for the same dentist.
-window.rescheduleApt = async (id, currentDate) => {
-  const body = '' +
-    '<div class="form-group"><label for="resched-date">New date</label>' +
-    '<input type="date" id="resched-date" value="' + escapeHtml(currentDate || '') + '" required></div>' +
-    '<div class="form-group"><label for="resched-slot">New time slot</label>' +
-    '<select id="resched-slot" required disabled><option value="">Choose a date first</option></select>' +
-    '<span class="field-hint" id="resched-hint"></span></div>';
-
-  openModal('Reschedule Appointment', body, [
-    { text: 'Cancel', value: false, class: 'btn-outline' },
-    {
-      text: 'Reschedule',
-      class: 'btn-primary',
-      value: async () => {
-        const newDate = document.getElementById('resched-date')?.value || '';
-        const newSlot = document.getElementById('resched-slot')?.value || '';
-        if (!newDate || !newSlot) {
-          showToast('Choose a new date and time slot.', 'error');
-          return false;
-        }
-        const res = await api.patch('appointments/reschedule.php', { id, appointment_date: newDate, time_slot: newSlot });
-        if (res.success) {
-          showToast('Appointment rescheduled. Awaiting approval.');
-          await renderPatientAppointments();
-          await renderNotifications();
-          return true;
-        }
-        showToast(res.message || 'Could not reschedule this appointment.', 'error');
-        return false;
-      },
-    },
-  ]);
-
-  // Load free slots whenever the date changes inside the modal.
-  const dateField = document.getElementById('resched-date');
-  const slotField = document.getElementById('resched-slot');
-  const hint = document.getElementById('resched-hint');
-  if (!dateField || !slotField) return;
-  let slotRequestId = 0;
-
-  const loadSlots = async () => {
-    const chosenDate = dateField.value;
-    const requestId = ++slotRequestId;
-    if (!chosenDate) {
-      slotField.disabled = true;
-      slotField.innerHTML = '<option value="">Choose a date first</option>';
-      if (hint) hint.textContent = 'Select a new date to view available times.';
-      return;
-    }
-    slotField.disabled = true;
-    slotField.innerHTML = '<option value="">Loading…</option>';
-    if (hint) hint.textContent = '';
-    // Reuse the booking slots endpoint; it needs the dentist for this appointment.
-    const appts = await api.get('appointments/mine.php');
-    if (requestId !== slotRequestId || dateField.value !== chosenDate) return;
-    const mine = (appts.data || []).find((a) => Number(a.id) === Number(id));
-    const dentistId = mine?.dentist_id;
-    const serviceId = mine?.service_id;
-    if (!appts.success || !dentistId || !serviceId) {
-      slotField.innerHTML = '<option value="">Could not load available times</option>';
-      if (hint) hint.textContent = 'Please try again or contact the clinic for help.';
-      return;
-    }
-    const res = await api.get('appointments/slots.php?date=' + encodeURIComponent(chosenDate) + '&dentist_id=' + encodeURIComponent(dentistId) + '&service_id=' + encodeURIComponent(serviceId));
-    if (requestId !== slotRequestId || dateField.value !== chosenDate) return;
-    if (!res.success) {
-      slotField.innerHTML = '<option value="">Could not load available times</option>';
-      slotField.disabled = true;
-      if (hint) hint.textContent = res.message || 'Please try again or choose another date.';
-      return;
-    }
-    const slots = res.success ? (res.data?.slots || []) : [];
-    const free = slots.filter((s) => typeof s === 'object' ? s.available : true);
-    if (!free.length) {
-      slotField.innerHTML = '<option value="">No free slots on this date</option>';
-      slotField.disabled = true;
-      if (hint) hint.textContent = 'Try another date — the clinic may be closed or fully booked.';
-      return;
-    }
-    slotField.disabled = false;
-    slotField.innerHTML = '<option value="">-- Choose a time --</option>' +
-      free.map((s) => {
-        const label = typeof s === 'object' ? s.time : s;
-        return '<option value="' + escapeHtml(label) + '">' + escapeHtml(label) + '</option>';
-      }).join('');
-  };
-
-  dateField.addEventListener('change', loadSlots);
-  loadSlots();
-};
-
 window.deleteService = async (id) => {
   const confirmed = await confirmModal({
     title: 'Archive Service',
@@ -1049,113 +702,6 @@ async function openServiceForm(service = null) {
   // Return management to page one so the saved result is easy to find.
   if (el.adminServiceCards) servicePageByContainer.set(el.adminServiceCards, 1);
   await renderServices();
-}
-
-async function renderNotifications() {
-  if (notificationsRequestInFlight) return;
-  notificationsRequestInFlight = true;
-  try {
-    const res = await api.get('notifications/list.php', { headers: { 'X-Background-Poll': '1' } });
-    if (!res.success) return;
-    const notifications = Array.isArray(res.data.notifications) ? res.data.notifications : [];
-    const unreadCount = Number(res.data.unread_count) || 0;
-    const notifToggle = document.getElementById('btn-notif-toggle');
-    if (el.notifCountBadge) {
-      el.notifCountBadge.textContent = unreadCount;
-      el.notifCountBadge.classList.toggle('hidden', unreadCount === 0);
-    }
-    if (notifToggle) notifToggle.setAttribute('aria-label', unreadCount ? 'Notifications, ' + unreadCount + ' unread' : 'Notifications');
-    const markAllReadButton = document.getElementById('btn-mark-all-read');
-    if (markAllReadButton) markAllReadButton.disabled = unreadCount === 0;
-
-    if (knownNotificationIds === null) {
-      knownNotificationIds = new Set(notifications.map((item) => String(item.id)));
-    } else {
-      const arriving = notifications.filter((item) => Number(item.is_read) === 0 && !knownNotificationIds.has(String(item.id)));
-      if (arriving.length > 3) showToast('You have ' + arriving.length + ' new notifications.', 'info');
-      else arriving.slice().reverse().forEach((item) => showToast('New notification: ' + item.message, 'info'));
-      notifications.forEach((item) => knownNotificationIds.add(String(item.id)));
-    }
-
-    const notificationSnapshot = JSON.stringify(notifications.map((item) => [item.id, item.message, item.is_read, item.created_at]));
-    if (el.notifListContainer && notificationSnapshot !== lastNotificationSnapshot) {
-      const previousScrollTop = el.notifListContainer.scrollTop;
-      if (notifications.length === 0) { el.notifListContainer.innerHTML = '<li class="empty-list-text">No new notifications.</li>'; }
-      else { el.notifListContainer.innerHTML = notifications.map((n) => {
-        const isUnread = Number(n.is_read) === 0;
-        return '<li class="notification-item notif-item' + (isUnread ? ' is-unread' : '') + '">' +
-          '<button type="button" class="notification-item-button" data-notification-id="' + Number(n.id) + '" aria-label="Open notification: ' + escapeHtml(n.message) + '">' +
-          '<div class="notification-message-row"><div class="notification-message">' + escapeHtml(n.message) + '</div>' +
-          (isUnread ? '<span class="notification-unread-indicator"><span class="notification-unread-dot" aria-hidden="true"></span><span class="sr-only">Unread notification</span></span>' : '') + '</div>' +
-          '<span class="notification-date">' + escapeHtml(n.created_at || '') + '</span>' +
-          '</button>' +
-          '</li>';
-      }).join(''); }
-      el.notifListContainer.scrollTop = previousScrollTop;
-      lastNotificationSnapshot = notificationSnapshot;
-    }
-  } finally {
-    notificationsRequestInFlight = false;
-  }
-}
-
-function startNotificationPolling() {
-  const refreshWhenVisible = () => {
-    if (document.visibilityState === 'visible') renderNotifications();
-  };
-  window.setInterval(refreshWhenVisible, 30000);
-  document.addEventListener('visibilitychange', refreshWhenVisible);
-  window.addEventListener('focus', refreshWhenVisible);
-}
-
-function isSearchDestinationAvailable(target) {
-  if (!document.getElementById('view-' + target)) return false;
-  const navLink = document.querySelector('.nav-link[data-view="' + target + '"]');
-  if (navLink && navLink.closest('li') && getComputedStyle(navLink.closest('li')).display !== 'none') return true;
-
-  const prefix = role === 'patient' ? 'patient-' : 'admin-';
-  return Array.from(document.querySelectorAll('.profile-dropdown-item[data-view-target]'))
-    .some((item) => prefix + item.getAttribute('data-view-target') === target);
-}
-
-async function renderGlobalSearch(query) {
-  const panel = document.getElementById('global-search-results');
-  if (!panel) return;
-  const term = query.trim();
-  if (term.length < 2) {
-    panel.classList.add('hidden');
-    panel.innerHTML = '';
-    document.getElementById('global-search-input')?.setAttribute('aria-expanded', 'false');
-    return;
-  }
-
-  panel.innerHTML = '<div class="global-search-message">Searching…</div>';
-  panel.classList.remove('hidden');
-  document.getElementById('global-search-input')?.setAttribute('aria-expanded', 'true');
-  const params = new URLSearchParams({ q: term });
-  const res = await api.get('search/global.php?' + params.toString());
-  if (document.getElementById('global-search-input')?.value.trim() !== term) return;
-  if (!res.success) {
-    panel.innerHTML = '<div class="global-search-message">' + escapeHtml(res.message || 'Search failed.') + '</div>';
-    return;
-  }
-
-  const data = res.data || {};
-  const isAdmin = role === 'super-admin' || role === 'doctor';
-  const groups = [
-    { title: 'Appointments', target: isAdmin ? 'admin-appointments' : 'patient-appointments', items: (data.appointments || []).map((item) => ({ label: [item.appointment_date, item.time_slot].filter(Boolean).join(' '), detail: [item.patient_name, item.service_name, item.status].filter(Boolean).join(' · ') })) },
-    { title: 'Services', target: isAdmin ? 'admin-services' : 'patient-services', items: (data.services || []).map((item) => ({ label: item.service_name, detail: item.description || '' })) },
-    { title: 'Patients', target: isAdmin ? 'admin-patients' : 'patient-profile', items: (data.patients || []).map((item) => ({ label: item.full_name, detail: item.email || '' })) },
-    { title: 'Dentists', target: isAdmin ? 'admin-dentists' : 'patient-dentists', items: (data.dentists || []).map((item) => ({ label: item.full_name, detail: item.specialization || '' })) },
-  ].filter((group) => group.items.length && isSearchDestinationAvailable(group.target));
-
-  if (!groups.length) {
-    panel.innerHTML = '<div class="global-search-message">No matches found.</div>';
-    return;
-  }
-  panel.innerHTML = groups.map((group) => '<section class="global-search-group"><h3>' + escapeHtml(group.title) + '</h3>' +
-    group.items.map((item) => '<button type="button" class="global-search-result" data-search-view="' + group.target + '"><strong>' + escapeHtml(item.label || '') + '</strong>' +
-      (item.detail ? '<span>' + escapeHtml(item.detail) + '</span>' : '') + '</button>').join('') + '</section>').join('');
 }
 
 async function renderDashboardIfRoleAdminOrDoctor() {
@@ -1261,65 +807,6 @@ async function renderAdminSettings() {
   await renderAdminIpList();
 }
 
-// ---------- Administrator IP allowlist -----------------------------------
-// Only a super-admin sees this card; the endpoint enforces that too.
-async function renderAdminIpList() {
-  const list = document.getElementById('admin-ip-list');
-  const status = document.getElementById('admin-ip-status');
-  if (!list || !status) return;
-
-  const res = await api.get('settings/admin-ip.php');
-  if (!res.success) {
-    status.textContent = res.message || 'Could not load the allowlist.';
-    list.innerHTML = '';
-    return;
-  }
-
-  const { entries, current_ip: currentIp, enforced, current_allowed: currentAllowed } = res.data;
-
-  if (!enforced) {
-    status.textContent = `No addresses are restricted, so administrators can sign in from anywhere. Your current address is ${currentIp}.`;
-  } else if (currentAllowed) {
-    status.textContent = `Administrator sign-in is restricted to the addresses below. Your current address ${currentIp} is allowed.`;
-  } else {
-    status.textContent = `Warning: your current address ${currentIp} is not on the list, so you cannot sign in as an administrator from here.`;
-  }
-
-  if (!entries.length) {
-    list.innerHTML = '<p class="text-sub">No addresses added yet.</p>';
-    return;
-  }
-
-  list.innerHTML = entries.map((entry) => `
-    <div class="admin-ip-row">
-      <div>
-        <strong>${escapeHtml(entry.ip_address)}</strong>
-        ${entry.label ? `<span class="text-sub"> - ${escapeHtml(entry.label)}</span>` : ''}
-        ${Number(entry.is_active) === 1 ? '' : '<span class="badge badge-inactive">Disabled</span>'}
-      </div>
-      <div class="admin-ip-actions">
-        <button type="button" class="btn btn-small btn-secondary"
-                data-ip-toggle="${Number(entry.id) || 0}" data-ip-active="${Number(entry.is_active) === 1 ? 1 : 0}">
-          ${Number(entry.is_active) === 1 ? 'Disable' : 'Enable'}
-        </button>
-        <button type="button" class="btn btn-small btn-danger" data-ip-remove="${Number(entry.id) || 0}">Remove</button>
-      </div>
-    </div>
-  `).join('');
-}
-
-async function submitAdminIp(address, label) {
-  const res = await api.post('settings/admin-ip.php', { ip_address: address, label: label || '' });
-  if (res.success) {
-    showToast('Address added to the allowlist.', 'success');
-    await renderAdminIpList();
-  } else {
-    showToast(res.message || 'Could not add that address.', 'error');
-  }
-}
-// The dentists page is rendered by the availability manager above, which
-// loads the dentist list and then that dentist's working hours.
-
 function bindEvents() {
   bindPatientAppointmentActions(el.patientAppointmentsTbody, {
     reschedule: (id, date) => window.rescheduleApt(id, date),
@@ -1340,87 +827,7 @@ function bindEvents() {
   const scheduleForm = document.getElementById('schedule-settings-form');
   const clinicInfoForm = document.getElementById('admin-clinic-info-form');
 
-  // Administrator IP allowlist card.
-  const adminIpForm = document.getElementById('admin-ip-form');
-  const adminIpAddCurrent = document.getElementById('btn-admin-ip-add-current');
-  if (adminIpForm) {
-    adminIpForm.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const addressInput = document.getElementById('admin-ip-address');
-      const labelInput = document.getElementById('admin-ip-label');
-      const address = (addressInput?.value || '').trim();
-      if (!address) {
-        showToast('Enter an IP address or network first.', 'error');
-        return;
-      }
-      const confirmed = await confirmModal({
-        title: 'Add this address?',
-        message: `Administrator sign-in will only be allowed from ${address} once any entry exists. Make sure it covers the network you actually use.`,
-        confirmLabel: 'Add Address',
-      });
-      if (!confirmed) return;
-      await submitAdminIp(address, (labelInput?.value || '').trim());
-      if (addressInput) addressInput.value = '';
-      if (labelInput) labelInput.value = '';
-    });
-  }
-  if (adminIpAddCurrent) {
-    adminIpAddCurrent.addEventListener('click', async () => {
-      const confirmed = await confirmModal({
-        title: 'Add your current address?',
-        message: 'This adds the address you are connected from right now. It is the safest way to enable the allowlist without locking yourself out.',
-        confirmLabel: 'Add My Address',
-      });
-      if (!confirmed) return;
-      await submitAdminIp('auto', 'Added from this browser');
-    });
-  }
-  const adminIpList = document.getElementById('admin-ip-list');
-  if (adminIpList) {
-    adminIpList.addEventListener('click', async (event) => {
-      const toggleButton = event.target.closest('[data-ip-toggle]');
-      const removeButton = event.target.closest('[data-ip-remove]');
-
-      if (toggleButton) {
-        const id = Number(toggleButton.dataset.ipToggle);
-        const isActive = Number(toggleButton.dataset.ipActive) === 1;
-        const confirmed = await confirmModal({
-          title: isActive ? 'Disable this address?' : 'Enable this address?',
-          message: isActive
-            ? 'Administrators will no longer be able to sign in from this address.'
-            : 'Administrators will be able to sign in from this address again.',
-          confirmLabel: isActive ? 'Disable' : 'Enable',
-        });
-        if (!confirmed) return;
-        const res = await api.patch('settings/admin-ip.php', { id, is_active: !isActive });
-        if (res.success) {
-          showToast(isActive ? 'Address disabled.' : 'Address enabled.', 'success');
-          await renderAdminIpList();
-        } else {
-          showToast(res.message || 'Could not update that address.', 'error');
-        }
-        return;
-      }
-
-      if (removeButton) {
-        const id = Number(removeButton.dataset.ipRemove);
-        const confirmed = await confirmModal({
-          title: 'Remove this address?',
-          message: 'Administrators will no longer be able to sign in from this address.',
-          confirmLabel: 'Remove',
-          danger: true,
-        });
-        if (!confirmed) return;
-        const res = await api.delete('settings/admin-ip.php', { id });
-        if (res.success) {
-          showToast('Address removed.', 'success');
-          await renderAdminIpList();
-        } else {
-          showToast(res.message || 'Could not remove that address.', 'error');
-        }
-      }
-    });
-  }
+  bindAdminIp();
 
   const addServiceButton = document.getElementById('btn-modal-service');
   if (addServiceButton) addServiceButton.addEventListener('click', () => openServiceForm());
@@ -1605,7 +1012,7 @@ function bindEvents() {
       searchInput.setAttribute('aria-expanded', 'false');
       return;
     }
-    searchTimer = setTimeout(() => renderGlobalSearch(query), 250);
+    searchTimer = setTimeout(() => renderGlobalSearch(query, role), 250);
   });
   if (searchInput) searchInput.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && searchResults) {
@@ -1642,7 +1049,7 @@ function bindEvents() {
     if (!result) return;
     event.stopPropagation();
     const target = result.getAttribute('data-search-view');
-    if (!isSearchDestinationAvailable(target)) {
+    if (!isDestinationAvailable(target, role)) {
       searchResults.classList.add('hidden');
       searchInput?.setAttribute('aria-expanded', 'false');
       return;
@@ -1869,10 +1276,6 @@ function updateSidebarAccessibility() {
   sidebar.inert = hiddenFromAccessTree;
   sidebar.setAttribute('aria-hidden', String(hiddenFromAccessTree));
   if (toggle) toggle.setAttribute('aria-expanded', String(isOpen));
-}
-function escapeHtml(text) {
-  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-  return String(text ?? '').replace(/[&<>"']/g, (character) => entities[character]);
 }
 
 // Global error handlers — prevent crashes from breaking the page

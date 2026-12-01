@@ -1,0 +1,73 @@
+// scripts/modules/notifications.js - notification badge, list, and polling.
+import { api, showToast, escapeHtml } from '../portal-context.js?v=3';
+
+/**
+ * @param {{ el: Record<string, HTMLElement|null> }} deps
+ */
+export function createNotifications({ el }) {
+  let inFlight = false;
+  let knownIds = null;
+  let lastSnapshot = null;
+
+  async function renderNotifications() {
+    if (inFlight) return;
+    inFlight = true;
+    try {
+      const res = await api.get('notifications/list.php', { headers: { 'X-Background-Poll': '1' } });
+      if (!res.success) return;
+      const notifications = Array.isArray(res.data.notifications) ? res.data.notifications : [];
+      const unreadCount = Number(res.data.unread_count) || 0;
+      const notifToggle = document.getElementById('btn-notif-toggle');
+      if (el.notifCountBadge) {
+        el.notifCountBadge.textContent = unreadCount;
+        el.notifCountBadge.classList.toggle('hidden', unreadCount === 0);
+      }
+      if (notifToggle) notifToggle.setAttribute('aria-label', unreadCount ? 'Notifications, ' + unreadCount + ' unread' : 'Notifications');
+      const markAllReadButton = document.getElementById('btn-mark-all-read');
+      if (markAllReadButton) markAllReadButton.disabled = unreadCount === 0;
+
+      if (knownIds === null) {
+        knownIds = new Set(notifications.map((item) => String(item.id)));
+      } else {
+        const arriving = notifications.filter((item) => Number(item.is_read) === 0 && !knownIds.has(String(item.id)));
+        if (arriving.length > 3) showToast('You have ' + arriving.length + ' new notifications.', 'info');
+        else arriving.slice().reverse().forEach((item) => showToast('New notification: ' + item.message, 'info'));
+        notifications.forEach((item) => knownIds.add(String(item.id)));
+      }
+
+      const snapshot = JSON.stringify(notifications.map((item) => [item.id, item.message, item.is_read, item.created_at]));
+      if (el.notifListContainer && snapshot !== lastSnapshot) {
+        const previousScrollTop = el.notifListContainer.scrollTop;
+        if (notifications.length === 0) {
+          el.notifListContainer.innerHTML = '<li class="empty-list-text">No new notifications.</li>';
+        } else {
+          el.notifListContainer.innerHTML = notifications.map((n) => {
+            const isUnread = Number(n.is_read) === 0;
+            return '<li class="notification-item notif-item' + (isUnread ? ' is-unread' : '') + '">' +
+              '<button type="button" class="notification-item-button" data-notification-id="' + Number(n.id) + '" aria-label="Open notification: ' + escapeHtml(n.message) + '">' +
+              '<div class="notification-message-row"><div class="notification-message">' + escapeHtml(n.message) + '</div>' +
+              (isUnread ? '<span class="notification-unread-indicator"><span class="notification-unread-dot" aria-hidden="true"></span><span class="sr-only">Unread notification</span></span>' : '') + '</div>' +
+              '<span class="notification-date">' + escapeHtml(n.created_at || '') + '</span>' +
+              '</button>' +
+              '</li>';
+          }).join('');
+        }
+        el.notifListContainer.scrollTop = previousScrollTop;
+        lastSnapshot = snapshot;
+      }
+    } finally {
+      inFlight = false;
+    }
+  }
+
+  function startNotificationPolling() {
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') renderNotifications();
+    };
+    window.setInterval(refreshWhenVisible, 30000);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    window.addEventListener('focus', refreshWhenVisible);
+  }
+
+  return { renderNotifications, startNotificationPolling };
+}

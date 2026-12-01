@@ -21,18 +21,14 @@ requireSameOriginJsonMutation();
 const RESET_REQUEST_MAX_PER_HOUR = 5;
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-    respond(['success' => false, 'message' => 'Method not allowed.', 'data' => null], 405);
+    respondError('Method not allowed.', null, 405);
 }
 
 // Fail before looking up an address so a missing local reset-link setting
 // cannot create different responses for registered and unregistered emails.
 if (!defined('APP_BASE_URL') || APP_BASE_URL === '') {
     error_log('Password reset is unavailable because APP_BASE_URL is not configured.');
-    respond([
-        'success' => false,
-        'message' => 'Password reset is temporarily unavailable. Please contact the clinic.',
-        'data' => null,
-    ], 503);
+    respondError('Password reset is temporarily unavailable. Please contact the clinic.', null, 503);
 }
 
 $data  = json_decode(file_get_contents('php://input'), true) ?: [];
@@ -40,7 +36,7 @@ $email = filter_var($data['email'] ?? '', FILTER_VALIDATE_EMAIL);
 $ip    = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
 
 if (!$email) {
-    respond(['success' => false, 'message' => 'Enter a valid email address.', 'data' => null], 400);
+    respondError('Enter a valid email address.', null, 400);
 }
 
 // ---- Atomic per-IP rate limit ------------------------------------------
@@ -48,42 +44,26 @@ try {
     $rateLimit = recordIpRequest($pdo, 'reset', $ip, RESET_REQUEST_MAX_PER_HOUR, 60);
 } catch (Throwable $e) {
     error_log('Password reset rate-limit check failed: ' . $e->getMessage());
-    respond([
-        'success' => false,
-        'message' => 'Password reset is temporarily unavailable. Please try again later.',
-        'data' => null,
-    ], 503);
+    respondError('Password reset is temporarily unavailable. Please try again later.', null, 503);
 }
 if ($rateLimit['busy']) {
-    respond([
-        'success' => false,
-        'message' => 'Password reset is temporarily unavailable. Please try again later.',
-        'data' => null,
-    ], 503);
+    respondError('Password reset is temporarily unavailable. Please try again later.', null, 503);
 }
 if ($rateLimit['limited']) {
-    respond([
-        'success' => false,
-        'message' => 'Too many reset requests from this connection. Please try again later.',
-        'data'    => null,
-    ], 429);
+    respondError('Too many reset requests from this connection. Please try again later.', null, 429);
 }
 
 // ---- Issue the token ----------------------------------------------------
 // Keep the same message for registered, unregistered, and limited addresses.
 // Reset links are emailed only and are never included in the API response.
-$genericReply = [
-    'success' => true,
-    'message' => 'If this email is registered, check your inbox for a reset link. Links expire after 5 minutes, and accounts may receive up to 3 reset links per calendar month. If you have reached the limit, try again next month.',
-    'data'    => null,
-];
+$genericMessage = 'If this email is registered, check your inbox for a reset link. Links expire after 5 minutes, and accounts may receive up to 3 reset links per calendar month. If you have reached the limit, try again next month.';
 
 $stmt = $pdo->prepare("SELECT id, full_name, email, role FROM users WHERE email = ? LIMIT 1");
 $stmt->execute([$email]);
 $user = $stmt->fetch();
 
 if (!$user) {
-    respond($genericReply);
+    respondSuccess($genericMessage, null);
 }
 
 prunePasswordResets($pdo);
@@ -96,7 +76,7 @@ try {
 
     if ($sentCount === null || $sentCount >= RESET_MAX_REQUESTS_PER_MONTH) {
         $pdo->rollBack();
-        respond($genericReply);
+        respondSuccess($genericMessage, null);
     }
 
     // Token invalidation, issuance, SMTP delivery, and quota accounting are
@@ -115,7 +95,7 @@ try {
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
     error_log('Password reset request failed: ' . $e->getMessage());
-    throw $e;
+    respondError('Password reset is temporarily unavailable. Please try again later.', null, 503);
 }
 
 require_once '../../includes/activity.php';
@@ -129,4 +109,4 @@ logActivity(
     ['id' => $user['id'], 'name' => $user['full_name'], 'role' => $user['role'] ?? 'patient']
 );
 
-respond($genericReply);
+respondSuccess($genericMessage, null);

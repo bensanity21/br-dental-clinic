@@ -13,6 +13,7 @@ import { api, setCsrfToken } from './api.js?v=9';
 import { confirmModal, openModal, closeModal } from './modal.js?v=10';
 import { showToast } from './toast.js';
 import { setLanguage, t } from './i18n.js?v=6';
+import { escapeHtml } from './escape.js';
 
 /**
  * Shared, deliberately small context. Anything a feature module needs beyond
@@ -36,11 +37,5 @@ export function setContext(patch) {
 
 // Re-export the shared helpers so feature modules import from one place and
 // cannot drift onto different versions of api.js or modal.js.
-export { api, setCsrfToken, confirmModal, openModal, closeModal, showToast, setLanguage, t };
-
-/** Escape a value for text nodes and quoted HTML attributes. */
-export function escapeHtml(text) {
-  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-  return String(text ?? '').replace(/[&<>"']/g, (character) => entities[character]);
-}
+export { api, setCsrfToken, confirmModal, openModal, closeModal, showToast, setLanguage, t, escapeHtml };
 

@@ -1,5 +1,7 @@
 # BR Dental Clinic
 
+Architecture overview: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 The BR Dental Clinic website and patient/staff portal. The frontend is served
 by Apache; PHP API endpoints use MySQL/MariaDB through PDO.
 

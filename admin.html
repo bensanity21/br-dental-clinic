@@ -114,7 +114,7 @@
               <p>Approve, reschedule, or cancel patient booking requests.</p>
             </div>
             <div>
-              <select id="admin-apt-filter" class="form-control-sm">
+              <select id="admin-apt-filter" class="form-control-sm" aria-label="Filter appointments by status">
                 <option value="ALL">All Statuses</option>
                 <option value="Pending">Pending</option>
                 <option value="Approved">Approved</option>
@@ -211,13 +211,13 @@
                   <tr><th>When</th><th>Who</th><th>Action</th><th>Details</th><th>IP</th></tr>
                 </thead>
                 <tbody id="activity-tbody">
-                  <tr><td colspan="5" class="empty-cell">Loading activity…</td></tr>
+                  <tr><td colspan="5" class="empty-cell">Loading activityâ€¦</td></tr>
                 </tbody>
               </table>
             </div>
             <div class="activity-pager mt-3">
               <button type="button" class="btn btn-sm btn-outline" id="btn-activity-prev">Previous</button>
-              <span id="activity-page-info" class="text-sub">—</span>
+              <span id="activity-page-info" class="text-sub">â€”</span>
               <button type="button" class="btn btn-sm btn-outline" id="btn-activity-next">Next</button>
             </div>
           </div>
@@ -231,7 +231,7 @@
           </div>
           <div class="card">
             <div class="search-wrap mb-3">
-              <input type="search" id="admin-patient-search" placeholder="Search patient by name or email...">
+              <input type="search" id="admin-patient-search" placeholder="Search patient by name or email..." aria-label="Search patient by name or email">
             </div>
             <div class="table-scroll">
               <table class="data-table">
@@ -262,7 +262,7 @@
           <div class="card mb-3">
             <div class="form-group">
               <label for="avail-dentist-select">Dentist</label>
-              <select id="avail-dentist-select"><option value="">Loading dentists…</option></select>
+              <select id="avail-dentist-select"><option value="">Loading dentistsâ€¦</option></select>
               <span class="field-hint" id="avail-dentist-hint"></span>
             </div>
           </div>
@@ -350,7 +350,7 @@
             <button type="button" class="btn btn-primary" id="btn-modal-service">Add New Service</button>
           </div>
           <div id="admin-service-cards" class="service-card-grid admin-service-card-grid" aria-live="polite">
-            <p class="service-cards-empty">Loading services…</p>
+            <p class="service-cards-empty">Loading servicesâ€¦</p>
           </div>
         </section>
 
@@ -403,8 +403,8 @@
 
           <div id="printable-report" class="card">
             <div class="report-print-header">
-              <h2><span data-clinic="name">BR Dental Clinic</span> — Official Summary Report</h2>
-              <p><span data-clinic="address">73 Nyugan Road, Paliparan 1, Dasmariñas City, Cavite</span> | Phone: <span data-clinic="phone">09066636112</span></p>
+              <h2><span data-clinic="name">BR Dental Clinic</span> â€” Official Summary Report</h2>
+              <p><span data-clinic="address">73 Nyugan Road, Paliparan 1, DasmariÃ±as City, Cavite</span> | Phone: <span data-clinic="phone">09066636112</span></p>
               <hr class="divider">
             </div>
             <div id="report-results-body">
@@ -423,6 +423,7 @@
             <section class="card form-card-narrow" aria-labelledby="clinic-details-heading">
               <h2 id="clinic-details-heading">Clinic Details</h2>
               <form id="admin-clinic-info-form">
+                <fieldset class="settings-fieldset"><legend class="sr-only">Clinic details</legend>
                 <div class="form-group">
                   <label for="admin-setting-name">Clinic Name</label>
                   <input type="text" id="admin-setting-name" value="BR Dental Clinic" readonly class="input-readonly">
@@ -436,12 +437,14 @@
                   <textarea id="admin-setting-address" rows="3" required></textarea>
                 </div>
                 <button type="submit" class="btn btn-primary">Save Clinic Details</button>
+                </fieldset>
               </form>
             </section>
             <section class="card form-card-narrow" aria-labelledby="clinic-hours-heading">
               <h2 id="clinic-hours-heading">Operating Hours</h2>
               <p class="text-sub">Set the days and hours the clinic is open.</p>
               <form id="schedule-settings-form">
+                <fieldset class="settings-fieldset"><legend class="sr-only">Operating hours</legend>
                 <div class="form-group">
                   <label for="sched-days">Operating Days</label>
                   <input type="text" id="sched-days" maxlength="100" required placeholder="Monday to Saturday">
@@ -451,6 +454,7 @@
                   <input type="text" id="sched-hours" maxlength="100" required placeholder="8:00 AM - 5:00 PM">
                 </div>
                 <button type="submit" class="btn btn-primary">Save Operating Hours</button>
+                </fieldset>
               </form>
             </section>
             <section class="card form-card-narrow" aria-labelledby="admin-ip-heading">
@@ -465,6 +469,7 @@
               <div id="admin-ip-list" class="admin-ip-list"></div>
 
               <form id="admin-ip-form">
+                <fieldset class="settings-fieldset"><legend class="sr-only">Administrator access</legend>
                 <div class="form-group">
                   <label for="admin-ip-address">IP Address or Network</label>
                   <input type="text" id="admin-ip-address" maxlength="64" placeholder="203.0.113.7 or 203.0.113.0/24">
@@ -475,6 +480,7 @@
                 </div>
                 <button type="submit" class="btn btn-primary">Add Address</button>
                 <button type="button" class="btn btn-secondary" id="btn-admin-ip-add-current">Add My Current Address</button>
+                </fieldset>
               </form>
             </section>
           </div>
@@ -540,7 +546,7 @@
                   </tr>
                 </thead>
                 <tbody id="admin-users-body">
-                  <tr><td colspan="5" class="empty-cell">Loading accounts…</td></tr>
+                  <tr><td colspan="5" class="empty-cell">Loading accountsâ€¦</td></tr>
                 </tbody>
               </table>
             </div>
@@ -565,6 +571,6 @@
   <script type="module" src="scripts/api.js?v=9"></script>
   <script type="module" src="scripts/modal.js?v=11"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
-  <script type="module" src="scripts/portal.js?v=56"></script>
+  <script type="module" src="scripts/portal.js?v=58"></script>
 </body>
 </html>

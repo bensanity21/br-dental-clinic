@@ -3,13 +3,10 @@
 // marketing pages never hardcode information that lives in the database.
 
 import { api } from './api.js?v=9';
+import { escapeHtml } from './escape.js';
 
-/** Escape a value before putting it in HTML. */
-export function esc(value) {
-  return String(value ?? '').replace(/[&<>"']/g, (ch) => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
-  ));
-}
+/** Escape a value before putting it in HTML (shared helper; public-site alias). */
+export const esc = escapeHtml;
 
 /** Price formatted as ₱1,500 */
 export function peso(price) {

@@ -1,4 +1,6 @@
 // scripts/toast.js - Toast notifications (success/error/info)
+import { escapeHtml } from './escape.js';
+
 const toastContainer = document.getElementById('toast-container');
 
 export function showToast(message, type = 'info') {
@@ -15,10 +17,4 @@ export function showToast(message, type = 'info') {
     toast.style.opacity = '0';
     setTimeout(() => toast.remove(), 300);
   }, 4000);
-}
-
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
 }

@@ -31,7 +31,16 @@ if (!function_exists('respond')) {
 if (!function_exists('respondSuccess')) {
     function respondSuccess($message = 'OK', $data = null, $httpCode = 200, $meta = null) {
         $response = ['success' => true, 'message' => $message, 'data' => $data];
-        if (is_array($meta) && $meta) $response['meta'] = $meta;
+        if (is_array($meta) && $meta) {
+            $response['meta'] = $meta;
+            // Legacy clients and the API suite also read keys (e.g. pagination)
+            // at the top level of the JSON body.
+            foreach ($meta as $key => $value) {
+                if (!array_key_exists($key, $response)) {
+                    $response[$key] = $value;
+                }
+            }
+        }
         respond($response, $httpCode);
     }
 }

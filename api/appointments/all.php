@@ -94,11 +94,9 @@ foreach ($appointments as &$appointment) {
 }
 unset($appointment);
 
-respond([
-    'success' => true,
-    'message' => 'All appointments retrieved',
-    // Keep data as the same flat array for existing frontend callers.
-    'data' => $appointments,
+// Keep data as the same flat array for existing frontend callers; pagination
+// is exposed both as top-level (legacy) and under meta (respondSuccess).
+respondSuccess('All appointments retrieved', $appointments, 200, [
     'pagination' => [
         'page' => $page,
         'limit' => $limit,

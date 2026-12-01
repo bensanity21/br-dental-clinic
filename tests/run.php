@@ -17,6 +17,8 @@ if (PHP_SAPI !== 'cli') {
 
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/qa-regressions.php';
+require_once __DIR__ . '/archive-schema-sync.php';
+require_once __DIR__ . '/api-error-helpers.php';
 
 $only = $argv[1] ?? null;
 
@@ -1369,6 +1371,8 @@ try {
     // ------------------------------------------------------- QA regressions
     if ($only === null || $only === 'qa') {
         runQaRegressionTests($t);
+        runArchiveSchemaSyncTests($t);
+        runApiErrorHelperTests($t);
     }
 } catch (Throwable $e) {
     echo "\n\033[31mSUITE ABORTED: " . $e->getMessage() . "\033[0m\n";

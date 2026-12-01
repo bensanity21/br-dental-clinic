@@ -20,18 +20,14 @@ try {
     $rateLimit = recordIpRequest($pdo, 'signup', $ip, SIGNUP_MAX_PER_WINDOW, SIGNUP_WINDOW_MINUTES);
 } catch (Throwable $e) {
     error_log('Signup rate-limit check failed: ' . $e->getMessage());
-    respond(["success" => false, "message" => "Sign-up is temporarily unavailable. Please try again.", "data" => null], 503);
+    respondError("Sign-up is temporarily unavailable. Please try again.", null, 503);
 }
 
 if ($rateLimit['busy']) {
-    respond(["success" => false, "message" => "Sign-up is busy right now. Please try again.", "data" => null], 503);
+    respondError("Sign-up is busy right now. Please try again.", null, 503);
 }
 if ($rateLimit['limited']) {
-    respond([
-        "success" => false,
-        "message" => "Too many sign-up attempts from this connection. Please try again later.",
-        "data" => null,
-    ], 429);
+    respondError("Too many sign-up attempts from this connection. Please try again later.", null, 429);
 }
 
 $signupAccepted = [
@@ -54,19 +50,15 @@ const SIGNUP_MIN_PASSWORD = 12;
 const SIGNUP_MAX_PASSWORD = 72;
 
 if (empty($fullName) || !$email || !is_string($password) || strlen($password) < SIGNUP_MIN_PASSWORD) {
-    respond([
-        "success" => false,
-        "message" => "Please complete all fields properly. Passwords need at least " . SIGNUP_MIN_PASSWORD . " bytes.",
-        "data" => null,
-    ], 400);
+    respondError("Please complete all fields properly. Passwords need at least " . SIGNUP_MIN_PASSWORD . " bytes.", null, 400);
 }
 if (strlen($password) > SIGNUP_MAX_PASSWORD) {
-    respond(["success" => false, "message" => "Password must not exceed 72 bytes.", "data" => null], 400);
+    respondError("Password must not exceed 72 bytes.", null, 400);
 }
 
 $nameLength = function_exists('mb_strlen') ? mb_strlen($fullName, 'UTF-8') : strlen($fullName);
 if ($nameLength > 100) {
-    respond(["success" => false, "message" => "Your name must be 100 characters or fewer.", "data" => null], 422);
+    respondError("Your name must be 100 characters or fewer.", null, 422);
 }
 
 // Reject the most obvious weak passwords, mirroring what the form promises.
@@ -75,18 +67,14 @@ $firstName = strtolower(explode(' ', $fullName)[0] ?? '');
 if (preg_match('/^(password|12345678|qwerty|letmein|admin)/', $lowerPassword)
     || strcasecmp($password, $email) === 0
     || ($firstName !== '' && mb_strlen($firstName) >= 4 && strpos($lowerPassword, $firstName) !== false)) {
-    respond([
-        "success" => false,
-        "message" => "Choose a stronger password. Avoid common words, your name or your email.",
-        "data" => null,
-    ], 422);
+    respondError("Choose a stronger password. Avoid common words, your name or your email.", null, 422);
 }
 
 // Check if email already exists
 $checkStmt = $pdo->prepare("SELECT id FROM users WHERE email = ?");
 $checkStmt->execute([$email]);
 if ($checkStmt->fetch()) {
-    respond($signupAccepted, 200);
+    respondSuccess($signupAccepted['message'], $signupAccepted['data']);
 }
 
 // ---- Create the account -------------------------------------------------
@@ -104,10 +92,10 @@ try {
     if ($pdo->inTransaction()) $pdo->rollBack();
     // A duplicate key here means the address was registered a moment ago.
     if ($e instanceof PDOException && $e->getCode() === '23000') {
-        respond($signupAccepted, 200);
+        respondSuccess($signupAccepted['message'], $signupAccepted['data']);
     }
     error_log('Signup failed: ' . $e->getMessage());
-    respond(["success" => false, "message" => "Failed to create account in database.", "data" => null], 500);
+    respondError("Failed to create account in database.", null, 500);
 }
 
 try {
@@ -132,4 +120,4 @@ logActivity(
     ['id' => $newUserId, 'name' => 'Patient', 'role' => 'patient']
 );
 
-respond($signupAccepted, 200);
+respondSuccess($signupAccepted['message'], $signupAccepted['data']);

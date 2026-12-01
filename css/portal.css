@@ -1158,3 +1158,45 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   cursor: pointer;
 }
 .site-nav-toggle:focus-visible { outline: 2px solid var(--teal-dark); outline-offset: 2px; }
+
+/* Booking progress stepper (patient book view) */
+.booking-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  font-size: 0.875rem;
+}
+.booking-step {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--text-muted, #6b7280);
+}
+.booking-step.is-active {
+  color: var(--teal-dark, #0F766E);
+  font-weight: 700;
+}
+.booking-step.is-done {
+  color: var(--teal, #0d9488);
+}
+.booking-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: var(--bg-main, #f3f4f6);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.booking-step.is-active .booking-step-num {
+  background: var(--teal-dark, #0F766E);
+  color: #fff;
+}
+@media (max-width: 480px) {
+  .booking-steps { flex-direction: column; gap: 0.4rem; }
+}

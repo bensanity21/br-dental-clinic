@@ -200,8 +200,10 @@ test('appointment action delegation dispatches reschedule and cancel callbacks',
 
 test('portal appointment markup no longer uses inline handlers', async () => {
   const portal = await readFile(new URL('../scripts/portal.js', import.meta.url), 'utf8');
+  const appointments = await readFile(new URL('../scripts/modules/appointments.js', import.meta.url), 'utf8');
   assert.doesNotMatch(portal, /onclick\s*=\s*["']/i);
   assert.doesNotMatch(portal, /onclick="(?:rescheduleApt|cancelApt)\(/i);
-  assert.match(portal, /data-patient-appointment-action="reschedule"/);
-  assert.match(portal, /data-patient-appointment-action="cancel"/);
+  assert.doesNotMatch(appointments, /onclick\s*=\s*["']/i);
+  assert.match(appointments, /data-patient-appointment-action="reschedule"/);
+  assert.match(appointments, /data-patient-appointment-action="cancel"/);
 });

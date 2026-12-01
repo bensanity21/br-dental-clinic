@@ -32,16 +32,21 @@ if ($phone === '' || strlen($phone) > 20 || $address === '' || strlen($address) 
     respondError('Enter a phone number (up to 20 characters) and address (up to 2,000 characters).', null, 400);
 }
 
-$exists = $pdo->query('SELECT id FROM clinic_settings WHERE id = 1')->fetch();
-if ($exists) {
-    $pdo->prepare('UPDATE clinic_settings SET phone_number = ?, address = ? WHERE id = 1')->execute([$phone, $address]);
-} else {
-    $pdo->prepare('INSERT INTO clinic_settings (id, clinic_name, phone_number, address) VALUES (1, ?, ?, ?)')
-        ->execute([CLINIC_NAME, $phone, $address]);
-}
+try {
+    $exists = $pdo->query('SELECT id FROM clinic_settings WHERE id = 1')->fetch();
+    if ($exists) {
+        $pdo->prepare('UPDATE clinic_settings SET phone_number = ?, address = ? WHERE id = 1')->execute([$phone, $address]);
+    } else {
+        $pdo->prepare('INSERT INTO clinic_settings (id, clinic_name, phone_number, address) VALUES (1, ?, ?, ?)')
+            ->execute([CLINIC_NAME, $phone, $address]);
+    }
 
-logActivity($pdo, 'settings.update', 'clinic_settings', 1,
-    'Clinic contact details updated.',
-    ['phone_number' => $phone, 'address' => $address]);
+    logActivity($pdo, 'settings.update', 'clinic_settings', 1,
+        'Clinic contact details updated.',
+        ['phone_number' => $phone, 'address' => $address]);
+} catch (Throwable $e) {
+    error_log('Clinic settings update failed: ' . $e->getMessage());
+    respondError('Could not save clinic details. Please try again.', null, 500);
+}
 
 respondSuccess('Clinic details updated');

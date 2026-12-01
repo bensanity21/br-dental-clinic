@@ -31,13 +31,28 @@ environment-variable, database privilege, and HTTPS instructions.
 | 13 | Write down the **key custody** procedure: who holds it, where | a clinic that loses the key loses records |
 | 14 | If you rotate the encryption key, run `php tools/reindex-phones.php` | or patients stop being findable by phone |
 
+## Completed since the last rubric pass
+
+| Item | Status |
+|------|--------|
+| Split portal feature blocks into `scripts/modules/` (notifications, admin-ip, search, **appointments, booking** + prior modules) | Done — `portal.js` is shell/orchestrator only (~1.3k lines) |
+| Unified HTML escaping via `scripts/escape.js` | Done — portal, site (`esc` alias), toast, portal-context |
+| Removed empty `pages/doctor/` | Done |
+| Architecture diagram | `docs/ARCHITECTURE.md` |
+| Standardized `respondError` / `respondSuccess` on reset + setup endpoints | Done |
+| Archive allowlist ↔ `clinic.sql` sync test | `tests/archive-schema-sync.php` |
+| HTML structure automated QA (viewport, lang, skip-link, labels, buttons, responsive CSS, stepper/fieldsets) | 	ests/html-structure.test.mjs (8 checks) |
+| Uniform espondError/espondSuccess across pi/** + regression test | 	ests/api-error-helpers.php |
+| Booking stepper + settings fieldsets + 404 skip link | Done |
+| QA walkthrough template | `docs/QA-VERIFICATION.md` |
+
 ## Optional (nice to have, not blockers)
 
 | # | Task | Value |
 |---|---|---|
 | 15 | CSRF token rotation per request | minor hardening |
 | 16 | Mail retry queue | reset emails survive a mail outage |
-| 17 | Split `portal.js` further (still 2,198 lines) | maintainability |
+| 17 | Split `portal.js` further (appointments / booking) | maintainability |
 | 18 | Automated test run on deploy | prevents regressions |
 | 19 | Database read replica / multi-server sessions | only matters at scale |
 | 20 | Patient-facing appointment reminders | product feature |

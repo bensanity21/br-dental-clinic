@@ -24,7 +24,7 @@ $password = $data['password'] ?? '';
 $ip = clientIp();
 
 if (!$email || !is_string($password) || $password === '') {
-    respond(["success" => false, "message" => "Please enter a valid email address and password.", "data" => null], 400);
+    respondError('Please enter a valid email address and password.', null, 400);
 }
 
 // Counters are keyed by HMACs, so their table does not retain submitted email
@@ -36,11 +36,7 @@ try {
     if (!$rateLimit['allowed']) {
         $pdo->commit();
         $minutesLeft = (int)$rateLimit['retry_after'];
-        respond([
-            "success" => false,
-            "message" => "Too many failed login attempts. Please try again in {$minutesLeft} minute(s).",
-            "data" => null,
-        ], 429);
+        respondError("Too many failed login attempts. Please try again in {$minutesLeft} minute(s).", null, 429);
     }
 
     // Fetch the user only after the same generic rate-limit decision has been
@@ -52,7 +48,7 @@ try {
     if (!$user || !password_verify($password, $user['password_hash'])) {
         recordLoginRateLimitFailure($pdo, $rateLimit['keys']);
         $pdo->commit();
-        respond(["success" => false, "message" => "Invalid email or password. If you recently registered, verify your email before signing in.", "data" => null]);
+        respondError("Invalid email or password. If you recently registered, verify your email before signing in.", null, 200);
     }
 
     // Administrator accounts may be restricted to a list of allowed networks.
@@ -77,11 +73,7 @@ try {
                 ['id' => $user['id'], 'name' => $user['full_name'], 'role' => $user['role']]
             );
 
-            respond([
-                "success" => false,
-                "message" => "This account can only be used from an approved network.",
-                "data" => null,
-            ], 403);
+            respondError("This account can only be used from an approved network.", null, 403);
         }
     }
 
@@ -90,7 +82,7 @@ try {
         // resend flow is available on the sign-in page.
         recordLoginRateLimitFailure($pdo, $rateLimit['keys']);
         $pdo->commit();
-        respond(["success" => false, "message" => "Invalid email or password. If you recently registered, verify your email before signing in.", "data" => null]);
+        respondError("Invalid email or password. If you recently registered, verify your email before signing in.", null, 200);
     }
 
     if ($user['role'] !== 'super-admin') {
@@ -102,22 +94,18 @@ try {
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
     error_log('Login rate-limit/authentication transaction failed: ' . $e->getMessage());
-    respond(["success" => false, "message" => "Sign-in is temporarily unavailable. Please try again.", "data" => null], 500);
+    respondError("Sign-in is temporarily unavailable. Please try again.", null, 500);
 }
 
 if ($user['role'] === 'super-admin') {
     $kind = !empty($user['mfa_enabled_at']) ? 'login' : 'enroll';
     $challengeToken = brBeginMfaChallenge($user, $kind);
-    respond([
-        'success' => true,
-        'message' => $kind === 'login'
-            ? 'Enter your authenticator code to continue.'
-            : 'Set up an authenticator app to finish administrator sign-in.',
-        'data' => [
-            'mfa_required' => $kind === 'login',
-            'mfa_enrollment_required' => $kind === 'enroll',
-            'csrf_token' => $challengeToken,
-        ],
+    respondSuccess($kind === 'login'
+        ? 'Enter your authenticator code to continue.'
+        : 'Set up an authenticator app to finish administrator sign-in.', [
+        'mfa_required' => $kind === 'login',
+        'mfa_enrollment_required' => $kind === 'enroll',
+        'csrf_token' => $challengeToken,
     ]);
 }
 
@@ -144,16 +132,12 @@ if ($user) {
     require_once "../includes/activity.php";
     logActivity($pdo, 'auth.login', 'users', (int)$user['id'], 'User signed in.');
 
-    echo json_encode([
-        "success" => true,
-        "message" => "Login successful",
-        "data" => [
-            "id" => $user['id'],
-            "name" => $user['full_name'],
-            "email" => $user['email'],
-            "role" => $user['role'],
-            "csrf_token" => $_SESSION['csrf_token']
-        ]
+    respondSuccess('Login successful', [
+        'id' => $user['id'],
+        'name' => $user['full_name'],
+        'email' => $user['email'],
+        'role' => $user['role'],
+        'csrf_token' => $_SESSION['csrf_token'],
     ]);
 }
 ?>

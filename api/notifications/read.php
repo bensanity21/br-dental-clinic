@@ -6,6 +6,7 @@ require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 
 requireLogin();
+try {
 $user = currentUser();
 
 $data = json_decode(file_get_contents('php://input'), true);
@@ -20,3 +21,8 @@ $id = $data['id'] ?? null;
 if (!$id) { respondError('Notification ID required.', null, 400); }
 $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?')->execute([$id, $user['id']]);
 respondSuccess('Notification marked as read');
+} catch (Throwable $e) {
+    error_log('read failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

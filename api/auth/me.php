@@ -6,6 +6,7 @@ require_once '../../includes/response.php';
 require_once '../../includes/phone.php';
 
 requireLogin();
+try {
 $user = currentUser();
 
 // Also fetch dentist info if role is doctor
@@ -23,3 +24,8 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 respondSuccess('Current user', ['user' => $user, 'dentist' => $dentist, 'csrf_token' => $_SESSION['csrf_token']]);
+} catch (Throwable $e) {
+    error_log('me failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

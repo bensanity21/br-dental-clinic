@@ -37,4 +37,10 @@ $stmt = $pdo->prepare('SELECT record_date, treatment_procedure FROM dental_recor
 $stmt->execute([$id]);
 $profile['latest_record'] = $stmt->fetch() ?: null;
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+try {
 respondSuccess('Patient profile retrieved.', $profile);
+} catch (Throwable $e) {
+    error_log('patient-profile failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

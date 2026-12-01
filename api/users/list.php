@@ -46,6 +46,7 @@ $users = $stmt->fetchAll();
 
 // Phone numbers are encrypted at rest; decrypt them for the staff-facing list.
 require_once '../../includes/phone.php';
+try {
 foreach ($users as &$listedUser) {
     $listedUser['phone_number'] = phoneForDisplay($listedUser['phone_number']);
 }
@@ -59,3 +60,8 @@ respondSuccess('Users retrieved', $users, 200, [
         'total_pages' => $totalPages,
     ],
 ]);
+} catch (Throwable $e) {
+    error_log('list failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

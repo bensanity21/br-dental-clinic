@@ -7,6 +7,7 @@ require_once '../../includes/db.php';
 
 requireLogin();
 requireRole(['super-admin']);
+try {
 
 $tableFilter = $_GET['table'] ?? '';
 $query = $_GET['q'] ?? '';
@@ -82,3 +83,8 @@ unset($a);
 respondSuccess('Archived records retrieved', $archives, 200, [
     'pagination' => ['page' => $page, 'limit' => $limit, 'total' => $total, 'total_pages' => $totalPages],
 ]);
+} catch (Throwable $e) {
+    error_log('list failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

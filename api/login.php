@@ -48,7 +48,7 @@ try {
     if (!$user || !password_verify($password, $user['password_hash'])) {
         recordLoginRateLimitFailure($pdo, $rateLimit['keys']);
         $pdo->commit();
-        respondError("Invalid email or password. If you recently registered, verify your email before signing in.", null, 200);
+        respondError('Invalid email or password.', null, 200);
     }
 
     // Administrator accounts may be restricted to a list of allowed networks.
@@ -78,11 +78,16 @@ try {
     }
 
     if ($user['role'] === 'patient' && empty($user['email_verified_at'])) {
-        // Keep the response consistent with invalid credentials. The public
-        // resend flow is available on the sign-in page.
-        recordLoginRateLimitFailure($pdo, $rateLimit['keys']);
+        // Password was correct: do not burn a failed-attempt slot. Surface a
+        // distinct, actionable verification prompt (HTTP 200 JSON contract).
+        clearLoginRateLimits($pdo, $email);
+        $pdo->prepare("DELETE FROM login_attempts WHERE email = ? AND ip_address = ?")->execute([$email, $ip]);
         $pdo->commit();
-        respondError("Invalid email or password. If you recently registered, verify your email before signing in.", null, 200);
+        respondError(
+            'Your email is not verified yet. Please check your inbox or click Resend Verification.',
+            ['requires_email_verification' => true],
+            200
+        );
     }
 
     if ($user['role'] !== 'super-admin') {

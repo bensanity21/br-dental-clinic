@@ -19,6 +19,7 @@ require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/qa-regressions.php';
 require_once __DIR__ . '/archive-schema-sync.php';
 require_once __DIR__ . '/api-error-helpers.php';
+require_once __DIR__ . '/email-verify-ux.php';
 
 $only = $argv[1] ?? null;
 
@@ -1373,6 +1374,7 @@ try {
         runQaRegressionTests($t);
         runArchiveSchemaSyncTests($t);
         runApiErrorHelperTests($t);
+        runEmailVerifyUxTests($t);
     }
 } catch (Throwable $e) {
     echo "\n\033[31mSUITE ABORTED: " . $e->getMessage() . "\033[0m\n";

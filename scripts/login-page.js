@@ -134,6 +134,16 @@ if (form) {
         }
       } else {
         setAuthAlert(res && res.message ? res.message : "Invalid email or password.", "danger");
+        if (res?.data?.requires_email_verification) {
+          const alert = document.getElementById("auth-alert");
+          if (alert && !alert.querySelector("a")) {
+            const link = document.createElement("a");
+            link.href = "verify-email.html";
+            link.className = "btn-link";
+            link.textContent = " Resend Verification";
+            alert.append(document.createTextNode(" "), link);
+          }
+        }
       }
     } catch (err) {
       console.error("Login error:", err);

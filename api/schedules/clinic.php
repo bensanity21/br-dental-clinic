@@ -17,6 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 require_once '../../includes/auth.php';
 requireLogin();
 requireRole(['super-admin']);
+try {
 
 $data = json_decode(file_get_contents('php://input'), true);
 $days = trim($data['operating_days'] ?? '');
@@ -37,3 +38,8 @@ logActivity($pdo, 'schedule.update', 'clinic_schedules', 1,
     "Clinic hours set to \"$days, $hours\".",
     ['operating_days' => $days, 'operating_hours' => $hours]);
 respondSuccess('Schedule updated');
+} catch (Throwable $e) {
+    error_log('clinic failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

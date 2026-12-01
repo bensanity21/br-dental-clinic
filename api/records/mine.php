@@ -9,6 +9,7 @@ require_once '../../includes/phone.php';
 
 requireLogin();
 requireRole(['patient', 'doctor', 'super-admin']);
+try {
 
 $user = currentUser();
 
@@ -110,3 +111,8 @@ respondSuccess('Dental records retrieved', $records, 200, [
         'total_pages' => $totalPages,
     ],
 ]);
+} catch (Throwable $e) {
+    error_log('mine failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

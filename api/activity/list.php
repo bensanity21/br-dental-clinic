@@ -99,6 +99,7 @@ $actions = $pdo->query('SELECT DISTINCT action FROM activity_logs ORDER BY actio
 $entities = $pdo->query("SELECT DISTINCT entity FROM activity_logs WHERE entity <> '' ORDER BY entity")->fetchAll(PDO::FETCH_COLUMN);
 
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+try {
 respondSuccess('Activity retrieved', [
     'rows' => $rows,
     'total' => $total,
@@ -108,3 +109,8 @@ respondSuccess('Activity retrieved', [
     'actions' => $actions,
     'entities' => $entities,
 ]);
+} catch (Throwable $e) {
+    error_log('list failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

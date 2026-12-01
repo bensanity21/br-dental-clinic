@@ -11,6 +11,7 @@ $user = currentUser();
 // Notification state changes frequently; never serve a cached unread count or list.
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
+try {
 
 $stmt = $pdo->prepare("
     SELECT id, message, is_read, created_at
@@ -28,3 +29,8 @@ $cnt->execute([$user['id']]);
 $unread = (int)$cnt->fetchColumn();
 
 respondSuccess('Notifications retrieved', ['notifications' => $notifications, 'unread_count' => $unread]);
+} catch (Throwable $e) {
+    error_log('list failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

@@ -23,10 +23,16 @@ function createEmailVerificationToken(PDO $pdo, int $userId): string
 
 function emailVerificationLink(string $rawToken): string
 {
-    if (!defined('APP_BASE_URL') || APP_BASE_URL === '') {
+    $base = defined('APP_BASE_URL') ? APP_BASE_URL : '';
+    if ($base === '' && PHP_SAPI !== 'cli' && !empty($_SERVER['HTTP_HOST'])) {
+        // Dev fallback if config could not define a base (should not happen after config.php).
+        require_once __DIR__ . '/../config/config.php';
+        $base = defined('APP_BASE_URL') ? APP_BASE_URL : '';
+    }
+    if ($base === '') {
         throw new RuntimeException('APP_BASE_URL is required before verification links can be issued.');
     }
-    return APP_BASE_URL . '/verify-email.html#token=' . rawurlencode($rawToken);
+    return $base . '/verify-email.html#token=' . rawurlencode($rawToken);
 }
 
 function sendEmailVerification(string $email, string $rawToken): string

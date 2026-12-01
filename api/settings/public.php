@@ -34,5 +34,11 @@ $details['map_url'] = 'https://maps.google.com/?q=' . rawurlencode($details['add
 
 // Public details change rarely; let browsers cache them briefly.
 header('Cache-Control: public, max-age=300');
+try {
 
 respondSuccess('Clinic details retrieved', $details);
+} catch (Throwable $e) {
+    error_log('public failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

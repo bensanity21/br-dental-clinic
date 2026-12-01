@@ -11,6 +11,7 @@ require_once '../../includes/encrypt.php';
 
 requireLogin();
 requireRole(['patient', 'doctor', 'super-admin']);
+try {
 
 $user = currentUser();
 
@@ -68,3 +69,8 @@ foreach ($appointments as &$appointment) {
 }
 unset($appointment);
 respondSuccess('Appointments retrieved', $appointments);
+} catch (Throwable $e) {
+    error_log('mine failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

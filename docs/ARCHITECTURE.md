@@ -62,6 +62,7 @@ portal.js (orchestrator)
     ├── activity.js        audit log
     └── availability.js    dentist schedule
 site*.js                   public marketing pages only (no portal.js)
+layout.js                  shared public nav/footer chrome
 ```
 
 ## Testing entry points

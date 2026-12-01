@@ -6,6 +6,7 @@ require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 
 requireLogin();
+try {
 $user = currentUser();
 
 $today = date('Y-m-d');
@@ -87,3 +88,8 @@ respondSuccess('Dashboard stats', [
     'completed_this_month' => $completedMonth,
     'upcoming' => $upcoming,
 ]);
+} catch (Throwable $e) {
+    error_log('stats failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

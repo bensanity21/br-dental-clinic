@@ -12,12 +12,21 @@ Run from `C:\xampp\htdocs\brdentalclinic`:
 
 | # | Command | Expected | Result (fill in) |
 |---|---------|----------|------------------|
-| A1 | `C:\xampp\php\php.exe tests\run.php` | **ALL PASSED** (295+ assertions incl. archive sync + API error helpers) | ______ |
+| A1 | `C:\xampp\php\php.exe tests\run.php` | **ALL PASSED** (300+ assertions: API, archive sync, error helpers, email-verify UX) | ______ |
 | A2 | `C:\xampp\php\php.exe tests\check-htaccess.php` | **File protection OK** | ______ |
 | A3 | `node --test tests\security-dom.test.mjs` | **5 pass / 0 fail** | ______ |
-| A4 | `node --test tests\html-structure.test.mjs` | **8 pass / 0 fail** | ______ |
+| A4 | `node --test tests\html-structure.test.mjs` | **8 pass / 0 fail** (viewport, lang, skip-link, labels, buttons, media queries, stepper/fieldsets, local links) | ______ |
 | A5 | PHP lint `api/ includes/ tests/ database/ tools/` | **0 failures** | ______ |
 | A6 | `node --check` on `scripts/**/*.js` | **0 failures** | ______ |
+
+**Automated coverage note (headless):** A4 asserts one viewport per page,
+`lang="en"`, skip-link presence, form label/aria associations, button accessible
+names, ≥20 `@media` rules, booking stepper + admin fieldsets, and zero broken
+local `href`/`src` targets. It does **not** replace visual checks in B–D.
+
+**Shared chrome:** Public pages hydrate nav/footer via `scripts/layout.js`
+(`#site-header-slot` / `#site-footer-slot`), including **Privacy** on every
+public page (including `about.html`). Portal shells keep their own sidebar.
 
 ---
 

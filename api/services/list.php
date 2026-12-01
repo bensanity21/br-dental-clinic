@@ -4,6 +4,7 @@
 // patients and from the booking form.
 require_once '../../includes/db.php';
 require_once '../../includes/response.php';
+try {
 
 $stmt = $pdo->query("
     SELECT id, service_name, description, price, duration_minutes
@@ -14,3 +15,8 @@ $stmt = $pdo->query("
 $services = $stmt->fetchAll();
 
 respondSuccess('Services retrieved', $services);
+} catch (Throwable $e) {
+    error_log('list failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

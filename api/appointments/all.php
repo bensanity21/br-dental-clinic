@@ -87,6 +87,7 @@ unset($appointment);
 // The stored phone number is ciphertext; decrypt it for staff looking at the
 // appointment list. Anything unencrypted (legacy) passes through unchanged.
 require_once '../../includes/phone.php';
+try {
 foreach ($appointments as &$appointment) {
     if (array_key_exists('patient_phone', $appointment)) {
         $appointment['patient_phone'] = phoneForDisplay($appointment['patient_phone']);
@@ -104,3 +105,8 @@ respondSuccess('All appointments retrieved', $appointments, 200, [
         'total_pages' => (int)ceil($total / $limit),
     ],
 ]);
+} catch (Throwable $e) {
+    error_log('all failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

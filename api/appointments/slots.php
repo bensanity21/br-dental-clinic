@@ -47,6 +47,7 @@ $dayOffReason = dentistIsOffOn($pdo, (int)$dentistId, $date->format('Y-m-d'));
 $hours = ($clinicOpen && $dayOffReason === null) ? dentistHoursForDate($pdo, (int)$dentistId, $date) : null;
 
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+try {
 respondSuccess('Slots retrieved', [
     'date'    => $date->format('Y-m-d'),
     'open'    => $clinicOpen && $hours !== null,
@@ -57,3 +58,8 @@ respondSuccess('Slots retrieved', [
     ] : null,
     'slots'   => dentistSlotsForDate($pdo, (int)$dentistId, $date, $serviceDuration),
 ]);
+} catch (Throwable $e) {
+    error_log('slots failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

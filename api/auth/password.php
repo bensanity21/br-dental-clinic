@@ -6,6 +6,7 @@ require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 
 requireLogin();
+try {
 $user = currentUser();
 
 $data = json_decode(file_get_contents('php://input'), true);
@@ -50,3 +51,8 @@ $pdo->prepare('UPDATE users SET password_hash = ?, password_changed_at = NOW() W
 $_SESSION['password_epoch'] = brPasswordEpoch($pdo, (int)$user['id']);
 
 respondSuccess('Password changed successfully');
+} catch (Throwable $e) {
+    error_log('password failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

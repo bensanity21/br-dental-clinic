@@ -8,6 +8,7 @@ require_once '../../includes/activity.php';
 
 requireLogin();
 requireRole(['super-admin']);
+try {
 
 $data = json_decode(file_get_contents('php://input'), true);
 $archiveId = $data['id'] ?? null;
@@ -26,3 +27,8 @@ $pdo->prepare('DELETE FROM archives WHERE id = ?')->execute([$archiveId]);
 logActivity($pdo, 'archive.purge', 'archives', (int)$archiveId,
     "Archived record #$archiveId permanently deleted.", ['permanent' => true]);
 respondSuccess('Record permanently deleted');
+} catch (Throwable $e) {
+    error_log('hard-delete failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

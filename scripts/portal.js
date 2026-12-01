@@ -22,6 +22,9 @@ import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=1';
 import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=1';
 import { createAppointments } from './modules/appointments.js?v=1';
 import { createBooking } from './modules/booking.js?v=1';
+import { createServices } from './modules/services.js?v=1';
+import { createDentists } from './modules/dentists.js?v=1';
+import { createDashboard } from './modules/dashboard.js?v=1';
 
 let currentUser = null;
 let role = '';
@@ -36,10 +39,8 @@ const DOCTOR_ALLOWED_VIEWS = new Set([
   'admin-dentists',
 ]);
 let dentistInfo = null;
-let serviceCatalog = [];
-const servicePageByContainer = new WeakMap();
-const SERVICE_PAGE_SIZE = 8;
 let notificationsApi = null;
+let servicesApi = null;
 
 async function loadSession() {
   const res = await api.get('auth/me.php');
@@ -93,8 +94,21 @@ const appointmentsApi = createAppointments({
 });
 
 const bookingApi = createBooking({
-  getServiceCatalog: () => serviceCatalog,
+  getServiceCatalog: () => (servicesApi ? servicesApi.getCatalog() : []),
   onBooked: async () => { await switchView('patient-appointments'); },
+});
+
+// Created after bookingApi so updateBookingSummary can call back into it.
+servicesApi = createServices({
+  el,
+  updateBookingSummary: () => bookingApi.updateBookingSummary(),
+  onBookService: async (serviceId) => {
+    await switchView('patient-book');
+    if (el.bookServiceSelect) {
+      el.bookServiceSelect.value = String(serviceId);
+      el.bookServiceSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  },
 });
 
 const {
@@ -446,333 +460,28 @@ async function switchView(targetViewId, { push = true } = {}) {
   }
 }
 
-async function renderServices() {
-  // Admins see every service (including inactive); patients only see active ones.
-  const isAdminView = el.adminServiceCards !== null && el.adminServiceCards !== undefined;
-  const endpoint = isAdminView ? 'services/manage.php' : 'services/list.php';
-  const res = await api.get(endpoint);
-  if (!res.success) { showToast('Failed to load services.', 'error'); return; }
-  serviceCatalog = res.data || [];
-  renderServiceCards();
-  if (el.bookServiceSelect) {
-    // Never offer an inactive service in the booking form.
-    el.bookServiceSelect.innerHTML = '<option value="">-- Choose a Service --</option>' +
-      serviceCatalog
-        .filter((s) => !isAdminView || Number(s.is_active) !== 0)
-        .map((s) => '<option value="' + Number(s.id) + '">' + escapeHtml(s.service_name) + '</option>').join('');
-    updateBookingSummary();
-  }
-}
+// ---------- Feature modules (services / dentists / dashboard) --------------
+// servicesApi is assigned above (after bookingApi) so catalog getters work.
 
-function serviceIllustration(name) {
-  const normalized = String(name || '').toLowerCase();
-  if (normalized.includes('clean') || normalized.includes('prophy')) return 'assets/services/cleaning.svg';
-  if (normalized.includes('extract') || normalized.includes('molar')) return 'assets/services/extraction.svg';
-  if (normalized.includes('fill') || normalized.includes('composite')) return 'assets/services/filling.svg';
-  if (normalized.includes('whiten')) return 'assets/services/whitening.svg';
-  if (normalized.includes('root canal')) return 'assets/services/root-canal.svg';
-  if (normalized.includes('denture')) return 'assets/services/dentures.svg';
-  if (normalized.includes('crown')) return 'assets/services/crown.svg';
-  if (normalized.includes('fluoride')) return 'assets/services/fluoride.svg';
-  if (normalized.includes('ortho') || normalized.includes('brace')) return 'assets/services/braces.svg';
-  return 'assets/services/general-care.svg';
-}
-
-function renderServiceCards() {
-  const formatServicePrice = (price) => {
-    const amount = Number(price);
-    return Number.isFinite(amount)
-      ? '₱' + amount.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
-      : '₱0';
-  };
-  const renderCards = (container, admin = false) => {
-    if (!container) return;
-    if (!serviceCatalog.length) {
-      container.innerHTML = '<p class="service-cards-empty">No services are currently available.</p>';
-      return;
-    }
-    const page = servicePageByContainer.get(container) || 1;
-    const pageSize = SERVICE_PAGE_SIZE;
-    const pageCount = Math.max(1, Math.ceil(serviceCatalog.length / pageSize));
-    const safePage = Math.min(page, pageCount);
-    servicePageByContainer.set(container, safePage);
-    const firstItemIndex = (safePage - 1) * pageSize;
-    const visibleServices = serviceCatalog.slice(firstItemIndex, safePage * pageSize);
-    container.innerHTML = visibleServices.map((service) => {
-      const name = escapeHtml(service.service_name || 'Dental service');
-      const image = service.image_url || service.image_path || serviceIllustration(service.service_name);
-      const minutes = Number(service.duration_minutes);
-      const durationText = Number.isFinite(minutes) && minutes > 0
-        ? (minutes >= 60
-            ? (minutes % 60 === 0 ? (minutes / 60) + ' hr' : Math.floor(minutes / 60) + ' hr ' + (minutes % 60) + ' min')
-            : minutes + ' min')
-        : '';
-      const inactive = admin && Number(service.is_active) === 0;
-      const actions = admin
-        ? '<div class="service-card-actions"><button type="button" class="btn btn-soft" data-service-edit="' + Number(service.id) + '">Edit</button>' +
-          '<button type="button" class="icon-action-button icon-action-danger" data-service-delete="' + Number(service.id) + '" aria-label="Delete ' + name + '" title="Delete service"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-.9 14H5.9L5 6m4 4v6m6-6v6"></path></svg></button></div>'
-        : '<button type="button" class="btn btn-primary service-book-button" data-service-book="' + Number(service.id) + '" aria-label="Book an appointment for ' + name + '">Book an Appointment</button>';
-      return '<article class="service-card' + (inactive ? ' service-card-inactive' : '') + '">' +
-        '<img class="service-card-image" src="' + escapeHtml(image) + '" alt="Illustration for ' + name + '" loading="lazy">' +
-        '<div class="service-card-content">' +
-        (inactive ? '<span class="status-tag status-cancelled service-card-status">Inactive</span>' : '') +
-        '<h2 class="service-card-title">' + name + '</h2>' +
-      '<div class="service-card-description-wrap"><p class="service-card-description is-collapsed">' + escapeHtml(service.description || 'Ask the clinic for more information about this treatment.') + '</p>' +
-        '<button type="button" class="service-description-toggle hidden" aria-expanded="false">Read more</button></div>' +
-        '<div class="service-card-bottom"><div class="service-card-price"><span>Price</span><strong>' + formatServicePrice(service.price || 0) + '</strong>' +
-        (durationText ? '<span class="service-card-duration">' + escapeHtml(durationText) + '</span>' : '') +
-        '</div>' + actions + '</div>' +
-        '</div>' +
-        '</article>';
-    }).join('') + renderServicePagination(safePage, pageCount);
-  };
-  renderCards(el.patientServiceCards);
-  renderCards(el.adminServiceCards, true);
-  refreshServiceDescriptionToggles();
-}
-
-function renderServicePagination(page, pageCount) {
-  if (pageCount <= 1) return '';
-  const pages = new Set([1, pageCount, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pageCount));
-  const ordered = [...pages].sort((a, b) => a - b);
-  let previous = 0;
-  const items = ordered.map((number) => {
-    const gap = number - previous > 1 ? '<span class="pagination-ellipsis" aria-hidden="true">…</span>' : '';
-    previous = number;
-    return gap + '<button type="button" class="pagination-page' + (number === page ? ' is-active' : '') + '" data-service-page="' + number + '" aria-label="Page ' + number + '"' + (number === page ? ' aria-current="page"' : '') + '>' + number + '</button>';
-  }).join('');
-  return '<nav class="pagination service-pagination" aria-label="Service pages"><button type="button" class="pagination-page" data-service-page="' + Math.max(1, page - 1) + '" aria-label="Previous page"' + (page <= 1 ? ' disabled' : '') + '>Previous</button>' + items + '<button type="button" class="pagination-page" data-service-page="' + Math.min(pageCount, page + 1) + '" aria-label="Next page"' + (page >= pageCount ? ' disabled' : '') + '>Next</button></nav>';
-}
-
-function refreshServiceDescriptionToggles() {
-  document.querySelectorAll('.service-card-description-wrap').forEach((wrap) => {
-    const description = wrap.querySelector('.service-card-description');
-    const toggle = wrap.querySelector('.service-description-toggle');
-    if (!description || !toggle) return;
-    requestAnimationFrame(() => {
-      const isExpanded = toggle.getAttribute('aria-expanded') === 'true';
-      const isOverflowing = description.scrollHeight > description.clientHeight + 1;
-      toggle.classList.toggle('hidden', !isOverflowing && !isExpanded);
-    });
-  });
-}
-
-window.addEventListener('resize', refreshServiceDescriptionToggles, { passive: true });
-
-document.addEventListener('click', (event) => {
-  const toggle = event.target.closest('.service-description-toggle');
-  if (!toggle) return;
-  const description = toggle.previousElementSibling;
-  if (!description) return;
-  const expanded = toggle.getAttribute('aria-expanded') !== 'true';
-  description.classList.toggle('is-collapsed', !expanded);
-  toggle.setAttribute('aria-expanded', String(expanded));
-  toggle.textContent = expanded ? 'Show less' : 'Read more';
+const dentistsApi = createDentists({
+  el,
+  updateBookingSummary: () => bookingApi.updateBookingSummary(),
 });
 
-async function renderDentists() {
-  const res = await api.get('dentists/list.php');
-  if (!res.success) { showToast('Failed to load dentists.', 'error'); return; }
-  const dentists = res.data || [];
+const dashboardApi = createDashboard({
+  el,
+  getRole: () => role,
+});
 
-  // Booking form select (patient book view)
-  if (el.bookDentistField) {
-    el.bookDentistField.innerHTML = '<option value="">' + (dentists.length ? '-- Choose a Dentist --' : 'No dentists are available') + '</option>' +
-      dentists.map((dentist) => '<option value="' + Number(dentist.id) + '">' + escapeHtml(dentist.full_name) + (dentist.specialization ? ' (' + escapeHtml(dentist.specialization) + ')' : '') + '</option>').join('');
-    el.bookDentistField.disabled = dentists.length === 0;
-    updateBookingSummary();
-  }
-
-  // Patient home card: first listed dentist (or a neutral fallback)
-  const homeName = document.getElementById('home-dentist-name');
-  const homeRole = document.getElementById('home-dentist-role');
-  if (homeName) {
-    if (dentists.length) {
-      const lead = dentists[0];
-      homeName.textContent = lead.full_name || 'Our dental team';
-      if (homeRole) {
-        homeRole.textContent = lead.specialization
-          ? lead.specialization + (dentists.length > 1 ? ' · and ' + (dentists.length - 1) + ' more' : '')
-          : 'The clinic’s listed dentist.';
-      }
-    } else {
-      homeName.textContent = 'Our dental team';
-      if (homeRole) homeRole.textContent = 'Please call the clinic for dentist availability.';
-    }
-  }
-
-  // Patient "Our Dentists" view: full list from the API
-  const list = document.getElementById('patient-dentists-list');
-  if (list) {
-    if (!dentists.length) {
-      list.innerHTML = '<p class="text-sub">Dentist information is unavailable right now. Please call the clinic.</p>';
-      return;
-    }
-    list.innerHTML = dentists.map((dentist) => {
-      const name = escapeHtml(dentist.full_name || '');
-      const initialsText = (dentist.full_name || 'DR')
-        .split(/\s+/)
-        .filter((part) => part && part.toLowerCase() !== 'dr' && part.toLowerCase() !== 'dr.')
-        .map((part) => part.charAt(0).toUpperCase())
-        .slice(0, 2)
-        .join('') || 'DR';
-      const role = escapeHtml(dentist.specialization || 'Dentist');
-      return '<article class="card profile-card-large">' +
-        '<div class="dentist-avatar" aria-hidden="true">' + escapeHtml(initialsText) + '</div>' +
-        '<div class="dentist-info">' +
-          '<h2>' + name + '</h2>' +
-          '<p class="dentist-role">' + role + '</p>' +
-          '<hr class="divider">' +
-          '<p><strong>Verified Qualifications:</strong> <span class="text-sub">Verified Practitioner</span></p>' +
-          '<p><strong>Clinic:</strong> <span class="text-sub" data-clinic="name">BR Dental Clinic</span></p>' +
-          '<p><strong>Clinical Schedule:</strong> <span class="text-sub" data-clinic="hours-days">Not provided</span></p>' +
-        '</div>' +
-        '</article>';
-    }).join('');
-  }
-}
-async function populateBookingDentist() { await renderDentists(); }
-
-window.deleteService = async (id) => {
-  const confirmed = await confirmModal({
-    title: 'Archive Service',
-    message: 'Move this service to the archive? If it is already used by appointments it will be set to inactive instead, so past records stay intact.',
-    danger: true,
-  });
-  if (!confirmed) return;
-  const res = await api.del('services/manage.php', { id });
-  if (res.success) { showToast(res.message || 'Service removed.'); await renderServices(); }
-  else { showToast(res.message || 'Failed to archive service.', 'error'); }
-};
-
-async function openServiceForm(service = null) {
-  const isEdit = Boolean(service);
-  const resultPromise = openModal(isEdit ? 'Edit Service' : 'Add New Service',
-    '<form id="form-service-editor">' +
-    '<div class="form-group"><label for="m-service-name">Service Name</label><input id="m-service-name" type="text" maxlength="100" required></div>' +
-    '<div class="form-group"><label for="m-service-description">Description</label><textarea id="m-service-description" rows="3" required></textarea></div>' +
-    '<div class="form-group"><label for="m-service-price">Price (₱)</label><input id="m-service-price" type="number" min="0" step="0.01" required></div>' +
-    '<div class="form-group"><label for="m-service-duration">Estimated duration (minutes)</label>' +
-    '<input id="m-service-duration" type="number" min="15" max="480" step="15" value="60" required>' +
-    '<span class="field-hint">Used to plan how long the appointment needs.</span></div>' +
-    '<div class="form-group"><label for="m-service-active">Status</label>' +
-    '<select id="m-service-active"><option value="1">Active — shown to patients</option>' +
-    '<option value="0">Inactive — hidden from patients</option></select></div>' +
-    '</form>', [
-      { text: 'Cancel', class: 'btn-outline', value: false },
-      { text: 'Confirm', class: 'btn-primary', value: () => ({
-        service_name: document.getElementById('m-service-name').value.trim(),
-        description: document.getElementById('m-service-description').value.trim(),
-        price: document.getElementById('m-service-price').value,
-        duration_minutes: document.getElementById('m-service-duration').value,
-        is_active: Number(document.getElementById('m-service-active').value),
-      }) },
-    ]);
-  document.getElementById('m-service-name').value = service?.service_name || '';
-  document.getElementById('m-service-description').value = service?.description || '';
-  document.getElementById('m-service-price').value = service?.price ?? '';
-  document.getElementById('m-service-duration').value = service?.duration_minutes ?? 60;
-  document.getElementById('m-service-active').value = String(service && Number(service.is_active) === 0 ? 0 : 1);
-  const values = await resultPromise;
-  if (!values) return;
-  if (!values.service_name || !values.description || values.price === '' || !Number.isFinite(Number(values.price)) || Number(values.price) < 0) {
-    showToast('Enter a service name, description, and valid non-negative price.', 'error');
-    return;
-  }
-  const duration = Number(values.duration_minutes);
-  if (!Number.isFinite(duration) || duration < 15 || duration > 480) {
-    showToast('Duration must be between 15 and 480 minutes.', 'error');
-    return;
-  }
-  const payload = {
-    ...values,
-    price: Number(values.price),
-    duration_minutes: duration,
-    is_active: Number(values.is_active) === 0 ? 0 : 1,
-  };
-  const response = isEdit
-    ? await api.patch('services/manage.php', { id: Number(service.id), ...payload })
-    : await api.post('services/manage.php', payload);
-  if (!response.success) {
-    showToast(response.message || (isEdit ? 'Could not update service.' : 'Could not add service.'), 'error');
-    return;
-  }
-  showToast(isEdit ? 'Service updated successfully.' : 'Service added successfully.');
-  // A name change or new service can move to another alphabetical page.
-  // Return management to page one so the saved result is easy to find.
-  if (el.adminServiceCards) servicePageByContainer.set(el.adminServiceCards, 1);
-  await renderServices();
-}
-
-async function renderDashboardIfRoleAdminOrDoctor() {
-  if (role !== 'super-admin' && role !== 'doctor') return;
-  const res = await api.get('dashboard/stats.php');
-  if (!res.success) return;
-  const k = res.data;
-  if (el.kpiTotalPatients) el.kpiTotalPatients.textContent = k.total_patients ?? 0;
-  if (el.kpiTodayAppointments) el.kpiTodayAppointments.textContent = k.today_appointments ?? 0;
-  if (el.kpiActiveDentists) el.kpiActiveDentists.textContent = k.active_dentists ?? 0;
-  if (el.kpiPendingRequests) el.kpiPendingRequests.textContent = k.pending_requests ?? 0;
-  const dentistSub = document.getElementById('kpi-active-dentists-sub');
-  if (dentistSub) {
-    const count = Number(k.active_dentists) || 0;
-    dentistSub.textContent = count === 1 ? '1 dentist on staff' : count + ' dentists on staff';
-  }
-}
-
-async function renderAdminPatients() {
-  const res = await api.get('users/list.php?role=patient');
-  if (!res.success) { showToast('Failed to load patients.', 'error'); return; }
-  const patients = res.data || [];
-  if (el.adminPatientsTbody) {
-    const q = el.adminPatientsSearch ? el.adminPatientsSearch.value.toLowerCase() : '';
-    const filtered = patients.filter((p) => p.full_name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q));
-    if (filtered.length === 0) { el.adminPatientsTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No patients found.</td></tr>'; }
-    else { el.adminPatientsTbody.innerHTML = filtered.map((p) => (
-      '<tr>' +
-      '<td>' + p.id + '</td>' +
-      '<td><button type="button" class="text-link-button" data-patient-profile="' + Number(p.id) + '">' + escapeHtml(p.full_name) + '</button></td>' +
-      '<td>' + escapeHtml(p.email) + '</td>' +
-      '<td>' + escapeHtml(p.phone_number || '') + '</td>' +
-      '<td>' + escapeHtml(p.created_at || '') + '</td>' +
-      '</tr>'
-    )).join(''); }
-  }
-}
-if (document.getElementById('admin-patient-search')) {
-  document.getElementById('admin-patient-search').addEventListener('input', renderAdminPatients);
-}
-async function showPatientProfileModal(patientId) {
-  const response = await api.get('users/patient-profile.php?id=' + encodeURIComponent(patientId));
-  if (!response.success) { showToast(response.message || 'Could not load patient profile.', 'error'); return; }
-  const profile = response.data || {};
-  const display = (value) => value === null || value === undefined || String(value).trim() === '' ? 'Not provided' : String(value);
-  const fields = [
-    ['Patient ID', profile.id], ['Full name', profile.full_name], ['Email', profile.email], ['Phone', profile.phone_number],
-    ['Emergency contact', profile.emergency_contact], ['Address', profile.home_address],
-    ['Date of birth', profile.date_of_birth], ['Registered', profile.created_at],
-  ];
-  const next = profile.next_appointment;
-  const latest = profile.latest_record;
-  const summary = [
-    ['Completed appointments', Number(profile.completed_appointments) || 0],
-    ['Next appointment', next ? [next.appointment_date, next.time_slot, next.service_name, next.status].filter(Boolean).join(' · ') : 'No upcoming appointment'],
-    ['Most recent treatment', latest ? [latest.record_date, latest.treatment_procedure].filter(Boolean).join(' · ') : 'No dental record yet'],
-  ];
-  const list = (items) => '<dl class="patient-profile-modal-list">' + items.map(([label, value]) =>
-    '<div><dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(display(value)) + '</dd></div>'
-  ).join('') + '</dl>';
-  const body = '<div class="patient-profile-modal-layout"><section class="patient-profile-modal-section"><h3>Profile details</h3>' + list(fields) + '</section>' +
-    '<section class="patient-profile-modal-section"><h3>Visit summary</h3>' + list(summary) + '</section></div>';
-  openModal('Patient Profile', body, [{ text: 'Close', class: 'btn-primary', value: true }]);
-}
-const profileTables = [el.adminPatientsTbody, el.adminAppointmentsTbody, el.adminTodayTbody].filter(Boolean);
-profileTables.forEach((table) => table.addEventListener('click', (event) => {
-  const trigger = event.target.closest('[data-patient-profile]');
-  if (!trigger) return;
-  showPatientProfileModal(trigger.dataset.patientProfile);
-}));
-async function renderAdminServices() { await renderServices(); }
+async function renderServices() { await servicesApi.renderServices(); }
+async function renderAdminServices() { await servicesApi.renderAdminServices(); }
+function renderServiceCards() { servicesApi.renderServiceCards(); }
+async function renderDentists() { await dentistsApi.renderDentists(); }
+async function populateBookingDentist() { await dentistsApi.populateBookingDentist(); }
+async function renderDashboardIfRoleAdminOrDoctor() { await dashboardApi.renderDashboardIfRoleAdminOrDoctor(); }
+async function renderAdminPatients() { await dashboardApi.renderAdminPatients(); }
+async function showPatientProfileModal(id) { await dashboardApi.showPatientProfileModal(id); }
+async function openServiceForm(service) { await servicesApi.openServiceForm(service); }
 
 // ---------- Activity log -------------------------------------------------
 async function renderAdminReports() {
@@ -829,42 +538,9 @@ function bindEvents() {
 
   bindAdminIp();
 
-  const addServiceButton = document.getElementById('btn-modal-service');
-  if (addServiceButton) addServiceButton.addEventListener('click', () => openServiceForm());
   if (el.adminAppointmentFilter) el.adminAppointmentFilter.addEventListener('change', renderAdminAppointments);
-  if (el.adminServiceCards) el.adminServiceCards.addEventListener('click', async (event) => {
-    const pageButton = event.target.closest('[data-service-page]');
-    if (pageButton) {
-      servicePageByContainer.set(el.adminServiceCards, Number(pageButton.dataset.servicePage));
-      renderServiceCards();
-      return;
-    }
-    const editButton = event.target.closest('[data-service-edit]');
-    const deleteButton = event.target.closest('[data-service-delete]');
-    if (editButton) {
-      const service = serviceCatalog.find((item) => Number(item.id) === Number(editButton.dataset.serviceEdit));
-      if (service) await openServiceForm(service);
-    } else if (deleteButton) {
-      await window.deleteService(Number(deleteButton.dataset.serviceDelete));
-    }
-  });
-  if (el.patientServiceCards) el.patientServiceCards.addEventListener('click', async (event) => {
-    const pageButton = event.target.closest('[data-service-page]');
-    if (pageButton) {
-      servicePageByContainer.set(el.patientServiceCards, Number(pageButton.dataset.servicePage));
-      renderServiceCards();
-      return;
-    }
-    const bookButton = event.target.closest('[data-service-book]');
-    if (!bookButton) return;
-    const serviceId = Number(bookButton.dataset.serviceBook);
-    if (!Number.isInteger(serviceId) || serviceId <= 0) return;
-    await switchView('patient-book');
-    if (el.bookServiceSelect) {
-      el.bookServiceSelect.value = String(serviceId);
-      el.bookServiceSelect.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-  });
+  servicesApi.bindServiceCards();
+  dashboardApi.bindDashboard();
   // Reports buttons are wired by modules/reports.js.
   initReports();
   // The Dental Record page lives in modules/records.js.

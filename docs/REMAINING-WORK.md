@@ -35,7 +35,7 @@ environment-variable, database privilege, and HTTPS instructions.
 
 | Item | Status |
 |------|--------|
-| Split portal feature blocks into `scripts/modules/` (notifications, admin-ip, search, **appointments, booking** + prior modules) | Done — `portal.js` is shell/orchestrator only (~1.3k lines) |
+| Split portal feature blocks into `scripts/modules/` (notifications, admin-ip, search, appointments, booking, **services, dentists, dashboard**) + shared `layout.js` nav/footer | Done — `portal.js` is orchestrator (~1k lines) |
 | Unified HTML escaping via `scripts/escape.js` | Done — portal, site (`esc` alias), toast, portal-context |
 | Removed empty `pages/doctor/` | Done |
 | Architecture diagram | `docs/ARCHITECTURE.md` |

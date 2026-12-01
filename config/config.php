@@ -47,7 +47,54 @@ if ($appEnvironment === 'production'
     error_log('Production APP_BASE_URL must be set to the canonical HTTPS site URL; password reset links are disabled.');
     $appBaseUrl = '';
 }
+
+// Development fallback: derive a safe base URL from the current request when
+// neither env nor secrets.local.php configured one (e.g. first local clone).
+// Production still requires an explicit HTTPS APP_BASE_URL (checked above).
+if ($appBaseUrl === '' && $appEnvironment !== 'production' && !empty($_SERVER['HTTP_HOST'])) {
+    $derived = brDeriveAppBaseUrl($_SERVER);
+    $derivedParts = parse_url($derived);
+    $derivedValid = is_array($derivedParts)
+        && in_array(strtolower((string)($derivedParts['scheme'] ?? '')), ['http', 'https'], true)
+        && !empty($derivedParts['host'])
+        && !isset($derivedParts['user'])
+        && !isset($derivedParts['pass'])
+        && !array_key_exists('query', $derivedParts)
+        && !array_key_exists('fragment', $derivedParts);
+    if ($derivedValid) {
+        $appBaseUrl = $derived;
+    }
+}
 define('APP_BASE_URL', rtrim($appBaseUrl, '/'));
+
+/**
+ * Build an absolute app base URL from a web SAPI request (dev fallback only).
+ * Example: SCRIPT_NAME=/brdentalclinic/api/login.php → http://localhost/brdentalclinic
+ */
+function brDeriveAppBaseUrl(array $server): string
+{
+    $host = trim((string)($server['HTTP_HOST'] ?? ''));
+    if ($host === '') {
+        return '';
+    }
+    $https = !empty($server['HTTPS']) && $server['HTTPS'] !== '' && strtolower((string)$server['HTTPS']) !== 'off';
+    $trustedProxy = getenv('TRUST_PROXY_HEADERS') === '1'
+        && strtolower((string)($server['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+    $scheme = ($https || $trustedProxy) ? 'https' : 'http';
+    $script = (string)($server['SCRIPT_NAME'] ?? '');
+    if ($script === '') {
+        return $scheme . '://' . $host;
+    }
+    if (str_contains($script, '/api/')) {
+        $path = (string)preg_replace('#/api/.*$#', '', $script);
+    } else {
+        $path = str_replace('\\', '/', dirname($script));
+        if ($path === '/' || $path === '.' || $path === '\\') {
+            $path = '';
+        }
+    }
+    return $scheme . '://' . $host . $path;
+}
 
 $currentEncryptionKey = getenv('BR_DENTAL_ENCRYPTION_KEY') ?: ($localSecrets['current_key'] ?? '');
 $previousEncryptionKey = getenv('BR_DENTAL_ENCRYPTION_KEY_PREVIOUS');

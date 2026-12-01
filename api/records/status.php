@@ -7,6 +7,7 @@ require_once '../../includes/activity.php';
 
 requireLogin();
 requireRole(['super-admin']);
+try {
 
 $data = json_decode(file_get_contents('php://input'), true) ?: [];
 $id = filter_var($data['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -29,3 +30,8 @@ logActivity($pdo, 'record.complete', 'dental_records', (int)$id,
     "Clinical record #$id marked complete.");
 
 respondSuccess('Dental record marked complete.', ['id' => $id, 'status' => 'Completed']);
+} catch (Throwable $e) {
+    error_log('status failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

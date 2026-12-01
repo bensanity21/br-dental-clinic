@@ -7,6 +7,7 @@ require_once '../../includes/db.php';
 
 requireLogin();
 requireRole(['patient', 'doctor', 'super-admin']);
+try {
 $user = currentUser();
 
 $q = trim((string)($_GET['q'] ?? ''));
@@ -82,3 +83,8 @@ if ($user['role'] === 'super-admin') {
 }
 
 respondSuccess('Search results', $results);
+} catch (Throwable $e) {
+    error_log('global failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

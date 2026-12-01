@@ -10,6 +10,7 @@ require_once '../../includes/notifications.php';
 
 requireLogin();
 requireRole(['doctor', 'super-admin']);
+try {
 
 $user = currentUser();
 $data = json_decode(file_get_contents('php://input'), true) ?: [];
@@ -121,3 +122,8 @@ logActivity($pdo, 'record.create', 'dental_records', $newRecordId,
     "Clinical record #$newRecordId added.");
 
 respondSuccess('Dental record added', ['id' => $newRecordId], 201);
+} catch (Throwable $e) {
+    error_log('add failed: ' . $e->getMessage());
+    if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
+    exit;
+}

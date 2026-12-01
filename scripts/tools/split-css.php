@@ -19,6 +19,11 @@
  * Usage: php scripts/tools/split-css.php [--write]
  */
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 $root = dirname(__DIR__, 2);
 $src  = $root . '/style.css';
 $css  = file_get_contents($src);

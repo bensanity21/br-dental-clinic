@@ -23,6 +23,17 @@ if ($table === 'users' && (int)$id === (int)$self) {
     respondError('You cannot archive your own account.', null, 400);
 }
 
+// Never archive any super-admin row (self or another), so the privileged
+// role cannot be removed through this endpoint.
+if ($table === 'users') {
+    $roleStmt = $pdo->prepare("SELECT role FROM users WHERE id = ? LIMIT 1");
+    $roleStmt->execute([(int)$id]);
+    $targetRole = $roleStmt->fetchColumn();
+    if ($targetRole === 'super-admin') {
+        respondError('Super-admin accounts cannot be archived.', null, 403);
+    }
+}
+
 try {
     $pdo->beginTransaction();
     $stmt = $pdo->prepare("SELECT * FROM `$table` WHERE id = ? FOR UPDATE");

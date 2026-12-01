@@ -1,4 +1,4 @@
-import { api } from './api.js';
+import { api } from './api.js?v=9';
 
 const status = document.getElementById('verification-status');
 const form = document.getElementById('resend-verification-form');

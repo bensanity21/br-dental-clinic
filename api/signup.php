@@ -7,15 +7,12 @@ require_once "../connectdb.php";
 require_once "../includes/login_rate_limit.php";
 require_once "../includes/ip_request_limit.php";
 require_once "../includes/email_verification.php";
+require_once "../includes/response.php";
+
+requireSameOriginJsonMutation();
 
 const SIGNUP_MAX_PER_WINDOW = 5;    // requests per IP per hour
 const SIGNUP_WINDOW_MINUTES = 60;
-
-function respond(array $payload, int $status = 200): void {
-    http_response_code($status);
-    echo json_encode($payload);
-    exit();
-}
 
 $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
 $rateLimit = null;

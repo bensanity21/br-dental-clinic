@@ -6,6 +6,11 @@
  * Apache on port 80 or any other service.
  */
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/bootstrap.php';
 
 if (!testServerUp()) {

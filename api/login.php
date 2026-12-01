@@ -8,16 +8,13 @@ require_once "../connectdb.php";
 require_once "../includes/admin_ip.php";
 require_once "../includes/auth.php";
 require_once "../includes/login_rate_limit.php";
+require_once "../includes/response.php";
+
+requireSameOriginJsonMutation();
 
 function clientIp(): string {
     // Trust the direct connection; don't blindly trust X-Forwarded-For.
     return $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-}
-
-function respond(array $payload, int $status = 200): void {
-    http_response_code($status);
-    echo json_encode($payload);
-    exit();
 }
 
 $data = json_decode(file_get_contents("php://input"), true);
@@ -126,6 +123,9 @@ if ($user['role'] === 'super-admin') {
 
 if ($user) {
     session_regenerate_id(true); // Prevent session fixation after successful authentication.
+    // Drop any leftover pre-auth keys (e.g. a prior MFA challenge) so a fresh
+    // login session cannot inherit them.
+    $_SESSION = [];
     // Save session variables
     $_SESSION['user_id'] = $user['id'];
     $_SESSION['role'] = $user['role'];

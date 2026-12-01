@@ -1,4 +1,8 @@
 <?php
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
 // Focused check for active/previous key decryption; no database is touched.
 $currentKey = bin2hex(random_bytes(32));
 $previousKey = bin2hex(random_bytes(32));

@@ -30,9 +30,13 @@ Options -Indexes
 </FilesMatch>
 
 # Command-line only directories: nothing in them is meant to be requested.
+# tests/ is entirely CLI/dev. Under scripts/, only tools/ and standalone PHP
+# checks are blocked — browser modules (portal.js, api.js, …) must stay public.
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^(tools|database|backups|docs)/ - [F,L]
+    RewriteRule ^(tools|database|backups|docs|tests)/ - [F,L]
+    RewriteRule ^scripts/tools/ - [F,L]
+    RewriteRule ^scripts/.*\.php$ - [F,L]
 </IfModule>
 
 # Block direct access to the git metadata.
@@ -65,6 +69,11 @@ ErrorDocument 404 /draft%20for%20clinic/404.html
         Header always set Referrer-Policy "no-referrer"
         Header always set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
     </Files>
+
+    # Portal shells and auth screens hold session-driven UI; never cache them.
+    <FilesMatch "^(admin|user|login|signup|setup|forgot-password|verify-email)\.html$">
+        Header always set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+    </FilesMatch>
 
     # Stop browsers guessing a different content type than the one we send.
     Header always set X-Content-Type-Options "nosniff"

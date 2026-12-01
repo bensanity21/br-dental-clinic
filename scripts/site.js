@@ -2,7 +2,7 @@
 // Loads clinic details, services and dentists from the public API so the
 // marketing pages never hardcode information that lives in the database.
 
-import { api } from './api.js?v=8';
+import { api } from './api.js?v=9';
 
 /** Escape a value before putting it in HTML. */
 export function esc(value) {

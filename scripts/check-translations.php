@@ -1,5 +1,9 @@
 <?php
 // Development check: identify static patient-portal text without a Filipino entry.
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
 $page = __DIR__ . '/../user.html';
 $dictionary = __DIR__ . '/i18n.js';
 $html = file_get_contents($page);

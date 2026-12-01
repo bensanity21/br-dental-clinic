@@ -1,0 +1,2 @@
+# Test suite is CLI-only. Never serve it over HTTP.
+Require all denied

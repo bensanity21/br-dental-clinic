@@ -1,0 +1,3 @@
+# Browser JS modules under scripts/ must stay public (portal.js, api.js, …).
+# PHP entry points in this folder are CLI-only and blocked by the root rewrite.
+# Nested tools/ is also blocked by the root rewrite.

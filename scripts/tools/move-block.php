@@ -15,6 +15,11 @@
  * corrupt it, and because a split that silently drops a function still "loads".
  */
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 $root = dirname(__DIR__, 2);
 
 if ($argc < 4) {

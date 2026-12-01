@@ -13,6 +13,11 @@
  * corrupt it. Every extraction goes through here.
  */
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 $root = dirname(__DIR__, 2);
 $file = $root . '/scripts/portal.js';
 

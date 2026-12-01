@@ -1,6 +1,6 @@
 // scripts/signup-page.js - Registration using the new API client (forces patient role)
 import { bindPasswordToggles, clearFieldErrors, setAuthAlert, showFieldError, validateEmail } from "./helpers.js";
-import { api, redirectIfSignedIn } from "./api.js";
+import { api, redirectIfSignedIn } from "./api.js?v=9";
 import { showToast } from "./toast.js";
 
 bindPasswordToggles();
@@ -53,15 +53,8 @@ if (form) {
   });
 }
 
-document.getElementById("btn-oauth-google")?.addEventListener("click", () => {
-  setAuthAlert("Google Auth requires backend configuration.", "danger");
-});
-document.getElementById("btn-oauth-facebook")?.addEventListener("click", () => {
-  setAuthAlert("Facebook Auth requires backend OAuth setup.", "danger");
-});
-document.getElementById("btn-forgot-password")?.addEventListener("click", () => {
-  setAuthAlert("Password recovery emails require an SMTP backend.", "danger");
-});
+// Remember-me and Google/Facebook sign-in are intentionally not implemented.
+// There is no UI for them on signup/login; no stubbed OAuth backend exists.
 
 // Clinic address under the sign-up panel comes from the database.
 import { loadClinicInfo } from './clinic-info.js?v=2';

@@ -14,15 +14,11 @@ require_once '../../config/config.php';
 require_once '../../connectdb.php';
 require_once '../../includes/password_reset.php';
 require_once '../../includes/ip_request_limit.php';
+require_once '../../includes/response.php';
+
+requireSameOriginJsonMutation();
 
 const RESET_REQUEST_MAX_PER_HOUR = 5;
-
-function respond(array $payload, int $status = 200): void
-{
-    http_response_code($status);
-    echo json_encode($payload);
-    exit();
-}
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     respond(['success' => false, 'message' => 'Method not allowed.', 'data' => null], 405);

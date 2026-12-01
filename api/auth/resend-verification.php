@@ -13,6 +13,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     header('Allow: POST');
     respondError('Method not allowed.', null, 405);
 }
+requireSameOriginJsonMutation();
 
 $data = json_decode(file_get_contents('php://input'), true);
 $email = is_array($data) ? filter_var(trim((string)($data['email'] ?? '')), FILTER_VALIDATE_EMAIL) : false;

@@ -8,6 +8,11 @@
  * Usage: php tests/check-htaccess.php
  */
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 $base = $argv[1] ?? 'http://localhost/draft%20for%20clinic';
 
 $mustBlock = [
@@ -20,6 +25,11 @@ $mustBlock = [
     'database/set-password.php',
     'tools/test-mail.php',
     'docs/ADMIN-IP-ALLOWLIST.md',
+    'tests/run.php',
+    'tests/bootstrap.php',
+    'tests/stop-server.php',
+    'scripts/check-translations.php',
+    'scripts/tools/split-css.php',
 ];
 
 $mustAllow = [

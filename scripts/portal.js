@@ -2,7 +2,7 @@
 // Replaces localStorage demo state with real backend database calls.
 // All mutations require confirmModal + go through API endpoints (PDO, prepared statements).
 
-import { api, setCsrfToken } from './api.js?v=8';
+import { api, setCsrfToken } from './api.js?v=9';
 import { confirmModal, openModal, closeModal } from './modal.js?v=11';
 import { bindPatientAppointmentActions } from './patient-appointment-actions.js?v=1';
 import { showToast } from './toast.js';

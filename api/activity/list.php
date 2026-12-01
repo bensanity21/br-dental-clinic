@@ -61,7 +61,8 @@ if ($to !== '') {
 $q = trim((string)($_GET['q'] ?? ''));
 if ($q !== '') {
     $where[] = '(a.description LIKE ? OR a.user_name LIKE ? OR a.action LIKE ?)';
-    $like = '%' . $q . '%';
+    // Escape LIKE wildcards so user input cannot force full-table pattern scans.
+    $like = '%' . addcslashes($q, '%_\\') . '%';
     array_push($params, $like, $like, $like);
 }
 

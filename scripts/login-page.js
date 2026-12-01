@@ -1,6 +1,6 @@
 // scripts/login-page.js - Login page using the new API client (PHP sessions + cookies)
 import { bindPasswordToggles, clearFieldErrors, setAuthAlert, showFieldError, validateEmail } from "./helpers.js";
-import { api, redirectIfSignedIn, setCsrfToken } from "./api.js";
+import { api, redirectIfSignedIn, setCsrfToken } from "./api.js?v=9";
 import { showToast } from "./toast.js";
 
 bindPasswordToggles();
@@ -142,8 +142,8 @@ if (form) {
   });
 }
 
-// Remember me, Google/Facebook sign-in and password recovery are not implemented;
-// their buttons were removed from the sign-in page rather than left dead.
+// Remember me and Google/Facebook sign-in are intentionally out of scope:
+// no UI is rendered for them and no backend OAuth/session-persistence path exists.
 
 import { loadClinicInfo } from './clinic-info.js?v=2';
 loadClinicInfo();

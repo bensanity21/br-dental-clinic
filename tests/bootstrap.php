@@ -9,6 +9,11 @@
  * No external dependencies: plain PHP + curl extension.
  */
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 const TEST_DB = 'clinic_test';
 const TEST_PORT = 8099;
 const TEST_BASE = 'http://127.0.0.1:8099';
@@ -59,6 +64,22 @@ function testResetDatabase(): void
     ));
 
     testSeedTestPatients();
+    testSeedAdminMfa();
+}
+
+/**
+ * Give the super-admin a known TOTP secret so the suite can complete MFA
+ * without a human authenticator. Only touches TEST_DB.
+ */
+function testSeedAdminMfa(): void
+{
+    require_once dirname(__DIR__) . '/includes/encrypt.php';
+    $pdo = testPdoFor(TEST_DB);
+    $secret = TestClient::TEST_ADMIN_TOTP_SECRET;
+    $pdo->prepare(
+        "UPDATE users SET mfa_enabled_at = NOW(), mfa_totp_secret = ?, mfa_last_used_step = NULL
+         WHERE role = 'super-admin'"
+    )->execute([encryptData($secret)]);
 }
 
 /**
@@ -258,6 +279,7 @@ final class TestClient
     private ?string $sessionCookie = null;
     public ?string $csrf = null;
     public ?array $user = null;
+    private ?string $totpSecret = null;
 
     public function __construct(public string $label = 'anon')
     {
@@ -325,12 +347,74 @@ final class TestClient
     public function login(string $email, string $password): array
     {
         [$status, $res] = $this->post('api/login.php', ['email' => $email, 'password' => $password]);
+        if (($res['success'] ?? false) !== true) {
+            return [$status, $res];
+        }
+
+        $data = $res['data'] ?? [];
+
+        // Super-admin sign-in always goes through MFA (enroll or challenge).
+        // Complete it here so the suite gets a fully authenticated session.
+        if (!empty($data['mfa_enrollment_required'])) {
+            $this->csrf = $data['csrf_token'] ?? $this->csrf;
+            return $this->completeMfaEnrollment();
+        }
+        if (!empty($data['mfa_required'])) {
+            $this->csrf = $data['csrf_token'] ?? $this->csrf;
+            return $this->completeMfaChallenge();
+        }
+
+        $this->csrf = $data['csrf_token'] ?? null;
+        $this->user = $data;
+        return [$status, $res];
+    }
+
+    /** First-time admin MFA setup: fetch the setup key, prove a TOTP code. */
+    private function completeMfaEnrollment(): array
+    {
+        [$s1, $setup] = $this->post('api/auth/mfa.php', ['action' => 'begin-enrollment']);
+        if (($setup['success'] ?? false) !== true || empty($setup['data']['secret'])) {
+            return [$s1, $setup];
+        }
+        $secret = (string)$setup['data']['secret'];
+        $this->totpSecret = $secret;
+        $code = self::totpCode($secret);
+        return $this->post('api/auth/mfa.php', ['action' => 'verify', 'code' => $code]);
+    }
+
+    /** Subsequent admin MFA challenge using a previously enrolled secret. */
+    private function completeMfaChallenge(): array
+    {
+        if ($this->totpSecret === null) {
+            $this->totpSecret = self::TEST_ADMIN_TOTP_SECRET;
+        }
+        // TOTP steps are monotonic; clear the high-water mark so two logins
+        // inside the same 30-second window both succeed in the suite.
+        testPdoFor(TEST_DB)->exec(
+            "UPDATE users SET mfa_last_used_step = NULL WHERE role = 'super-admin'"
+        );
+        $code = self::totpCode($this->totpSecret);
+        [$status, $res] = $this->post('api/auth/mfa.php', ['action' => 'verify', 'code' => $code]);
         if (($res['success'] ?? false) === true) {
-            $this->csrf = $res['data']['csrf_token'] ?? null;
+            $this->csrf = $res['data']['csrf_token'] ?? $this->csrf;
             $this->user = $res['data'] ?? null;
         }
         return [$status, $res];
     }
+
+    /** Six-digit TOTP for the given base32 secret at the current time step. */
+    public static function totpCode(string $secret): string
+    {
+        require_once dirname(__DIR__) . '/includes/totp.php';
+        $code = totpCodeAt($secret, time());
+        if ($code === null) {
+            throw new RuntimeException('failed to compute TOTP for test login');
+        }
+        return $code;
+    }
+
+    /** Shared secret used when the suite seeds admin MFA in the test DB. */
+    public const TEST_ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXP';
 }
 
 // ------------------------------------------------------------------- runner

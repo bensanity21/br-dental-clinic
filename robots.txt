@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin.html
+Disallow: /user.html
+Disallow: /setup.html
+Disallow: /tests/
+Disallow: /tools/
+Disallow: /database/
+Disallow: /backups/
+Disallow: /docs/
+Disallow: /config/
+
+# Sitemap
+Sitemap: https://YOUR-DOMAIN.example/sitemap.xml

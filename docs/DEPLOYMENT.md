@@ -1,4 +1,4 @@
-# Deployment guide
+﻿# Deployment guide
 
 How to take this project from XAMPP to a live server, and what must change first.
 
@@ -41,7 +41,7 @@ Patient phone numbers are stored as AES-256-GCM ciphertext, with a keyed
 HMAC-SHA256 blind index in `phone_number_hash` so staff can still find a
 patient by name + phone when adding a clinical record.
 
-Nothing to configure — it is automatic on every write path. If you import an
+Nothing to configure â€” it is automatic on every write path. If you import an
 older database that holds plain-text numbers, run:
 
 ```bash
@@ -315,3 +315,58 @@ Stated plainly, because these matter more than a checklist:
 5. **Email is fire-and-forget.** A failed send is logged, not retried or queued.
 6. **The PHP built-in server must not be used in production.** Only Apache or
    nginx.
+
+---
+
+## Server environment matrix (summary)
+
+| Variable | Required in production | Notes |
+|---|---|---|
+| `APP_ENV` | Yes (`production`) | Enables fail-closed checks in `config/config.php` |
+| `APP_BASE_URL` | Yes | Canonical **HTTPS** origin only (no trailing path/query) |
+| `DB_HOST` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | Yes | Least-privilege app user, not root |
+| `BR_DENTAL_ENCRYPTION_KEY` | Yes | 64 hex chars; generate: `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"` |
+| `BR_DENTAL_ENCRYPTION_KEY_PREVIOUS` | Only during rotation | Former key while re-encrypting |
+| `SMTP_*` | Only if password-reset email is used | App password, never the mailbox login password |
+| `TRUST_PROXY_HEADERS` | Only behind a trusted TLS-terminating proxy | Default off |
+
+**Secret storage:** Prefer the host environment / secret manager. Do **not**
+rely solely on uploading a laptop copy of `config/secrets.local.php` as the
+production secret store if your policy forbids local secret files on the server.
+`.gitignore` continues to exclude `.env`, `config/secrets.local.php`, and
+`backups/`.
+
+**Production php.ini (host action):**
+
+```ini
+display_errors = Off
+display_startup_errors = Off
+log_errors = On
+expose_php = Off
+```
+
+Project `.user.ini` / `.htaccess` already request `display_errors=Off` for the
+app directory when the SAPI allows it; the host `php.ini` is the authoritative
+backstop.
+
+---
+
+## Error monitoring and analytics
+
+- **Errors:** Point the host error inbox (panel mail, `error_log` path, or a
+  service such as Sentry / Bugsnag / equivalent) at PHP and Apache logs.
+  Application code already routes uncaught exceptions to `error_log` and a
+  generic JSON body via `includes/db.php`.
+- **Log hygiene:** Application logs must not contain raw patient emails,
+  phone numbers, or reset tokens (password-reset failures log a keyed HMAC
+  only). Rotate or scrub historical logs before go-live if they contain PII.
+- **Analytics / consent:** This project does **not** ship third-party trackers.
+  A cookie/consent banner is only required if you later add analytics,
+  advertising, or non-essential cookies. Do not inject trackers without a
+  privacy review against `privacy.html`.
+- **Deploy-time dependency check:** When Composer is available on the host:
+
+  ```bash
+  composer install --no-dev
+  composer audit
+  ```

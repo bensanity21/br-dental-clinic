@@ -1,22 +1,42 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="canonical" href="https://YOUR-DOMAIN.example/index.html">
+
   <title>BR Dental Clinic - Dental Care in Dasmari&ntilde;as City, Cavite</title>
   <meta name="description" content="BR Dental Clinic in Dasmari&ntilde;as City, Cavite. Cleaning, fillings, extraction, dentures, crowns and orthodontic treatment. Book an appointment online.">
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="favicon.ico" sizes="32x32">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="BR Dental Clinic">
   <meta property="og:title" content="BR Dental Clinic - Dental Care in Dasmari&ntilde;as City">
   <meta property="og:description" content="Book an appointment online. Cleaning, fillings, extraction, dentures, crowns and orthodontics.">
-  <!-- og:image must be an absolute URL once the site has a real domain. -->
-  <meta property="og:image" content="icon-512.png">
+  <!-- og:image is absolute; replace YOUR-DOMAIN.example with the production host at deploy.
+  <meta property="og:image" content="https://YOUR-DOMAIN.example/icon-512.png">
   <meta property="og:locale" content="en_PH">
   <meta name="twitter:card" content="summary">
   <link rel="stylesheet" href="style.css?v=42">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "MedicalClinic",
+    "name": "BR Dental Clinic",
+    "telephone": "+639066636112",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "73 Nyugan Road, Paliparan 1",
+      "addressLocality": "Dasmariñas City",
+      "addressRegion": "Cavite",
+      "addressCountry": "PH"
+    },
+    "url": "https://YOUR-DOMAIN.example/index.html",
+    "sameAs": []
+  }
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -45,6 +65,7 @@
         <a href="services.html">Services</a>
         <a href="dentists.html">Dentists</a>
         <a href="about.html">About &amp; Contact</a>
+        <a href="privacy.html">Privacy</a>
       </nav>
       <div class="site-nav-actions">
         <a class="btn btn-outline" href="login.html">Sign in</a>
@@ -93,9 +114,9 @@
           </ul>
         </aside>
         <ul class="site-hero-highlights" aria-label="Online booking benefits">
-          <li><span class="site-highlight-mark" aria-hidden="true">✓</span><span><strong>See prices upfront</strong><small>Browse treatments and pricing online</small></span></li>
-          <li><span class="site-highlight-mark" aria-hidden="true">✓</span><span><strong>Choose an available time</strong><small>Check appointment slots before booking</small></span></li>
-          <li><span class="site-highlight-mark" aria-hidden="true">✓</span><span><strong>Keep visits together</strong><small>Review appointments and treatment history</small></span></li>
+          <li><span class="site-highlight-mark" aria-hidden="true">âœ“</span><span><strong>See prices upfront</strong><small>Browse treatments and pricing online</small></span></li>
+          <li><span class="site-highlight-mark" aria-hidden="true">âœ“</span><span><strong>Choose an available time</strong><small>Check appointment slots before booking</small></span></li>
+          <li><span class="site-highlight-mark" aria-hidden="true">âœ“</span><span><strong>Keep visits together</strong><small>Review appointments and treatment history</small></span></li>
         </ul>
       </div>
     </section>
@@ -139,7 +160,7 @@
           <p>Nine treatments available at the clinic, with prices shown upfront.</p>
         </div>
         <div class="site-grid site-grid--3" id="home-services">
-          <p class="text-sub">Loading services…</p>
+          <p class="text-sub">Loading servicesâ€¦</p>
         </div>
         <p class="text-center mt-xl">
           <a class="btn btn-outline" href="services.html">See all services and prices</a>

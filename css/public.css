@@ -1,4 +1,4 @@
-/* css/public.css - part of the BR Dental Clinic stylesheet.
+﻿/* css/public.css - part of the BR Dental Clinic stylesheet.
    Load order (cascade order): base -> auth -> portal -> public -> refinements.
    style.css is only the @import entry point; edit these files from now on.
    Split out of the former single style.css by scripts/tools/split-css.php, which
@@ -190,3 +190,13 @@
   .site-grid--3, .site-grid--2 { grid-template-columns: minmax(0, 1fr); }
   .site-hero-inner { padding-bottom: 3rem; }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+

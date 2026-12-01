@@ -274,6 +274,9 @@ function sendResetLink(string $email, string $link): bool
 
     // Log transport failure without exposing the token or SMTP details to the
     // browser. The endpoint still returns its generic anti-enumeration reply.
-    error_log("Password reset email could not be sent to $email (result: $result)");
+    // Never log raw email addresses (PII). Use a keyed HMAC like login_rate_limit.
+    $emailKey = ENCRYPTION_KEY_PREVIOUS !== '' ? ENCRYPTION_KEY_PREVIOUS : ENCRYPTION_KEY;
+    $emailHmac = substr(hash_hmac('sha256', strtolower($email), hex2bin($emailKey)), 0, 16);
+    error_log("Password reset email could not be sent (recipient_hmac=$emailHmac, result: $result)");
     return false;
 }

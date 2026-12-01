@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -13,13 +13,14 @@
   <meta property="og:site_name" content="BR Dental Clinic">
   <meta property="og:title" content="BR Dental Clinic - Create an Account">
   <meta property="og:description" content="Register as a patient to book appointments online.">
-  <!-- og:image must be an absolute URL once the site has a real domain. -->
-  <meta property="og:image" content="icon-512.png">
+  <!-- og:image is absolute; replace YOUR-DOMAIN.example with the production host at deploy.
+  <meta property="og:image" content="https://YOUR-DOMAIN.example/icon-512.png">
   <meta property="og:locale" content="en_PH">
   <meta name="twitter:card" content="summary">
   <link rel="stylesheet" href="style.css?v=42">
 </head>
 <body>
+  <a class="skip-link" href="#auth-screen">Skip to main content</a>
 
   <noscript>
     <div class="noscript-notice noscript-notice--auth" role="note">
@@ -39,7 +40,7 @@
           <h2>Your dental care, in one place.</h2>
           <p>Sign in to manage appointments and dental records, or create an account to get started.</p>
         </div>
-        <p class="auth-location" data-clinic="address">73 Nyugan Road · Dasmariñas City, Cavite</p>
+        <p class="auth-location" data-clinic="address">73 Nyugan Road Â· DasmariÃ±as City, Cavite</p>
       </div>
     </section>
 
@@ -91,7 +92,6 @@
     </section>
   </main>
   <script type="module" src="scripts/api.js"></script>
-  <script type="module" src="scripts/modal.js"></script>
   <script type="module" src="scripts/toast.js"></script>
   <script type="module" src="scripts/signup-page.js?v=3"></script>
 </body>

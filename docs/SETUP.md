@@ -1,4 +1,4 @@
-# Setup guide
+﻿# Setup guide
 
 From nothing to a running clinic system on XAMPP. Roughly 15 minutes.
 
@@ -44,14 +44,14 @@ httpd.exe
 Or just use the XAMPP Control Panel and press **Start** on Apache and MySQL.
 
 > Port 80 in use? Change Apache to 8080 in `httpd.conf`, then use
-> `http://localhost:8080/draft%20for%20clinic/` everywhere below.
+> `http://localhost:8080/brdentalclinic/` everywhere below.
 
 ---
 
 ## 3. Import the database
 
 ```bash
-cd "C:\xampp\htdocs\draft for clinic"
+cd "C:\xampp\htdocs\brdentalclinic"
 C:\xampp\mysql\bin\mysql.exe -u root < clinic.sql
 ```
 
@@ -59,7 +59,7 @@ This creates the `clinic` database with 17 tables.
 
 **No passwords are included.** Every seeded account starts with the placeholder
 `CHANGE_ME`, which can never be matched by `password_verify()`. You must set a
-real password before anyone can sign in — step 5.
+real password before anyone can sign in â€” step 5.
 
 Verify:
 
@@ -87,7 +87,7 @@ Create `config/secrets.local.php`:
 return [
     'current_key' => 'paste-the-64-hex-characters-here',
     // Set this to the exact browser base URL for local password-reset links.
-    'app_base_url' => 'http://localhost/draft%20for%20clinic',
+    'app_base_url' => 'http://localhost/brdentalclinic',
 ];
 ```
 
@@ -124,7 +124,7 @@ php database/set-password.php smith@brdental.com --generate
 Each prints a strong password **once**. Save them, then change them from
 Account Settings after signing in.
 
-The tool refuses passwords outside 12–72 bytes and refuses the old published
+The tool refuses passwords outside 12â€“72 bytes and refuses the old published
 defaults (`Admin123!`, `Dentist123!`).
 
 <details>
@@ -139,7 +139,7 @@ this flow only from loopback. For a remote server, use
 
 ## 6. Encrypt any pre-existing phone numbers
 
-Skip this on a brand-new install — there is nothing to encrypt yet.
+Skip this on a brand-new install â€” there is nothing to encrypt yet.
 
 **If you imported an older database** that already has patient phone numbers in
 plain text, run this. It is safe and reversible:
@@ -181,7 +181,7 @@ php tools/restore.php --file=backups/backup_clinic_<timestamp>.sql
 ## 7. Open the site
 
 ```
-http://localhost/draft%20for%20clinic/
+http://localhost/brdentalclinic/
 ```
 
 | Page | Purpose |
@@ -220,8 +220,8 @@ in `config/secrets.local.php` (do not replace its encryption key):
 'smtp_from_name' => 'BR Dental Clinic',
 ```
 
-Gmail needs an **App Password** (Google Account → Security → 2-Step
-Verification → App passwords). Your normal password is rejected.
+Gmail needs an **App Password** (Google Account â†’ Security â†’ 2-Step
+Verification â†’ App passwords). Your normal password is rejected.
 
 `.env.example` is a reference for environment-variable names; PHP does not
 load that file. On a hosted server, set the values through the host's secret or
@@ -251,7 +251,7 @@ Schedule it nightly. In an **Administrator** command prompt:
 
 ```bat
 schtasks /Create /TN "BR Dental Clinic Backup" ^
-  /TR "\"C:\xampp\php\php.exe\" \"C:\xampp\htdocs\draft for clinic\tools\backup.php\"" ^
+  /TR "\"C:\xampp\php\php.exe\" \"C:\xampp\htdocs\brdentalclinic\tools\backup.php\"" ^
   /SC DAILY /ST 20:00 /RU SYSTEM
 ```
 
@@ -273,10 +273,10 @@ php tests/tools/smtp-matrix.php    # only meaningful once SMTP is configured
 
 Then in a browser:
 
-1. Sign in as Super Admin → the dashboard loads with counts.
-2. Open **Users & Roles** → the seeded accounts are listed.
-3. Open **Settings** → clinic name, phone and address are filled from the database.
-4. Sign out, sign in as a patient → the patient portal loads.
+1. Sign in as Super Admin â†’ the dashboard loads with counts.
+2. Open **Users & Roles** â†’ the seeded accounts are listed.
+3. Open **Settings** â†’ clinic name, phone and address are filled from the database.
+4. Sign out, sign in as a patient â†’ the patient portal loads.
 5. Request a password reset from `forgot-password.html`.
 
 ---

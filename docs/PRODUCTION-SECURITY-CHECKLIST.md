@@ -1,4 +1,4 @@
-# Production security setup
+﻿# Production security setup
 
 Use this checklist before the site accepts real patient data. Do not commit
 passwords, encryption keys, SMTP credentials, or populated environment files.
@@ -11,7 +11,7 @@ release. From a private terminal on the production host, with its production DB
 credentials/environment loaded, run:
 
 ```powershell
-Set-Location -LiteralPath 'C:\xampp\htdocs\draft for clinic'
+Set-Location -LiteralPath 'C:\xampp\htdocs\brdentalclinic'
 php tools/check-exposed.php
 ```
 
@@ -135,3 +135,10 @@ is stable and valid.
 Do not begin real-patient use until every item is complete. Continue with the
 separate backup and recovery procedure in `LAUNCH-CHECKLIST.md` and
 `DEPLOYMENT.md` before considering the system operationally ready.
+
+### Secret store policy
+
+Do not treat a laptop-only copy of `config/secrets.local.php` as the sole
+production secret store when policy requires a central secret manager or
+environment injection. Prefer host environment variables (matrix above).
+`config/secrets.local.php` remains gitignored for local development only.

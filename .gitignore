@@ -30,3 +30,8 @@ encryption-key_*.txt
 # Temporary backup files (may contain credentials)
 *.bak
 *.bak-*
+
+# Environment files (never commit)
+.env
+.env.*
+!.env.example

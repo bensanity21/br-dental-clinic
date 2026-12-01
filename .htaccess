@@ -5,10 +5,32 @@
 # No directory listings.
 Options -Indexes
 
+# Never surface PHP stack traces / filesystem paths to HTTP clients.
+# (Also set in .user.ini for CGI/FPM SAPIs; production php.ini must match.)
+<IfModule mod_php.c>
+    php_flag display_errors Off
+    php_flag display_startup_errors Off
+    php_flag log_errors On
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag display_errors Off
+    php_flag display_startup_errors Off
+    php_flag log_errors On
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag display_errors Off
+    php_flag display_startup_errors Off
+    php_flag log_errors On
+</IfModule>
+
 # Never serve database dumps, environment files, logs, backups or source dumps.
+# robots.txt must remain public for crawlers.
 <FilesMatch "(?i)\.(sql|sqlite|env|log|bak|old|ini|md|txt|example)$">
     Require all denied
 </FilesMatch>
+<Files "robots.txt">
+    Require all granted
+</Files>
 
 # Configuration templates must never be downloadable, even the placeholder one.
 <FilesMatch "(?i)^\.env">
@@ -44,17 +66,22 @@ Options -Indexes
     RewriteEngine On
     RewriteRule (^|/)\.git(/|$) - [F,L]
 
-    # Friendly not-found page for normal page requests only.
-    # /api/ is excluded so a mistyped endpoint still returns a real 404 that
-    # the frontend's fetch helper can recognise, instead of an HTML page.
-    RewriteCond %{REQUEST_URI} !^/draft%20for%20clinic/api/
+    # Missing API endpoints return JSON (not the HTML 404 page).
+    # Matches any path segment named "api" so the app folder name does not matter.
+    RewriteCond %{REQUEST_URI} /api/
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteRule ^ - [R=404,L]
+    RewriteRule ^ api/not-found.php [L]
+
+    # Missing non-API pages: do not force R=404 here — let Apache raise 404
+    # naturally so ErrorDocument below can serve the styled HTML page.
+    # (A RewriteRule [R=404] can yield an empty body with this ErrorDocument.)
 </IfModule>
 
 # Serve the friendly page with the correct 404 status for page requests.
-ErrorDocument 404 /draft%20for%20clinic/404.html
+# Path is relative to DocumentRoot (XAMPP: C:\xampp\htdocs\). Adjust the
+# prefix if the app is deployed under a different folder name.
+ErrorDocument 404 /brdentalclinic/404.html
 
 # ------------------------------------------------------------
 # Security headers
@@ -100,6 +127,15 @@ ErrorDocument 404 /draft%20for%20clinic/404.html
 </IfModule>
 
 # ------------------------------------------------------------
+# Compression (mod_deflate when available)
+# ------------------------------------------------------------
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css
+    AddOutputFilterByType DEFLATE application/javascript application/json
+    AddOutputFilterByType DEFLATE application/xml image/svg+xml
+</IfModule>
+
+# ------------------------------------------------------------
 # Static asset caching
 # ------------------------------------------------------------
 # mod_expires is not enabled in this XAMPP build, so Cache-Control is set
@@ -111,5 +147,13 @@ ErrorDocument 404 /draft%20for%20clinic/404.html
     </FilesMatch>
     <FilesMatch "\.(png|jpe?g|svg|webp|ico|gif|woff2?)$">
         Header set Cache-Control "public, max-age=2592000"
+    </FilesMatch>
+    # Public marketing HTML: short shared cache. Auth/portal shells above
+    # force no-store via a more specific FilesMatch (later rules win when
+    # both match — keep the auth FilesMatch after this one in file order;
+    # Apache merges: more specific FilesMatch for auth still applies from
+    # the earlier block). Prefer explicit public pages:
+    <FilesMatch "^(index|about|services|dentists|privacy|404)\.html$">
+        Header set Cache-Control "public, max-age=300"
     </FilesMatch>
 </IfModule>

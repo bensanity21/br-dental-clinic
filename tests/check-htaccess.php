@@ -13,7 +13,7 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
-$base = $argv[1] ?? 'http://localhost/draft%20for%20clinic';
+$base = $argv[1] ?? 'http://localhost/brdentalclinic';
 
 $mustBlock = [
     'clinic.sql',

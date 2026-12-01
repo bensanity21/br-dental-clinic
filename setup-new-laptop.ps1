@@ -1,4 +1,4 @@
-# setup-new-laptop.ps1
+﻿# setup-new-laptop.ps1
 # One-script setup for a new laptop after cloning br-dental-clinic.
 # Run in PowerShell from the project folder:
 #   cd C:\xampp\htdocs\brdentalclinic
@@ -86,7 +86,7 @@ if (Test-Path $secretsPath) {
     Write-Host ""
     Write-Host "  Option A (recommended if you have patient data):" -ForegroundColor Yellow
     Write-Host "    Copy it from the old PC:" -ForegroundColor Yellow
-    Write-Host "    Old: C:\xampp\htdocs\draft for clinic\config\secrets.local.php" -ForegroundColor Gray
+    Write-Host "    Old: C:\xampp\htdocs\brdentalclinic\config\secrets.local.php" -ForegroundColor Gray
     Write-Host "    New: $secretsPath" -ForegroundColor Gray
     Write-Host ""
     Write-Host "  Option B (fresh install, new encryption key):" -ForegroundColor Yellow

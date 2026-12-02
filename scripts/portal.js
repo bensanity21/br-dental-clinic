@@ -797,7 +797,7 @@ function bindEvents() {
       unreadBadge.classList.toggle('hidden', remaining === 0);
       btnNotifToggle?.setAttribute('aria-label', remaining ? 'Notifications, ' + remaining + ' unread' : 'Notifications');
     }
-    lastNotificationSnapshot = null;
+    // Snapshot state lives in modules/notifications.js; re-fetch updates the list.
     renderNotifications();
     await switchView(targetView);
   });

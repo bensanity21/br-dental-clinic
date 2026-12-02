@@ -16,7 +16,7 @@
   <meta property="og:title" content="Privacy Policy - BR Dental Clinic">
   <meta property="og:description" content="How BR Dental Clinic handles your personal and health information online.">
   <meta property="og:image" content="https://YOUR-DOMAIN.example/icon-512.png">
-  <link rel="stylesheet" href="style.css?v=43">
+  <link rel="stylesheet" href="style.css?v=44">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -30,85 +30,129 @@
   <header class="site-nav" id="site-header-slot"></header>
 
   <main id="main" class="site-main">
-    <section class="site-section" aria-labelledby="privacy-title">
-      <div class="site-container">
+    <!-- Page header -->
+    <section class="site-section privacy-hero" aria-labelledby="privacy-title">
+      <div class="site-section-head">
+        <p class="site-eyebrow">Your information</p>
         <h1 id="privacy-title">Privacy Policy</h1>
-        <p class="text-sub">Last updated: 1 December 2026</p>
-
-        <h2>Who we are</h2>
-        <p>
-          BR Dental Clinic operates this website and patient portal to help you book visits,
-          view appointments, and access your dental records online.
-          Clinic contact details are on the <a href="about.html">About &amp; Contact</a> page.
-        </p>
-
-        <h2>Information we collect</h2>
-        <ul>
-          <li><strong>Account data</strong> — name, email address, and password (stored only as a secure hash).</li>
-          <li><strong>Contact details</strong> — phone number and optional emergency contact, address, and date of birth.</li>
-          <li><strong>Appointment data</strong> — dates, times, services, notes you or staff enter.</li>
-          <li><strong>Clinical records</strong> — treatment information created by your dentist (PHI / sensitive health data).</li>
-          <li><strong>Technical logs</strong> — limited server logs for security (failed sign-ins, rate limits). We do not log your password.</li>
-        </ul>
-
-        <h2>How we use it</h2>
-        <ul>
-          <li>Provide sign-in, booking, and access to your own records.</li>
-          <li>Send appointment-related notifications and (if configured) password-reset emails.</li>
-          <li>Protect the service against abuse (rate limiting, admin IP allowlists).</li>
-          <li>Meet clinical and legal record-keeping duties.</li>
-        </ul>
-
-        <h2>Who can see it</h2>
-        <ul>
-          <li><strong>You</strong> — your own profile, appointments, and records after sign-in.</li>
-          <li><strong>Clinic staff</strong> — dentists and administrators only as needed to treat you and run the clinic.</li>
-          <li>We do <strong>not</strong> sell your personal or health information.</li>
-        </ul>
-
-        <h2>How we protect it</h2>
-        <ul>
-          <li>Passwords are hashed; sensitive fields are encrypted at rest where implemented.</li>
-          <li>Sessions expire quickly; HTTPS is required in production.</li>
-          <li>Access is limited by role (patient / dentist / administrator).</li>
-          <li>Database backups are stored outside public web access.</li>
-        </ul>
-
-        <h2>Your choices</h2>
-        <ul>
-          <li>You can review and update profile details in the patient portal settings.</li>
-          <li>You can change your password from settings.</li>
-          <li>For questions, corrections, or deletion requests allowed by law, contact the clinic using the details on the About page.</li>
-        </ul>
-
-        <h2>Cookies and tracking</h2>
-        <p>
-          This site uses a necessary session cookie to keep you signed in.
-          We do not use third-party advertising or analytics cookies today.
-          If that changes, we will update this page and obtain consent where required.
-        </p>
-
-        <h2>Changes</h2>
-        <p>We may update this policy when the website or legal requirements change. The date above will be revised.</p>
-
-        <h2>Contact</h2>
-        <p>
-          BR Dental Clinic<br>
-          73 Nyugan Road, Paliparan 1, Dasmari&ntilde;as City, Cavite<br>
-          Phone: <a href="tel:09066636112">09066636112</a>
+        <p class="privacy-updated">Last updated: 1 December 2026</p>
+        <p class="privacy-lead">
+          How we collect, use, and protect your details when you book visits
+          and use the patient portal at BR Dental Clinic.
         </p>
       </div>
     </section>
+
+    <!-- Body: TOC + content -->
+    <div class="site-section--tint">
+      <section class="site-section privacy-body" aria-label="Privacy policy content">
+        <div class="privacy-layout">
+          <nav class="privacy-toc card" aria-labelledby="toc-title">
+            <h2 id="toc-title" class="privacy-toc-title">On this page</h2>
+            <ol class="privacy-toc-list">
+              <li><a href="#who-we-are">Who we are</a></li>
+              <li><a href="#information-we-collect">Information we collect</a></li>
+              <li><a href="#how-we-use-it">How we use it</a></li>
+              <li><a href="#who-can-see-it">Who can see it</a></li>
+              <li><a href="#how-we-protect-it">How we protect it</a></li>
+              <li><a href="#your-choices">Your choices</a></li>
+              <li><a href="#cookies-and-tracking">Cookies and tracking</a></li>
+              <li><a href="#changes">Changes</a></li>
+              <li><a href="#contact">Contact</a></li>
+            </ol>
+          </nav>
+
+          <article class="privacy-content">
+            <section class="privacy-block card" id="who-we-are" aria-labelledby="h-who">
+              <h2 id="h-who">Who we are</h2>
+              <p>
+                BR Dental Clinic operates this website and patient portal to help you book visits,
+                view appointments, and access your dental records online.
+                Clinic contact details are on the <a href="about.html">About &amp; Contact</a> page.
+              </p>
+            </section>
+
+            <section class="privacy-block card" id="information-we-collect" aria-labelledby="h-collect">
+              <h2 id="h-collect">Information we collect</h2>
+              <ul class="privacy-list">
+                <li><strong>Account data</strong> — name, email address, and password (stored only as a secure hash).</li>
+                <li><strong>Contact details</strong> — phone number and optional emergency contact, address, and date of birth.</li>
+                <li><strong>Appointment data</strong> — dates, times, services, notes you or staff enter.</li>
+                <li><strong>Clinical records</strong> — treatment information created by your dentist (sensitive health data).</li>
+                <li><strong>Technical logs</strong> — limited server logs for security (failed sign-ins, rate limits). We do not log your password.</li>
+              </ul>
+            </section>
+
+            <section class="privacy-block card" id="how-we-use-it" aria-labelledby="h-use">
+              <h2 id="h-use">How we use it</h2>
+              <ul class="privacy-list">
+                <li>Provide sign-in, booking, and access to your own records.</li>
+                <li>Send appointment-related notifications and (if configured) password-reset emails.</li>
+                <li>Protect the service against abuse (rate limiting, admin IP allowlists).</li>
+                <li>Meet clinical and legal record-keeping duties.</li>
+              </ul>
+            </section>
+
+            <section class="privacy-block card" id="who-can-see-it" aria-labelledby="h-see">
+              <h2 id="h-see">Who can see it</h2>
+              <ul class="privacy-list">
+                <li><strong>You</strong> — your own profile, appointments, and records after sign-in.</li>
+                <li><strong>Clinic staff</strong> — dentists and administrators only as needed to treat you and run the clinic.</li>
+                <li>We do <strong>not</strong> sell your personal or health information.</li>
+              </ul>
+            </section>
+
+            <section class="privacy-block card" id="how-we-protect-it" aria-labelledby="h-protect">
+              <h2 id="h-protect">How we protect it</h2>
+              <ul class="privacy-list">
+                <li>Passwords are hashed; sensitive fields are encrypted at rest where implemented.</li>
+                <li>Sessions expire quickly; HTTPS is required in production.</li>
+                <li>Access is limited by role (patient / dentist / administrator).</li>
+                <li>Database backups are stored outside public web access.</li>
+              </ul>
+            </section>
+
+            <section class="privacy-block card" id="your-choices" aria-labelledby="h-choices">
+              <h2 id="h-choices">Your choices</h2>
+              <ul class="privacy-list">
+                <li>You can review and update profile details in the patient portal settings.</li>
+                <li>You can change your password from settings.</li>
+                <li>For questions, corrections, or deletion requests allowed by law, contact the clinic using the details below.</li>
+              </ul>
+            </section>
+
+            <section class="privacy-block card" id="cookies-and-tracking" aria-labelledby="h-cookies">
+              <h2 id="h-cookies">Cookies and tracking</h2>
+              <p>
+                This site uses a necessary session cookie to keep you signed in.
+                We do not use third-party advertising or analytics cookies today.
+                If that changes, we will update this page and obtain consent where required.
+              </p>
+            </section>
+
+            <section class="privacy-block card" id="changes" aria-labelledby="h-changes">
+              <h2 id="h-changes">Changes</h2>
+              <p>We may update this policy when the website or legal requirements change. The date at the top of this page will be revised.</p>
+            </section>
+
+            <section class="privacy-block card privacy-contact" id="contact" aria-labelledby="h-contact">
+              <h2 id="h-contact">Contact</h2>
+              <p class="privacy-contact-name">BR Dental Clinic</p>
+              <p>
+                73 Nyugan Road, Paliparan 1, Dasmari&ntilde;as City, Cavite<br>
+                Phone: <a href="tel:09066636112">09066636112</a>
+              </p>
+              <p class="privacy-contact-actions">
+                <a class="btn btn-outline btn-sm" href="about.html">About &amp; Contact</a>
+                <a class="btn btn-primary btn-sm" href="login.html">Sign in</a>
+              </p>
+            </section>
+          </article>
+        </div>
+      </section>
+    </div>
   </main>
   <footer class="site-footer" id="site-footer-slot"></footer>
-
-  <script type="module">
-    import './scripts/layout.js?v=1';
-    import { initSiteNav, initBookingLinks, stampYear, loadClinicInfo } from './scripts/site.js?v=8';
-    initSiteNav();
-    initBookingLinks();
-    stampYear();
-    loadClinicInfo();
-  </script>
+  <script type="module" src="scripts/privacy-page.js?v=1"></script>
 </body>
 </html>

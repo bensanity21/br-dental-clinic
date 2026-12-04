@@ -2,7 +2,11 @@
 
 > System diagram: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-From nothing to a running clinic system on XAMPP. Roughly 15 minutes.
+From nothing to a running clinic system on XAMPP.
+
+**Fast path (recommended):** from the project folder run `setup.bat`  
+(or `powershell -NoProfile -ExecutionPolicy Bypass -File .\setup-new-laptop.ps1`).  
+That creates secrets, imports `clinic.sql`, and installs Composer deps when possible. The steps below explain each piece if you prefer to do them by hand.
 
 If you are deploying to a real server instead, read `DEPLOYMENT.md` after this.
 
@@ -17,7 +21,7 @@ If you are deploying to a real server instead, read `DEPLOYMENT.md` after this.
 | MySQL / MariaDB | 10.4+ | InnoDB, `utf8mb4` |
 | Browser | any current | Chrome, Edge, Firefox |
 
-No Composer. No Node build step. No npm.
+No Node build step. Composer is needed only for password-reset email (PHPMailer).
 
 Check PHP has what it needs:
 
@@ -31,19 +35,7 @@ You should see all three.
 
 ## 2. Start the servers
 
-XAMPP on Windows has no Windows service by default, so start the binaries:
-
-```bash
-cd C:\xampp\mysql\bin
-mysqld.exe --defaults-file=C:\xampp\mysql\bin\my.ini
-```
-
-```bash
-cd C:\xampp\apache\bin
-httpd.exe
-```
-
-Or just use the XAMPP Control Panel and press **Start** on Apache and MySQL.
+Use the XAMPP Control Panel and press **Start** on Apache and MySQL.
 
 > Port 80 in use? Change Apache to 8080 in `httpd.conf`, then use
 > `http://localhost:8080/brdentalclinic/` everywhere below.
@@ -57,20 +49,17 @@ cd "C:\xampp\htdocs\brdentalclinic"
 C:\xampp\mysql\bin\mysql.exe -u root < clinic.sql
 ```
 
-This creates the `clinic` database with 17 tables.
+This creates the `clinic` database.
 
 **No passwords are included.** Every seeded account starts with the placeholder
 `CHANGE_ME`, which can never be matched by `password_verify()`. You must set a
-real password before anyone can sign in â€” step 5.
+real password before anyone can sign in — step 5.
 
 Verify:
 
 ```bash
 C:\xampp\mysql\bin\mysql.exe -u root -e "USE clinic; SHOW TABLES;"
 ```
-
-Expect 19 tables including `sessions`, `password_resets`,
-`password_reset_monthly_usage`, and `admin_ip_allowlist`.
 
 ---
 
@@ -107,26 +96,22 @@ php tools/export-key.php --print
 
 ---
 
-## 5. Set the account passwords
+## 5. Set the Super Admin password
 
-Three accounts are seeded with no usable password:
+Login roles are **patient** and **super-admin** only. Seeded accounts have no usable password:
 
 | Account | Role |
 |---|---|
 | `admin@brdental.com` | Super Admin |
-| `elena@brdental.com` | Dentist |
-| `smith@brdental.com` | Dentist |
 
 ```bash
 php database/set-password.php admin@brdental.com --generate
-php database/set-password.php elena@brdental.com --generate
-php database/set-password.php smith@brdental.com --generate
 ```
 
-Each prints a strong password **once**. Save them, then change them from
-Account Settings after signing in.
+The tool prints a strong password **once**. Save it, then change it from
+Settings after signing in.
 
-The tool refuses passwords outside 12â€“72 bytes and refuses the old published
+It refuses passwords outside 12–72 characters and refuses old published
 defaults (`Admin123!`, `Dentist123!`).
 
 <details>
@@ -139,9 +124,17 @@ this flow only from loopback. For a remote server, use
 
 ---
 
+## 5b. Clinic dentists (no login accounts)
+
+Dentists are directory rows for booking and availability — they do **not** sign
+in. Add them from **Admin → Availability → Add dentist**, or via
+`api/dentists/create.php` while signed in as Super Admin.
+
+---
+
 ## 6. Encrypt any pre-existing phone numbers
 
-Skip this on a brand-new install â€” there is nothing to encrypt yet.
+Skip this on a brand-new install — there is nothing to encrypt yet.
 
 **If you imported an older database** that already has patient phone numbers in
 plain text, run this. It is safe and reversible:
@@ -177,6 +170,7 @@ php tools/restore.php --file=backups/backup_clinic_<timestamp>.sql
 > idempotency. On a system that already holds real patient records, run
 > `--dry-run` first, then apply it **outside clinic hours**, and confirm
 > afterwards that a known patient can still be found by their phone number.
+
 
 ---
 

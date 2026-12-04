@@ -1,135 +1,127 @@
 # BR Dental Clinic
 
-Architecture overview: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Full setup: [docs/SETUP.md](docs/SETUP.md) · Deploy: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 
-The BR Dental Clinic website and patient/staff portal. The frontend is served
-by Apache; PHP API endpoints use MySQL/MariaDB through PDO.
+PHP + MySQL patient/admin portal served by Apache (XAMPP).
 
-## Requirements
+**Login roles:** `patient` and `super-admin` only. Clinic dentists are directory records (booking/availability), not sign-in accounts.
 
-- Git
-- XAMPP with PHP 8.3+ and MySQL/MariaDB 10.4+
-- PHP extensions: `pdo_mysql`, `openssl`, and `mbstring`
-- Composer 2 (to install PHPMailer)
-- A current web browser
+---
 
-## Clone on Windows with XAMPP
+## Quick clone (fresh machine)
 
-Open Command Prompt and replace `PASTE_REPOSITORY_CLONE_URL` with the HTTPS or
-SSH clone URL for this repository:
+### Requirements
+
+| Tool | Notes |
+|------|--------|
+| Git | clone the repo |
+| XAMPP | Apache + MySQL + PHP 8.3 (`pdo_mysql`, `openssl`, `mbstring`) |
+| Composer 2 | optional for email (PHPMailer); install when possible |
+
+### 1. Clone into XAMPP
 
 ```bat
 cd /d C:\xampp\htdocs
-git clone PASTE_REPOSITORY_CLONE_URL br-dental-clinic-main
-cd /d C:\xampp\htdocs\br-dental-clinic-main
+git clone https://github.com/bensanity21/br-dental-clinic.git brdentalclinic
+cd brdentalclinic
 ```
 
-Install the PHP dependencies from the project directory:
+### 2. One-command setup
 
 ```bat
-composer install
+setup.bat
 ```
 
-If Composer is not installed or is not on `PATH`, install Composer for Windows
-and make sure it uses the PHP executable included with XAMPP.
+Or in PowerShell:
 
-## Set up the local database
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\setup-new-laptop.ps1
+```
 
-1. Open the XAMPP Control Panel and start **Apache** and **MySQL**.
-2. In Command Prompt, import the schema:
+This will:
 
-   ```bat
-   cd /d C:\xampp\htdocs\br-dental-clinic-main
-   C:\xampp\mysql\bin\mysql.exe -u root < clinic.sql
-   ```
+1. Check Git, PHP, MySQL  
+2. Create `config\secrets.local.php` if missing (**new** encryption key)  
+3. Import `clinic.sql` into database `clinic` (asks before wiping an existing DB)  
+4. Run `composer install` when Composer is available  
+5. Print your local site URL  
 
-   `clinic.sql` creates the `clinic` database. **It drops and recreates the
-   application's tables**, so only import it for a fresh installation or after
-   backing up any existing data.
+**If you are restoring old patient data:** copy `config\secrets.local.php` from the old machine **before** setup (the encryption key must match the data). Do not generate a new key for old ciphertext.
 
-3. Generate an encryption key:
+### 3. Start servers
 
-   ```bat
-   C:\xampp\php\php.exe -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
-   ```
+XAMPP Control Panel → **Start Apache** and **Start MySQL**.
 
-   Create `config\secrets.local.php` with the generated 64-character hex value:
+### 4. Set the Super Admin password
 
-   ```php
-   <?php
-   return [
-       'current_key' => 'PASTE_THE_GENERATED_KEY_HERE',
-   ];
-   ```
-
-   Keep this file private and do not commit it. The key is required to read
-   encrypted patient information; back it up separately and securely.
-
-4. From the project directory, create and verify the application's
-   least-privilege MySQL account:
-
-   ```bat
-   C:\xampp\php\php.exe tools\create-db-user.php
-   ```
-
-   By default, the tool uses the XAMPP MySQL `root` account with no password.
-   It generates an application database password and writes the connection
-   settings into the gitignored `config\secrets.local.php`. If your MySQL
-   administrator account is different, see `tools\create-db-user.php` for its
-   supported options. Re-running this tool changes the application database
-   password.
-
-5. Confirm the tables exist:
-
-   ```bat
-   C:\xampp\mysql\bin\mysql.exe -u root -e "USE clinic; SHOW TABLES;"
-   ```
-
-## Set initial staff passwords
-
-Seeded staff accounts do not have usable passwords until you set them. From the
-project directory, generate a password for the account you need:
+Seeded accounts have no usable password until you set one:
 
 ```bat
 C:\xampp\php\php.exe database\set-password.php admin@brdental.com --generate
-C:\xampp\php\php.exe database\set-password.php elena@brdental.com --generate
-C:\xampp\php\php.exe database\set-password.php smith@brdental.com --generate
 ```
 
-Each generated password is printed once. Save it securely. The accounts are the
-Super Admin (`admin@brdental.com`) and two dentists (`elena@brdental.com` and
-`smith@brdental.com`).
+Save the printed password once. (Or open `setup.html` only from localhost.)
 
-## Run the website
-
-Open:
+### 5. Open the site
 
 ```text
-http://localhost/br-dental-clinic-main/
+http://localhost/brdentalclinic/login.html
 ```
 
-The public site is `index.html`; sign-in is `login.html`. Clinic settings are
-served from the PHP API and read from the `clinic` database.
+Use your folder name in the URL if you cloned under a different folder.
 
-If Apache uses a different port, include it in the URL, for example
-`http://localhost:8080/br-dental-clinic-main/`.
+---
 
-## Optional email setup
+## What lives where
 
-Password-reset email delivery requires SMTP settings in
-`config\secrets.local.php` and the installed Composer dependencies. Do not put
-mail credentials in tracked files. See [docs/SETUP.md](docs/SETUP.md) for SMTP
-configuration, backups, testing, and troubleshooting.
+| Path | Purpose |
+|------|---------|
+| `*.html` | Public site + portal shells (`admin.html`, `user.html`) |
+| `api/` | PHP JSON endpoints |
+| `includes/` | Shared PHP (auth, DB, crypto, mail) |
+| `scripts/` | Frontend JS (no build step) |
+| `css/` | Stylesheets |
+| `clinic.sql` | Fresh schema + seed (no passwords) |
+| `config/secrets.local.php` | **Local only** — encryption key, DB, SMTP (gitignored) |
+| `database/` | Migrations + `set-password.php` |
+| `tools/` | CLI maintenance (backup, keys, MFA recovery) |
+| `setup.bat` / `setup-new-laptop.ps1` | Clone bootstrap |
+| `docs/` | Setup, deployment, security checklists |
 
-## Important
+---
 
-- Never commit `config\secrets.local.php`, database passwords, SMTP credentials,
-  or encryption keys.
-- Back up the database and encryption key separately. Encrypted patient data
-  cannot be recovered without its key.
-- Do not import `clinic.sql` over a database containing records you need; it
-  recreates the application's tables.
+## Security (never skip)
 
-For the full local setup and maintenance instructions, see
-[docs/SETUP.md](docs/SETUP.md). For deployment to a hosted server, see
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- Never commit `config/secrets.local.php`, SMTP passwords, or the encryption key.
+- Back up the DB **and** the encryption key separately — encrypted PHI is unreadable without the key.
+- Do not import `clinic.sql` over a database you need to keep (it recreates tables).
+- After cloning on a public repo, run:  
+  `php tools/check-exposed.php`  
+  and rotate any account that still accepts a password from Git history.
+
+---
+
+## Optional email
+
+Password-reset mail needs SMTP settings in `config/secrets.local.php` and `composer install`. See [docs/SETUP.md](docs/SETUP.md).
+
+---
+
+## Tests
+
+```bat
+C:\xampp\php\php.exe tests\run.php
+```
+
+Requires MySQL running and a test database configured in the test bootstrap.
+
+---
+
+## Docs map
+
+| Doc | When |
+|-----|------|
+| [docs/SETUP.md](docs/SETUP.md) | Step-by-step local install, backups, SMTP |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Hosted production |
+| [docs/PRODUCTION-SECURITY-CHECKLIST.md](docs/PRODUCTION-SECURITY-CHECKLIST.md) | Pre-launch security |
+| [docs/REMAINING-WORK.md](docs/REMAINING-WORK.md) | Open operational tasks |

@@ -1,5 +1,5 @@
 <?php
-// api/appointments/all.php - Get all appointments (admin/doctor only)
+// api/appointments/all.php - Get all appointments (super-admin only)
 // GET only
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';

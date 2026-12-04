@@ -23,7 +23,11 @@ if ($stmt->rowCount() === 0) {
     $exists->execute([$id]);
     $record = $exists->fetch();
     if (!$record) respondError('Dental record not found.', null, 404);
-    if ($record['status'] !== 'Completed') respondError('Could not update dental record status.', null, 500);
+    // Idempotent: already completed is success, not a 500 (double-click / race).
+    if ($record['status'] === 'Completed') {
+        respondSuccess('Dental record already marked complete.', ['id' => $id, 'status' => 'Completed']);
+    }
+    respondError('Could not update dental record status.', null, 409);
 }
 
 logActivity($pdo, 'record.complete', 'dental_records', (int)$id,

@@ -1,0 +1,182 @@
+<?php
+// CRM follow-up / recall tasks (super-admin only).
+// GET    -> list (optional ?status=open|done|cancelled&patient_id=)
+// POST   -> create { title, notes?, due_date?, patient_id?, appointment_id? }
+// PATCH  -> update { id, status?, title?, notes?, due_date? }
+require_once '../includes/auth.php';
+require_once '../includes/response.php';
+require_once '../includes/db.php';
+require_once '../includes/activity.php';
+
+requireLogin();
+requireRole(['super-admin']);
+$user = currentUser();
+
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$allowedStatus = ['open', 'done', 'cancelled'];
+
+function followUpValidateDate(?string $date): bool
+{
+    if ($date === null || $date === '') return true;
+    $d = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+    return $d && $d->format('Y-m-d') === $date;
+}
+
+try {
+    if ($method === 'GET') {
+        $status = (string)($_GET['status'] ?? '');
+        $patientId = filter_var($_GET['patient_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $where = ['1=1'];
+        $params = [];
+        if ($status !== '') {
+            if (!in_array($status, $allowedStatus, true)) {
+                respondError('Invalid status filter.', null, 400);
+            }
+            $where[] = 'f.status = ?';
+            $params[] = $status;
+        }
+        if ($patientId) {
+            $where[] = 'f.patient_id = ?';
+            $params[] = $patientId;
+        }
+        $whereSql = implode(' AND ', $where);
+        $stmt = $pdo->prepare("
+            SELECT f.id, f.patient_id, f.appointment_id, f.title, f.notes, f.due_date,
+                   f.status, f.created_at, f.completed_at,
+                   p.full_name AS patient_name,
+                   a.appointment_date, a.time_slot
+            FROM follow_up_tasks f
+            LEFT JOIN users p ON f.patient_id = p.id
+            LEFT JOIN appointments a ON f.appointment_id = a.id
+            WHERE $whereSql
+            ORDER BY CASE f.status WHEN 'open' THEN 0 WHEN 'done' THEN 1 ELSE 2 END,
+                     f.due_date IS NULL, f.due_date ASC, f.id DESC
+            LIMIT 200
+        ");
+        $stmt->execute($params);
+        respondSuccess('Follow-up tasks retrieved', $stmt->fetchAll());
+        return;
+    }
+
+    if ($method === 'POST') {
+        $data = json_decode(file_get_contents('php://input'), true) ?: [];
+        $title = trim((string)($data['title'] ?? ''));
+        $notes = isset($data['notes']) && $data['notes'] !== null ? trim((string)$data['notes']) : null;
+        $dueDate = trim((string)($data['due_date'] ?? ''));
+        $patientId = $data['patient_id'] ?? null;
+        $appointmentId = $data['appointment_id'] ?? null;
+
+        if ($title === '' || mb_strlen($title, 'UTF-8') > 150) {
+            respondError('Enter a title of 1-150 characters.', null, 422);
+        }
+        if ($notes !== null && mb_strlen($notes, 'UTF-8') > 2000) {
+            respondError('Notes must be 2,000 characters or fewer.', null, 422);
+        }
+        if (!followUpValidateDate($dueDate)) {
+            respondError('Due date must be YYYY-MM-DD.', null, 400);
+        }
+        if ($patientId !== null && $patientId !== '' && !filter_var($patientId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])) {
+            respondError('Invalid patient reference.', null, 400);
+        }
+        if ($appointmentId !== null && $appointmentId !== '' && !filter_var($appointmentId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])) {
+            respondError('Invalid appointment reference.', null, 400);
+        }
+        $patientId = ($patientId === '' || $patientId === null) ? null : (int)$patientId;
+        $appointmentId = ($appointmentId === '' || $appointmentId === null) ? null : (int)$appointmentId;
+
+        if ($patientId !== null) {
+            $chk = $pdo->prepare("SELECT id FROM users WHERE id = ? AND role = 'patient' LIMIT 1");
+            $chk->execute([$patientId]);
+            if (!$chk->fetch()) respondError('Patient not found.', null, 404);
+        }
+        if ($appointmentId !== null) {
+            $chk = $pdo->prepare('SELECT id FROM appointments WHERE id = ? LIMIT 1');
+            $chk->execute([$appointmentId]);
+            if (!$chk->fetch()) respondError('Appointment not found.', null, 404);
+        }
+
+        $stmt = $pdo->prepare(
+            "INSERT INTO follow_up_tasks (patient_id, appointment_id, title, notes, due_date, status, created_by)
+             VALUES (?, ?, ?, ?, ?, 'open', ?)"
+        );
+        $stmt->execute([
+            $patientId,
+            $appointmentId,
+            $title,
+            $notes,
+            $dueDate !== '' ? $dueDate : null,
+            (int)$user['id'],
+        ]);
+        $newId = (int)$pdo->lastInsertId();
+        logActivity($pdo, 'followup.create', 'follow_up_tasks', $newId, "Follow-up task #$newId created.");
+        respondSuccess('Follow-up task created', ['id' => $newId, 'status' => 'open'], 201);
+        return;
+    }
+
+    if ($method === 'PATCH') {
+        $data = json_decode(file_get_contents('php://input'), true) ?: [];
+        $id = filter_var($data['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if (!$id) respondError('Task ID required.', null, 400);
+
+        $fields = [];
+        $params = [];
+        if (isset($data['status'])) {
+            $status = (string)$data['status'];
+            if (!in_array($status, $allowedStatus, true)) {
+                respondError('Status must be open, done, or cancelled.', null, 400);
+            }
+            $fields[] = 'status = ?';
+            $params[] = $status;
+            if ($status === 'done') {
+                $fields[] = 'completed_at = NOW()';
+            } else {
+                $fields[] = 'completed_at = NULL';
+            }
+        }
+        if (array_key_exists('title', $data)) {
+            $title = trim((string)$data['title']);
+            if ($title === '' || mb_strlen($title, 'UTF-8') > 150) {
+                respondError('Enter a title of 1-150 characters.', null, 422);
+            }
+            $fields[] = 'title = ?';
+            $params[] = $title;
+        }
+        if (array_key_exists('notes', $data)) {
+            $notes = $data['notes'] === null ? null : trim((string)$data['notes']);
+            if ($notes !== null && mb_strlen($notes, 'UTF-8') > 2000) {
+                respondError('Notes must be 2,000 characters or fewer.', null, 422);
+            }
+            $fields[] = 'notes = ?';
+            $params[] = $notes;
+        }
+        if (array_key_exists('due_date', $data)) {
+            $due = $data['due_date'] === null ? null : trim((string)$data['due_date']);
+            if (!followUpValidateDate($due)) {
+                respondError('Due date must be YYYY-MM-DD.', null, 400);
+            }
+            $fields[] = 'due_date = ?';
+            $params[] = $due !== '' ? $due : null;
+        }
+        if (!$fields) {
+            respondError('No valid fields to update.', null, 400);
+        }
+        $params[] = $id;
+        $stmt = $pdo->prepare('UPDATE follow_up_tasks SET ' . implode(', ', $fields) . ' WHERE id = ?');
+        $stmt->execute($params);
+        if ($stmt->rowCount() === 0) {
+            $exists = $pdo->prepare('SELECT id FROM follow_up_tasks WHERE id = ?');
+            $exists->execute([$id]);
+            if (!$exists->fetch()) respondError('Follow-up task not found.', null, 404);
+        }
+        logActivity($pdo, 'followup.update', 'follow_up_tasks', (int)$id, "Follow-up task #$id updated.");
+        respondSuccess('Follow-up task updated');
+        return;
+    }
+
+    header('Allow: GET, POST, PATCH');
+    respondError('Method not allowed.', null, 405);
+} catch (Throwable $e) {
+    error_log('follow-up request failed: ' . $e->getMessage());
+    if (!headers_sent()) respondError('Something went wrong. Please try again.', null, 500);
+    exit;
+}

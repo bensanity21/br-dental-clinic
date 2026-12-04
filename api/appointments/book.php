@@ -146,8 +146,8 @@ try {
     respondError('Booking failed.', null, 500);
 }
 
-// Notifications are post-commit side effects; their failure must not make a
-// successfully committed booking appear to have failed to the patient.
+// Notifications and audit are post-commit side effects; their failure must not
+// make a successfully committed booking appear to have failed to the patient.
 try {
     createInAppNotification($pdo, (int)$user['id'], "Appointment booked for $date at $timeSlot is pending approval.");
     $stmt = $pdo->prepare("SELECT id FROM users WHERE role = 'super-admin' LIMIT 1");
@@ -156,17 +156,16 @@ try {
     if ($admin) {
         createInAppNotification($pdo, (int)$admin['id'], "New appointment booking requested by {$user['full_name']} for $date at $timeSlot.");
     }
+    logActivity(
+        $pdo,
+        'appointment.create',
+        'appointments',
+        (int)$appointmentId,
+        "Appointment #$appointmentId booked.",
+        ['dentist_id' => (int)$dentistId, 'service_id' => (int)$serviceId]
+    );
 } catch (Throwable $e) {
-    error_log('Booking notification failed: ' . $e->getMessage());
+    error_log('Booking side-effect failed after commit: ' . $e->getMessage());
 }
-
-logActivity(
-    $pdo,
-    'appointment.create',
-    'appointments',
-    (int)$appointmentId,
-    "Appointment #$appointmentId booked.",
-    ['dentist_id' => (int)$dentistId, 'service_id' => (int)$serviceId]
-);
 
 respondSuccess('Appointment booked successfully', ['id' => $appointmentId, 'status' => 'Pending'], 201);

@@ -44,9 +44,9 @@ operation against it.
 | Suite | Covers |
 |---|---|
 | `auth` | login, logout, wrong password, unknown email, no-enumeration message, atomic per-account/per-IP throttling, CSRF token issuance |
-| `authz` | role enforcement, self-promotion blocked, super-admin protected, dentist isolation |
+| `authz` | role enforcement, self-promotion blocked, super-admin protected, patient forbidden from staff user list |
 | `appointments` | booking, double-booking refusal, hourly slot rule, status changes, No-show, slot availability |
-| `users` | listing, dentist creation, 72-byte password cap, archive response sanitization and full-snapshot restore, super-admin creation refused, duplicate email, signup forces patient |
+| `users` | listing, doctor-role create refused, 72-character password cap, archive response sanitization and full-snapshot restore, super-admin creation refused, duplicate email, signup forces patient |
 | `reports` | all five report types, date validation, unknown type, CSV export permission |
 | `reset` | five-minute token expiry, single use, three-per-month delivered-link limit, calendar rollover, enumeration safety |
 | `phone` | phone encryption, blind-index matching, reindexing on update, archive snapshots |

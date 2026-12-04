@@ -83,11 +83,9 @@ Verified by simulating a stale index set and repairing it.
 | Session storage | ids stored as SHA-256; cookie differs from row | verified |
 | Password storage | bcrypt; `password_verify()` checked | verified |
 | Patient isolation | patient attempting to read another patient's records/profile/language | all confined to own `user_id` |
-| Doctor isolation | doctor attempting to modify another doctor's appointment | refused; row unchanged |
-| Privilege escalation | doctor PATCHing `users/update.php` to `super-admin` | 403 |
-| Role-gated endpoints | 18 endpoints x 4 roles | matrix correct |
-| Doctor navigation | visible nav items in a real browser | 5 items; no Reports/Users/Archives/Settings |
-| Deep-link bypass | doctor opening `#view-admin-reports` etc. | redirected to dashboard |
+| Privilege escalation | patient PATCHing role / creating super-admin | refused |
+| Doctor login removed | create role=doctor refused; doctor sessions rejected | code + tests |
+| Role-gated endpoints | role matrix (patient vs super-admin only) | correct |
 | Password reset | single-use, expiry, reuse, enumeration | all enforced |
 | Rate limiting | login per account and account+IP; signup per IP | enforced |
 | File exposure | 10 sensitive paths over HTTP | all 403 |

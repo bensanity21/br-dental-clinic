@@ -9,8 +9,7 @@
  *
  * Safety rules that prevent locking yourself out:
  *   1. The current IP can always be added to the list in one click.
- *   2. A patient or dentist account is never affected - only super-admin and
- *      doctor sign-in is checked.
+ *   2. Patient accounts are never affected — only super-admin sign-in is checked.
  *   3. Entries can be disabled rather than deleted, so a mistake is
  *      recoverable from phpMyAdmin.
  *   4. If the table is missing or unreadable the check fails OPEN, so a

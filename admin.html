@@ -346,6 +346,45 @@
           </div>
         </section>
 
+        <!-- ADMIN: FOLLOW-UPS (CRM) -->
+        <section id="view-admin-followups" class="page-view">
+          <div class="page-header flex-between">
+            <div>
+              <p class="section-kicker">CRM</p>
+              <h1>Follow-up Tasks</h1>
+              <p>Track post-visit check-ins, recalls, and patient outreach.</p>
+            </div>
+            <div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;">
+              <select id="admin-followup-filter" class="form-control-sm" aria-label="Filter follow-ups by status">
+                <option value="open">Open</option>
+                <option value="done">Done</option>
+                <option value="cancelled">Cancelled</option>
+                <option value="">All</option>
+              </select>
+              <button type="button" class="btn btn-primary" id="btn-followup-create">New Follow-up</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Task</th>
+                    <th>Patient</th>
+                    <th>Appointment</th>
+                    <th>Due</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-followups-tbody">
+                  <tr><td colspan="6" class="empty-cell">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
         <!-- ADMIN: SERVICES -->
         <section id="view-admin-services" class="page-view">
           <div class="page-header flex-between">
@@ -601,6 +640,6 @@
   <script type="module" src="scripts/api.js?v=9"></script>
   <script type="module" src="scripts/modal.js?v=11"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
-  <script type="module" src="scripts/portal.js?v=66"></script>
+  <script type="module" src="scripts/portal.js?v=67"></script>
 </body>
 </html>

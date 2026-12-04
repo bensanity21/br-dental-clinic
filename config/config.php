@@ -120,5 +120,8 @@ if ($appEnvironment === 'production'
 }
 
 // Session settings
-define('SESSION_TIMEOUT_MINUTES', 5); // 5 minutes inactivity timeout
+// Security vs usability tradeoff: 5 minutes is strict (good for PHI / shared
+// clinic PCs). Raise to 10–15 for demos or less-frequent staff machines.
+// Absolute ceiling is still 1 hour (session_handler LIFETIME_SECONDS).
+define('SESSION_TIMEOUT_MINUTES', 5);
 define('SESSION_NAME', 'br_dental_session');

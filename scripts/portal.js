@@ -25,6 +25,7 @@ import { createBooking } from './modules/booking.js?v=1';
 import { createServices } from './modules/services.js?v=1';
 import { createDentists } from './modules/dentists.js?v=1';
 import { createDashboard } from './modules/dashboard.js?v=2';
+import { renderFollowUps, initFollowUps } from './modules/followups.js?v=1';
 import { applyAppearance } from './appearance.js?v=1';
 
 let currentUser = null;
@@ -248,6 +249,12 @@ function renderNavigation() {
             </a>
           </li>
           <li>
+            <a href="#" class="nav-link" data-view="admin-followups">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+              <span>Follow-ups</span>
+            </a>
+          </li>
+          <li>
             <a href="#" class="nav-link" data-view="admin-reports">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><line x1="1" y1="1" x2="23" y2="23"></line><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
               <span>Reports</span>
@@ -444,6 +451,7 @@ async function switchView(targetViewId, { push = true } = {}) {
     case 'admin-patients': await renderAdminPatients(); break;
     case 'admin-records': await renderAdminRecords(); break;
     case 'admin-services': await renderAdminServices(); break;
+    case 'admin-followups': await renderFollowUps(); break;
     case 'admin-dentists': await renderAdminDentists(); break;
     case 'admin-settings': await renderAdminSettings(); break;
     case 'admin-users': await renderAdminUsers(); break;
@@ -607,6 +615,7 @@ function bindEvents() {
   dashboardApi.bindDashboard();
   // Reports buttons are wired by modules/reports.js.
   initReports();
+  initFollowUps();
   // The Dental Record page lives in modules/records.js.
   initRecords({ role });
   // Availability (weekly hours + days off) lives in modules/availability.js.

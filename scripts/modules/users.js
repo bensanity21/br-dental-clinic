@@ -6,7 +6,7 @@
 import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=3';
 import { confirmModal } from '../portal-context.js?v=3';
 
-const ROLE_LABELS = { 'super-admin': 'Super Admin', doctor: 'Dentist', patient: 'Patient' };
+const ROLE_LABELS = { 'super-admin': 'Super Admin', patient: 'Patient' };
 let archivePage = 1;
 let archiveRequest = 0;
 let usersPage = 1;

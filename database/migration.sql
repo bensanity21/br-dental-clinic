@@ -1,4 +1,9 @@
 -- ============================================================
+-- OBSOLETE HISTORICAL MIGRATION — DO NOT RUN ON A CURRENT INSTALL.
+-- Adds doctor role / old enum values that are no longer supported.
+-- Current schema lives in clinic.sql (roles: patient, super-admin only).
+-- ============================================================
+-- ============================================================
 -- BR Dental Clinic - Database Migration (from draft schema)
 -- Adds: archives table, dentists.user_id link, doctor role,
 --        seed services + dentist, notification FKs

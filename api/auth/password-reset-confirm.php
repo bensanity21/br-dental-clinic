@@ -13,12 +13,30 @@ require_once '../../config/config.php';
 require_once '../../connectdb.php';
 require_once '../../includes/password_reset.php';
 require_once '../../includes/login_rate_limit.php';
+require_once '../../includes/ip_request_limit.php';
 require_once '../../includes/response.php';
 
 requireSameOriginJsonMutation();
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     respondError('Method not allowed.', null, 405);
+}
+
+// Per-IP throttle: slows token brute-force without revealing account state.
+const RESET_CONFIRM_MAX_PER_WINDOW = 20;
+const RESET_CONFIRM_WINDOW_MINUTES = 15;
+$confirmIp = (string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+try {
+    $confirmRate = recordIpRequest($pdo, 'reset_confirm', $confirmIp, RESET_CONFIRM_MAX_PER_WINDOW, RESET_CONFIRM_WINDOW_MINUTES);
+} catch (Throwable $e) {
+    error_log('Password-reset confirm rate-limit failed: ' . $e->getMessage());
+    respondError('Password reset is temporarily unavailable. Please try again later.', null, 503);
+}
+if ($confirmRate['busy']) {
+    respondError('Password reset is temporarily unavailable. Please try again later.', null, 503);
+}
+if ($confirmRate['limited']) {
+    respondError('Too many password reset attempts from this connection. Please try again in a few minutes.', null, 429);
 }
 
 $data = json_decode(file_get_contents('php://input'), true);

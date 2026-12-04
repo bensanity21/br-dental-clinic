@@ -1,6 +1,8 @@
-# Transfer to another laptop (easy clone)
+﻿# Transfer to another laptop (easy clone)
 
-Move **BR Dental Clinic** to a new PC in a few commands.
+Move **BR Dental Clinic** to a new PC so code, secrets, and (optionally) data match.
+
+**Roles:** `patient` + `super-admin` only. Clinic dentists are directory records (no login).
 
 ---
 
@@ -8,35 +10,31 @@ Move **BR Dental Clinic** to a new PC in a few commands.
 
 ```powershell
 cd C:\xampp\htdocs\brdentalclinic
-git add .
+git add -A
 git commit -m "Update before transfer"
 git push origin main
 ```
 
-Also copy this file to a USB / cloud drive (it is **not** on GitHub):
+Also copy (never on GitHub) via USB / secure drive:
 
 ```
 config\secrets.local.php
 ```
 
-Optional: export the database if you need real patient data:
+Optional — full patient data:
 
 ```powershell
-C:\xampp\mysql\bin\mysqldump.exe -u root clinic > C:\Temp\clinic_full.sql
+C:\xampp\php\php.exe tools\backup.php --no-prune
+# then copy the newest backups\backup_clinic_*.sql
 ```
 
 ---
 
 ## On the NEW laptop
 
-### 1. Install
+### 1. Install Git + XAMPP (Apache, MySQL, PHP)
 
-- [Git](https://git-scm.com/download/win)
-- [XAMPP](https://www.apachefriends.org) (Apache + MySQL + PHP)
-
-### 2. Clone into XAMPP
-
-Open **PowerShell**:
+### 2. Clone
 
 ```powershell
 cd C:\xampp\htdocs
@@ -46,73 +44,44 @@ cd brdentalclinic
 
 ### 3. Copy secrets
 
-Copy `secrets.local.php` from the old PC into:
+`config\secrets.local.php` from the old PC (same encryption key for old PHI).
 
-```
-C:\xampp\htdocs\brdentalclinic\config\secrets.local.php
-```
-
-### 4. Run setup script
+### 4. Fresh demo OR restore data
 
 ```powershell
-cd C:\xampp\htdocs\brdentalclinic
-powershell -ExecutionPolicy Bypass -File .\setup-new-laptop.ps1
+setup.bat
 ```
 
-The script will:
-
-1. Check Git / PHP / MySQL  
-2. Pull the latest code  
-3. Check or create `secrets.local.php`  
-4. Import `clinic.sql` into database **`clinic`**  
-5. Check admin password / Composer  
-6. Print your site URL  
-
-### 5. Start XAMPP
-
-XAMPP Control Panel → **Start** Apache + MySQL.
-
-### 6. Open the site
-
-```
-http://localhost/brdentalclinic/login.html
-```
-
-Hard refresh: **Ctrl + Shift + R**
-
----
-
-## Fresh empty DB vs full data
-
-| Goal | What to do |
-|------|------------|
-| Fresh demo / empty patients | Let the script import `clinic.sql` |
-| Same data as old PC | Import your `mysqldump` into database `clinic` **instead**, and use the **same** `secrets.local.php` (same encryption key) |
-
-Import full dump manually:
+Or import a backup after starting MySQL:
 
 ```powershell
-C:\xampp\mysql\bin\mysql.exe -u root -e "CREATE DATABASE IF NOT EXISTS clinic CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
-C:\xampp\mysql\bin\mysql.exe -u root clinic C:\Temp\clinic_full.sql
+cmd /c "C:\xampp\mysql\bin\mysql.exe -u root clinic < backups\backup_clinic_YYYY-MM-DD_HHMMSS.sql"
+```
+
+Strip MariaDB sandbox first line (`/*M!999999\- ... */`) if import errors with `Unknown command \-`.
+
+### 5. Start Apache + MySQL
+
+### 6. Verify
+
+```powershell
+C:\xampp\php\php.exe tools\verify-clone.php
+```
+
+Open `http://localhost/brdentalclinic/login.html` and hard-refresh.
+
+Set admin password if needed:
+
+```powershell
+C:\xampp\php\php.exe database\set-password.php admin@brdental.com --generate
 ```
 
 ---
 
-## Daily updates (after first clone)
+## Daily updates
 
-**Old PC (has changes):**
-```powershell
-cd C:\xampp\htdocs\brdentalclinic
-git add .
-git commit -m "Describe change"
-git push origin main
-```
-
-**New laptop:**
-```powershell
-cd C:\xampp\htdocs\brdentalclinic
-git pull origin main
-```
+- Old PC: `git add -A` → `commit` → `push`
+- New PC: `git pull` then **Ctrl+Shift+R**
 
 ---
 
@@ -120,19 +89,18 @@ git pull origin main
 
 | Problem | Fix |
 |---------|-----|
-| `'git' is not recognized` | Install Git, close PowerShell, open again |
-| Encryption key error | Copy `config\secrets.local.php` from old PC |
-| Login fails / missing tables | Re-run `setup-new-laptop.ps1` or re-import SQL into **`clinic`** |
-| Page not found | URL folder must match folder name (`brdentalclinic`) |
-| Old UI after pull | **Ctrl + Shift + R** |
-| Email / forgot-password fails | Set SMTP in `secrets.local.php` + `composer install` |
+| git not found | Install Git, reopen PowerShell |
+| Unreadable PHI | Copy secrets.local.php |
+| Database connection failed | `tools/create-db-user.php` on new machine |
+| Missing tables | setup.bat or re-import backup |
+| `Unknown command \-` | Strip sandbox line from SQL dump |
+| Old UI | Ctrl+Shift+R |
+| Email fails | SMTP in secrets + composer install |
 
 ---
 
-## What is never on GitHub
+## Never on GitHub
 
-- `config/secrets.local.php` (keys, DB/SMTP secrets)
-- `/backups/` database dumps
+- `config/secrets.local.php`
+- `/backups/`
 - Real patient SQL exports
-
-Always copy those **separately** when transferring live data.

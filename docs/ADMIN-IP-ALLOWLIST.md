@@ -55,7 +55,7 @@ Five separate safeguards:
    shut every administrator out.
 4. **Disable, don't delete.** Each row has a Disable button. A disabled row is
    ignored but still there, so a mistake is one click to reverse.
-5. **Patients unaffected.** Only `super-admin` and `doctor` sign-in is checked.
+5. **Patients unaffected.** Only `super-admin` only sign-in is checked.
    Patients can always sign in.
 
 ## If you still lock yourself out

@@ -159,7 +159,7 @@ try {
         'sessions', 'notifications', 'activity_logs', 'archives',
         'password_resets', 'email_verifications', 'mfa_recovery_codes',
         'login_rate_limits', 'admin_ip_allowlist', 'clinic_settings',
-        'clinic_schedules', 'dentist_availability',
+        'clinic_schedules', 'dentist_availability', 'follow_up_tasks',
     ];
     foreach ($requiredTables as $t) {
         if (in_array($t, $tables, true)) {

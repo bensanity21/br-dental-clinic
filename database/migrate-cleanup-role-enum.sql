@@ -1,5 +1,11 @@
--- Drop unused role values that the application never grants.
--- Run only after confirming no rows use clinic_admin / master_admin:
---   SELECT role, COUNT(*) FROM users GROUP BY role;
-ALTER TABLE `users`
-  MODIFY COLUMN `role` ENUM('patient','doctor','super-admin') NOT NULL DEFAULT 'patient';
+-- OBSOLETE — do not run on a system that already removed the doctor role.
+--
+-- Historical migration that once cleaned unused enum values. The live schema
+-- (clinic.sql) now uses ENUM('patient','super-admin') only.
+--
+-- If you still have an old database with role='doctor' rows, run instead:
+--   database/migrate-remove-doctor-role.sql
+--
+-- Running this file as-is would RE-ADD the doctor enum value. Kept only as a
+-- historical reference; intentionally not executed by setup scripts.
+SELECT 'This migration is obsolete. Use migrate-remove-doctor-role.sql.' AS notice;

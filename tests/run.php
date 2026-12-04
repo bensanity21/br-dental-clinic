@@ -141,11 +141,13 @@ try {
         [$s, $r] = $admin->patch('api/users/update.php', ['id' => 1, 'role' => 'patient']);
         $t->ok(($r['success'] ?? true) === false, 'super-admin row cannot be demoted');
 
-        // A dentist must not be able to touch another dentist's availability.
-        $doc = new TestClient('doctor');
-        $doc->login('elena@brdental.com', 'TestPass123!');
-        [$s, $r] = $doc->get('api/users/list.php');
-        $t->eq(403, $s, 'doctor is forbidden from the user list');
+        // Patient must not reach the staff user directory (RBAC).
+        [$s, $r] = $patient->get('api/users/list.php');
+        $t->eq(403, $s, 'patient is forbidden from the user list');
+        // Legacy doctor login role is gone; elena@ is no longer a doctor account.
+        [$s, $r] = $admin->get('api/users/list.php?role=doctor');
+        // Doctor filter is ignored / empty — only patient+super-admin exist.
+        $t->eq(true, $r['success'] ?? null, 'user list with legacy doctor filter still succeeds for admin');
     }
 
     // -------------------------------------------------------- appointments
@@ -367,24 +369,17 @@ try {
         $t->eq(400, $s, 'admin-created account rejects a password over 72 characters');
         $t->ok(str_contains((string)($r['message'] ?? ''), '72 characters'), 'admin account validation explains the character limit');
 
-        $email = 'doctor' . time() . '@test.local';
+        // Legacy doctor role is removed: create must refuse role=doctor.
+        $doctorEmail = 'doctor' . time() . '@test.local';
         [$s, $r] = $admin->post('api/users/create.php', [
             'full_name' => 'Test Dentist',
-            'email'     => $email,
+            'email'     => $doctorEmail,
             'password'  => 'TestPass123!',
             'role'      => 'doctor',
             'phone_number' => '0917 555 0123',
         ]);
-        $t->eq(true, $r['success'] ?? null, 'admin can create a dentist account');
-        $createdDentistId = (int)($r['data']['user_id'] ?? 0);
-        $dentistPhone = testPdoFor(TEST_DB)->prepare('SELECT phone_number FROM dentists WHERE user_id = ?');
-        $dentistPhone->execute([$createdDentistId]);
-        $storedDentistPhone = $dentistPhone->fetchColumn();
-        $t->ok(is_string($storedDentistPhone) && str_starts_with($storedDentistPhone, 'v2:'), 'new dentist phone is encrypted in dentists table');
-        $doctor = new TestClient('created-doctor');
-        $doctor->login($email, 'TestPass123!');
-        [$s, $me] = $doctor->get('api/auth/me.php');
-        $t->eq('0917 555 0123', $me['data']['dentist']['phone_number'] ?? null, 'doctor self response decrypts dentist phone');
+        $t->ok(($r['success'] ?? true) === false, 'creating a doctor login account is refused');
+        $t->eq(400, $s, 'doctor role create returns HTTP 400');
 
         // Archived user snapshots retain the password hash for restoration,
         // while the archive-list response only contains summary fields.
@@ -433,12 +428,12 @@ try {
         ]);
         $t->ok(($r['success'] ?? true) === false, 'creating a super-admin is refused');
 
-        // Duplicate email is refused.
+        // Duplicate email is refused (use an existing patient email fixture).
         [$s, $r] = $admin->post('api/users/create.php', [
             'full_name' => 'Dup',
-            'email'     => $email,
+            'email'     => 'jane@test.com',
             'password'  => 'TestPass123!',
-            'role'      => 'doctor',
+            'role'      => 'patient',
         ]);
         $t->ok(($r['success'] ?? true) === false, 'duplicate email is refused');
 

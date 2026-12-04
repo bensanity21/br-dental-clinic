@@ -155,4 +155,43 @@ function runQaRegressionTests(TestRunner $t): void
     $t->eq(400, $status, 'invalid appointment date filter is rejected');
     [$status] = $admin->get('api/appointments/all.php?page[]=1');
     $t->eq(400, $status, 'array pagination query parameters are rejected safely');
+
+    // Password-reset confirm is IP-throttled (source contract + live path).
+    $resetConfirmSrc = file_get_contents(testProjectRoot() . '/api/auth/password-reset-confirm.php');
+    $t->ok(str_contains($resetConfirmSrc, 'recordIpRequest'), 'password-reset-confirm registers per-IP rate limiting');
+    $t->ok(str_contains($resetConfirmSrc, "429"), 'password-reset-confirm can return HTTP 429 when limited');
+
+    // CRM follow-up / recall tasks: full lifecycle for super-admin only.
+    $patientId = (int)$pdo->query("SELECT id FROM users WHERE role='patient' ORDER BY id LIMIT 1")->fetchColumn();
+    [$status, $body] = $admin->post('api/followups.php', [
+        'title' => 'Post-visit check-in',
+        'notes' => 'Call patient after cleaning',
+        'due_date' => date('Y-m-d', strtotime('+3 days')),
+        'patient_id' => $patientId > 0 ? $patientId : null,
+    ]);
+    $t->eq(201, $status, 'super-admin can create a follow-up task', (string)($body['message'] ?? ''));
+    $fuId = (int)($body['data']['id'] ?? 0);
+    $t->ok($fuId > 0, 'follow-up create returns an id');
+
+    [$status, $body] = $admin->get('api/followups.php?status=open');
+    $t->eq(200, $status, 'follow-up list loads for open tasks');
+    $t->ok(is_array($body['data'] ?? null), 'follow-up list returns an array');
+
+    [$status, $body] = $admin->patch('api/followups.php', ['id' => $fuId, 'status' => 'done']);
+    $t->eq(200, $status, 'follow-up can be marked done');
+    [$status, $body] = $admin->get('api/followups.php?status=done');
+    $found = false;
+    foreach (($body['data'] ?? []) as $row) {
+        if ((int)($row['id'] ?? 0) === $fuId) { $found = true; break; }
+    }
+    $t->ok($found, 'completed follow-up appears in the done list');
+
+    // Patients cannot manage CRM follow-ups.
+    $patientOnly = new TestClient('fu-patient');
+    $patientOnly->login('jane@test.com', 'TestPass123!');
+    [$status] = $patientOnly->get('api/followups.php');
+    $t->eq(403, $status, 'patient is forbidden from the follow-up API');
+
+    // Cleanup fixture
+    $pdo->prepare('DELETE FROM follow_up_tasks WHERE id = ?')->execute([$fuId]);
 }

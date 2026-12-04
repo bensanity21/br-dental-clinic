@@ -17,11 +17,12 @@
 --
 -- SEEDED ACCOUNTS
 --   admin@brdental.com    Super Admin   (the only privileged account)
---   elena@brdental.com    Dentist       Dr. Ma. Elena B. Retuerna
---   smith@brdental.com    Dentist       Dr. John Smith
+--
+-- Login roles: patient + super-admin only. Clinic dentists are directory rows
+-- in `dentists` (booking / availability) — they do not sign in.
 --
 -- Patient accounts create themselves through public sign-up.
--- Dentist accounts are created by the Super Admin from Users & Roles.
+-- Dentists are added by the Super Admin from Availability → Add dentist.
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS `clinic` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
@@ -214,6 +215,28 @@ CREATE TABLE `dentists` (
   KEY `fk_dentists_user` (`user_id`),
   CONSTRAINT `fk_dentists_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `follow_up_tasks` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `patient_id` int(10) unsigned DEFAULT NULL,
+  `appointment_id` int(10) unsigned DEFAULT NULL,
+  `title` varchar(150) NOT NULL,
+  `notes` text DEFAULT NULL,
+  `due_date` date DEFAULT NULL,
+  `status` enum('open','done','cancelled') NOT NULL DEFAULT 'open',
+  `created_by` int(10) unsigned DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `completed_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_followups_status_due` (`status`,`due_date`),
+  KEY `idx_followups_patient` (`patient_id`),
+  KEY `idx_followups_appointment` (`appointment_id`),
+  CONSTRAINT `fk_followups_patient` FOREIGN KEY (`patient_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_followups_appointment` FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_followups_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `login_attempts`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;

@@ -205,12 +205,14 @@
 .site-hero-highlights small { color: var(--text-muted); font-size: 0.78rem; line-height: 1.4; }
 
 /* Patient settings: stretch each grid row so paired cards match height
-   (Account ↔ Language, Notifications ↔ Privacy). Wide password card stays full width. */
-#view-patient-settings .settings-layout { align-items: stretch; gap: 1.25rem; }
+   (Account ↔ Language, Notifications ↔ Privacy). Display + Password full width. */
+#view-patient-settings .settings-layout { align-items: stretch; gap: 1.15rem; }
 #view-patient-settings .settings-layout > .settings-card { width: 100%; align-self: stretch; }
 #view-patient-settings .settings-form { flex: 1 1 auto; display: flex; flex-direction: column; }
 #view-patient-settings .settings-card-actions { margin-top: auto; padding-top: 0.75rem; }
 #view-patient-settings .settings-card > .field-hint { margin-bottom: auto; }
+#view-patient-settings .settings-display-fields { align-items: stretch; }
+#view-patient-settings .settings-display-toggle { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 
 @media (max-width: 1000px) {
   .report-toolbar { flex-wrap: wrap; }
@@ -332,4 +334,45 @@
 @media (prefers-reduced-motion: reduce) {
   .sidebar { transition: none; }
   .sidebar-backdrop { animation: none; }
+}
+
+/* DARK MODE FIXES — load last so they beat portal.css light defaults */
+html[data-theme="dark"] .welcome-banner {
+  background: linear-gradient(155deg, #1a2825 0%, #1a2220 50%, #1c2e2b 100%) !important;
+  border-color: var(--border-color) !important;
+}
+html[data-theme="dark"] .welcome-copy h1 { color: var(--text-main) !important; }
+html[data-theme="dark"] .welcome-copy > p:not(.section-kicker) { color: var(--text-muted) !important; }
+html[data-theme="dark"] .welcome-clinic-note {
+  background: rgba(26, 34, 32, 0.94) !important;
+  border-color: var(--border-color) !important;
+}
+html[data-theme="dark"] .welcome-clinic-note strong { color: var(--text-main) !important; }
+html[data-theme="dark"] .welcome-clinic-note span { color: var(--text-muted) !important; }
+
+html[data-theme="dark"] .clinic-note-banner {
+  background: var(--white) !important;
+  border-color: var(--border-color) !important;
+}
+html[data-theme="dark"] .clinic-note-banner h2 { color: var(--text-main) !important; }
+html[data-theme="dark"] .clinic-note-banner p { color: var(--text-muted) !important; }
+
+html[data-theme="dark"] .home-info-grid .card-eyebrow { color: var(--teal-primary) !important; }
+html[data-theme="dark"] .home-info-grid a { color: var(--teal-dark) !important; }
+html[data-theme="dark"] .section-kicker { color: var(--teal-primary) !important; }
+
+/* Lower glare: never pure white text on dark */
+html[data-theme="dark"] .card h1,
+html[data-theme="dark"] .card h2,
+html[data-theme="dark"] .card h3,
+html[data-theme="dark"] .page-header h1,
+html[data-theme="dark"] .page-header p,
+html[data-theme="dark"] strong,
+html[data-theme="dark"] .nav-link.active {
+  color: var(--text-main);
+}
+html[data-theme="dark"] .page-header p,
+html[data-theme="dark"] .text-sub,
+html[data-theme="dark"] .field-hint {
+  color: var(--text-muted);
 }

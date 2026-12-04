@@ -2,6 +2,7 @@
 // Single-use email verification tokens for patient self-registration.
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/mailer.php';
+require_once __DIR__ . '/email_templates.php';
 
 const EMAIL_VERIFICATION_TTL_MINUTES = 30;
 const EMAIL_VERIFICATION_MAX_SENDS_PER_HOUR = 3;
@@ -25,7 +26,6 @@ function emailVerificationLink(string $rawToken): string
 {
     $base = defined('APP_BASE_URL') ? APP_BASE_URL : '';
     if ($base === '' && PHP_SAPI !== 'cli' && !empty($_SERVER['HTTP_HOST'])) {
-        // Dev fallback if config could not define a base (should not happen after config.php).
         require_once __DIR__ . '/../config/config.php';
         $base = defined('APP_BASE_URL') ? APP_BASE_URL : '';
     }
@@ -35,12 +35,41 @@ function emailVerificationLink(string $rawToken): string
     return $base . '/verify-email.html#token=' . rawurlencode($rawToken);
 }
 
-function sendEmailVerification(string $email, string $rawToken): string
+function emailVerificationPortalUrl(): string
+{
+    $base = defined('APP_BASE_URL') ? APP_BASE_URL : '';
+    if ($base === '') {
+        throw new RuntimeException('APP_BASE_URL is required before portal links can be issued.');
+    }
+    return $base . '/login.html';
+}
+
+/** First token of a display name for the email greeting. */
+function emailFirstName(?string $fullName): string
+{
+    $full = trim((string)$fullName);
+    if ($full === '') return '';
+    $parts = preg_split('/\s+/', $full);
+    return (string)($parts[0] ?? '');
+}
+
+/**
+ * Send the branded verification email (HTML + text).
+ * @return string 'sent' | 'not-configured' | 'failed'
+ */
+function sendEmailVerification(string $email, string $rawToken, ?string $fullName = null): string
 {
     $link = emailVerificationLink($rawToken);
-    $body = "Hello,\n\nConfirm your email address for BR Dental Clinic within 30 minutes using this one-time link:\n\n"
-        . $link . "\n\nIf you did not create this account, you can ignore this message.\n";
-    return sendMail($email, 'Verify your BR Dental Clinic account', $body);
+    $tpl = brVerificationEmail(emailFirstName($fullName), $link);
+    return sendMail($email, $tpl['subject'], $tpl['text'], $tpl['html']);
+}
+
+/** Send the optional post-verification welcome email. */
+function sendWelcomeEmail(string $email, ?string $fullName = null): string
+{
+    $portal = emailVerificationPortalUrl();
+    $tpl = brWelcomeEmail(emailFirstName($fullName), $portal);
+    return sendMail($email, $tpl['subject'], $tpl['text'], $tpl['html']);
 }
 
 /** Token state for a private verification URL; never expose the stored hash. */

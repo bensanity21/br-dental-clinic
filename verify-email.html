@@ -8,8 +8,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
-  <meta name="theme-color" content="#0F766E">
-  <link rel="stylesheet" href="style.css?v=43">
+  <meta name="theme-color" content="#116d5b">
+  <link rel="stylesheet" href="style.css?v=49">
 </head>
 <body>
   <a class="skip-link" href="#auth-screen">Skip to main content</a>
@@ -25,29 +25,87 @@
           <h2>Verify your email.</h2>
           <p>Confirm that you can receive messages at the address used for your patient account.</p>
         </div>
-        <p class="auth-location" data-clinic="address">73 Nyugan Road Â· Dasmariñas City, Cavite</p>
+        <p class="auth-location" data-clinic="address">73 Nyugan Road · Dasmariñas City, Cavite</p>
       </div>
     </section>
 
     <section class="auth-card" aria-labelledby="auth-title">
-      <header class="auth-header">
-        <p class="auth-kicker">Email verification</p>
-        <h1 id="auth-title" class="auth-heading">Confirm your email</h1>
-        <p class="auth-subtext">Verification links are single-use and expire after 30 minutes.</p>
-      </header>
-
-      <div id="verification-status" class="alert hidden" role="status" aria-live="polite"></div>
-      <form id="resend-verification-form" class="auth-form" novalidate>
-        <div class="form-group">
-          <label for="verification-email">Email Address <span class="req">*</span></label>
-          <input type="email" id="verification-email" name="email" autocomplete="email" required placeholder="name@example.com">
+      <!-- 1) Verifying -->
+      <div id="verify-state-loading" class="auth-state hidden">
+        <div class="auth-state-icon auth-state-icon--teal" aria-hidden="true">
+          <span class="auth-spinner"></span>
         </div>
-        <button type="submit" class="btn btn-primary btn-block">Send a new verification link</button>
-        <p class="auth-switch-text"><a class="btn-link" href="login.html">Back to sign in</a></p>
-      </form>
+        <h1 class="auth-heading" id="auth-title">Verifying your email address…</h1>
+        <p class="auth-subtext">This only takes a moment. Please keep this tab open.</p>
+      </div>
+
+      <!-- 2) Success -->
+      <div id="verify-state-success" class="auth-state hidden">
+        <div class="auth-state-icon auth-state-icon--success" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 6 9 17l-5-5"></path>
+          </svg>
+        </div>
+        <p class="auth-kicker">All set</p>
+        <h1 class="auth-heading">Email verified!</h1>
+        <p class="auth-subtext">
+          Your BR Dental Clinic patient account is now active.
+          You can sign in to manage your appointments and dental records.
+        </p>
+        <div id="verify-success-alert" class="alert alert-success hidden" role="status"></div>
+        <div class="auth-form auth-form--center">
+          <a class="btn btn-primary btn-block" id="btn-continue-signin" href="login.html">Continue to Sign In</a>
+          <p class="auth-note" id="verify-countdown" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <!-- 3) Expired / invalid -->
+      <div id="verify-state-error" class="auth-state hidden">
+        <div class="auth-state-icon auth-state-icon--danger" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 8v5"></path><path d="M12 16h.01"></path>
+          </svg>
+        </div>
+        <p class="auth-kicker">Link problem</p>
+        <h1 class="auth-heading" id="verify-error-title">Verification link expired</h1>
+        <p class="auth-subtext" id="verify-error-message">
+          This verification link is invalid or has expired. Request a new one below.
+        </p>
+
+        <div id="verification-status" class="alert hidden" role="status" aria-live="polite"></div>
+        <form id="resend-verification-form" class="auth-form" novalidate>
+          <div class="form-group">
+            <label for="verification-email">Email Address <span class="req">*</span></label>
+            <input type="email" id="verification-email" name="email" autocomplete="email" required placeholder="name@example.com">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" id="btn-send-new-link">Send a new verification link</button>
+          <p class="auth-switch-text"><a class="btn-link" href="login.html">Back to sign in</a></p>
+        </form>
+      </div>
+
+      <!-- Default before JS runs: show loading if token present, else resend form -->
+      <div id="verify-state-idle" class="auth-state">
+        <header class="auth-header">
+          <p class="auth-kicker">Email verification</p>
+          <h1 class="auth-heading">Confirm your email</h1>
+          <p class="auth-subtext">Verification links are single-use and expire after 30 minutes.</p>
+        </header>
+        <div id="verification-status-idle" class="alert hidden" role="status" aria-live="polite"></div>
+        <form id="resend-verification-form-idle" class="auth-form" novalidate>
+          <div class="form-group">
+            <label for="verification-email-idle">Email Address <span class="req">*</span></label>
+            <input type="email" id="verification-email-idle" name="email" autocomplete="email" required placeholder="name@example.com">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Send a new verification link</button>
+          <p class="auth-switch-text"><a class="btn-link" href="login.html">Back to sign in</a></p>
+        </form>
+      </div>
     </section>
   </main>
+  <div id="toast-container"></div>
   <script type="module" src="scripts/api.js?v=9"></script>
-  <script type="module" src="scripts/verify-email.js?v=1"></script>
+  <script type="module" src="scripts/toast.js?v=5"></script>
+  <script type="module" src="scripts/verify-email.js?v=3"></script>
 </body>
 </html>

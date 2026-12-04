@@ -37,17 +37,17 @@ $generic = 'If this address belongs to an unverified patient account, a new link
 $lookup = $pdo->prepare("SELECT id FROM users WHERE email = ? AND role = 'patient' LIMIT 1");
 $lookup->execute([$email]);
 $userId = (int)$lookup->fetchColumn();
-if ($userId < 1) respondSuccess($generic);
+if ($userId < 1) respondSuccess($generic, ['cooldown_seconds' => 60]);
 
 $sent = false;
 try {
     $pdo->beginTransaction();
-    $userStmt = $pdo->prepare("SELECT id, email, role, email_verified_at FROM users WHERE id = ? FOR UPDATE");
+    $userStmt = $pdo->prepare("SELECT id, full_name, email, role, email_verified_at FROM users WHERE id = ? FOR UPDATE");
     $userStmt->execute([$userId]);
     $user = $userStmt->fetch();
     if (!$user || $user['role'] !== 'patient' || !empty($user['email_verified_at'])) {
         $pdo->rollBack();
-        respondSuccess($generic);
+        respondSuccess($generic, ['cooldown_seconds' => 60]);
     }
 
     $recent = $pdo->prepare('SELECT COUNT(*) FROM email_verifications
@@ -55,11 +55,11 @@ try {
     $recent->execute([$userId]);
     if ((int)$recent->fetchColumn() >= EMAIL_VERIFICATION_MAX_SENDS_PER_HOUR) {
         $pdo->rollBack();
-        respondSuccess($generic);
+        respondSuccess($generic, ['cooldown_seconds' => 60]);
     }
 
     $token = createEmailVerificationToken($pdo, $userId);
-    $sent = sendEmailVerification((string)$user['email'], $token) === 'sent';
+    $sent = sendEmailVerification((string)$user['email'], $token, $user['full_name'] ?? null) === 'sent';
     if ($sent) {
         $pdo->commit();
     } else {
@@ -68,7 +68,7 @@ try {
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
     error_log('Email verification resend failed.');
-    respondSuccess($generic);
+    respondSuccess($generic, ['cooldown_seconds' => 60]);
 }
 
 if ($sent) {
@@ -76,4 +76,7 @@ if ($sent) {
         'Patient email verification link reissued.', null,
         ['id' => $userId, 'name' => 'Patient', 'role' => 'patient']);
 }
-respondSuccess($generic);
+respondSuccess('A new verification link has been sent!', [
+    'cooldown_seconds' => 60,
+    'email' => $email,
+]);

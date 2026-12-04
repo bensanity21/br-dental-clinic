@@ -30,17 +30,22 @@ if ($rateLimit['limited']) {
     respondError("Too many sign-up attempts from this connection. Please try again later.", null, 429);
 }
 
-$signupAccepted = [
-    "success" => true,
-    "message" => "If this address can be registered, a verification email has been sent. Verify it within 30 minutes before signing in. If you already have an account, sign in or reset your password; you can request another verification email from the sign-in page.",
-    "data" => null,
-];
-
 $data = json_decode(file_get_contents("php://input"), true);
 
 $fullName = trim($data['fullName'] ?? '');
 $email = filter_var($data['email'] ?? '', FILTER_VALIDATE_EMAIL);
 $password = $data['password'] ?? '';
+
+// Same response whether or not the address already exists (no account enumeration).
+$signupAccepted = [
+    "success" => true,
+    "message" => "If this address can be registered, a verification email has been sent. Verify it within 30 minutes before signing in.",
+    "data" => [
+        "next" => "check_email",
+        "email" => $email ?: null,
+        "cooldown_seconds" => 60,
+    ],
+];
 
 // ---- Validation ---------------------------------------------------------
 // Minimum length is 12 everywhere (signup, change, reset, CLI, setup) so no
@@ -95,7 +100,7 @@ try {
 }
 
 try {
-    $emailDelivery = sendEmailVerification($email, $verificationToken);
+    $emailDelivery = sendEmailVerification($email, $verificationToken, $fullName);
     if ($emailDelivery !== 'sent') {
         error_log('Signup verification email was not accepted by SMTP.');
     }

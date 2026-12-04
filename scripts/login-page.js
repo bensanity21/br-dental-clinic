@@ -1,4 +1,4 @@
-// scripts/login-page.js - Login page using the new API client (PHP sessions + cookies)
+// scripts/login-page.js - Sign-in + structured unverified-email warning UX
 import { bindPasswordToggles, clearFieldErrors, setAuthAlert, showFieldError, validateEmail } from "./helpers.js";
 import { api, redirectIfSignedIn, setCsrfToken } from "./api.js?v=9";
 import { showToast } from "./toast.js";
@@ -18,9 +18,31 @@ const mfaPanel = document.getElementById('mfa-panel');
 const mfaEnrollment = document.getElementById('mfa-enrollment');
 const mfaCodeForm = document.getElementById('mfa-code-form');
 const mfaRecoveryPanel = document.getElementById('mfa-recovery-panel');
+const verifyWarning = document.getElementById('verify-warning');
+const verifySuccess = document.getElementById('verify-warning-success');
+const resendVerifyBtn = document.getElementById('btn-login-resend-verify');
+
+function hideVerifyWarning() {
+  verifyWarning?.classList.add('hidden');
+  verifySuccess?.classList.add('hidden');
+  if (resendVerifyBtn) {
+    resendVerifyBtn.disabled = false;
+    resendVerifyBtn.textContent = 'Resend verification email';
+  }
+}
+
+function showVerifyWarning() {
+  verifyWarning?.classList.remove('hidden');
+  verifySuccess?.classList.add('hidden');
+  // Keep the default login view minimal: hide the old bottom resend link.
+  document.querySelectorAll('.auth-switch-text a[href="verify-email.html"]').forEach((el) => {
+    const p = el.closest('p');
+    if (p) p.classList.add('hidden');
+  });
+}
 
 function redirectAfterLogin(data) {
-  showToast("Welcome back, " + (data.name || 'Administrator') + "!");
+  showToast("Welcome back, " + (data.name || 'there') + "!");
   const wantsBooking = new URLSearchParams(window.location.search).get('intent') === 'booking';
   const redirectUrl = data.role === "super-admin"
     ? new URL("./admin.html", document.baseURI).href
@@ -94,7 +116,6 @@ if (mfaCodeForm) {
         setAuthAlert('Administrator MFA is enabled. Save each recovery code somewhere private.', 'success');
         return;
       }
-      // Signed in with TOTP; warn when recovery codes are nearly gone.
       if (result.data?.recovery_low || result.data?.recovery_used_this_sign_in) {
         const remaining = Number(result.data?.recovery_remaining);
         showToast(
@@ -113,10 +134,58 @@ if (mfaCodeForm) {
   });
 }
 
+resendVerifyBtn?.addEventListener('click', async () => {
+  const email = document.getElementById('signin-email')?.value.trim() || '';
+  if (!validateEmail(email)) {
+    showFieldError('signin-email', 'Enter your email address first, then resend.');
+    document.getElementById('signin-email')?.focus();
+    return;
+  }
+  resendVerifyBtn.disabled = true;
+  resendVerifyBtn.textContent = 'Sending…';
+  try {
+    const result = await api.post('auth/resend-verification.php', { email });
+    if (result?.success) {
+      if (verifySuccess) {
+        verifySuccess.classList.remove('hidden');
+        verifySuccess.textContent = 'Verification link sent! Please check your inbox.';
+      }
+      showToast('Verification link sent! Please check your inbox.');
+      // Brief cooldown so users cannot spam resend
+      let left = 60;
+      const tick = () => {
+        if (left <= 0) {
+          resendVerifyBtn.disabled = false;
+          resendVerifyBtn.textContent = 'Resend verification email';
+          return;
+        }
+        resendVerifyBtn.textContent = `Resend available in ${left}s`;
+        left -= 1;
+        setTimeout(tick, 1000);
+      };
+      tick();
+    } else {
+      if (verifySuccess) {
+        verifySuccess.classList.remove('hidden');
+        verifySuccess.className = 'verify-warning__success verify-warning__success--error';
+        verifySuccess.textContent = result?.message || 'Could not send the email. Please try again.';
+      }
+      resendVerifyBtn.disabled = false;
+      resendVerifyBtn.textContent = 'Resend verification email';
+    }
+  } catch {
+    showToast('Could not send the email. Please try again.', 'error');
+    resendVerifyBtn.disabled = false;
+    resendVerifyBtn.textContent = 'Resend verification email';
+  }
+});
+
 if (form) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     clearFieldErrors(form);
+    hideVerifyWarning();
+    setAuthAlert("Authenticating with server...", "info");
 
     const email = document.getElementById("signin-email").value.trim();
     const password = document.getElementById("signin-password").value.trim();
@@ -130,12 +199,12 @@ if (form) {
       return;
     }
 
-    setAuthAlert("Authenticating with server...", "info");
-
     try {
       const res = await api.post("login.php", { email, password });
 
       if (res && res.success) {
+        setAuthAlert("", "info");
+        document.getElementById('auth-alert')?.classList.add('hidden');
         if (res.data?.mfa_required || res.data?.mfa_enrollment_required) {
           await startMfaFlow(res);
         } else {
@@ -143,16 +212,14 @@ if (form) {
           redirectAfterLogin(res.data);
         }
       } else {
-        setAuthAlert(res && res.message ? res.message : "Invalid email or password.", "danger");
+        const alertEl = document.getElementById('auth-alert');
         if (res?.data?.requires_email_verification) {
-          const alert = document.getElementById("auth-alert");
-          if (alert && !alert.querySelector("a")) {
-            const link = document.createElement("a");
-            link.href = "verify-email.html";
-            link.className = "btn-link";
-            link.textContent = " Resend Verification";
-            alert.append(document.createTextNode(" "), link);
-          }
+          // Structured amber warning instead of a plain red error line.
+          alertEl?.classList.add('hidden');
+          showVerifyWarning();
+        } else {
+          hideVerifyWarning();
+          setAuthAlert(res && res.message ? res.message : "Invalid email or password.", "danger");
         }
       }
     } catch (err) {
@@ -161,9 +228,6 @@ if (form) {
     }
   });
 }
-
-// Remember me and Google/Facebook sign-in are intentionally out of scope:
-// no UI is rendered for them and no backend OAuth/session-persistence path exists.
 
 import { loadClinicInfo } from './clinic-info.js?v=2';
 loadClinicInfo();

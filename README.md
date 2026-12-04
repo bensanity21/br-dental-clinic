@@ -1,10 +1,16 @@
 # BR Dental Clinic
 
-Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Full setup: [docs/SETUP.md](docs/SETUP.md) · Deploy: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Full setup: [docs/SETUP.md](docs/SETUP.md) · **Migrate to another PC: [docs/MIGRATION.md](docs/MIGRATION.md)** · Deploy: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 
 PHP + MySQL patient/admin portal served by Apache (XAMPP).
 
 **Login roles:** `patient` and `super-admin` only. Clinic dentists are directory records (booking/availability), not sign-in accounts.
+
+After clone or migrate, prove feature parity:
+
+```bat
+C:\xampp\php\php.exe tools\verify-clone.php
+```
 
 ---
 

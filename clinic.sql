@@ -337,6 +337,8 @@ CREATE TABLE `users` (
   `home_address` text DEFAULT NULL,
   `date_of_birth` text DEFAULT NULL,
   `language_preference` varchar(5) NOT NULL DEFAULT 'en',
+  `ui_theme` enum('light','dark') NOT NULL DEFAULT 'light',
+  `ui_font_scale` decimal(3,2) UNSIGNED NOT NULL DEFAULT 1.00,
   `role` enum('patient','super-admin') NOT NULL DEFAULT 'patient',
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `password_changed_at` datetime DEFAULT NULL,

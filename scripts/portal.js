@@ -16,7 +16,7 @@ import { renderAdminDentists, initAvailability } from './modules/availability.js
 import {
   renderPatientProfile, renderPatientSettings, initProfile,
   profileFormIsDirty, resetProfileEdit,
-} from './modules/profile.js?v=3';
+} from './modules/profile.js?v=4';
 import { createNotifications } from './modules/notifications.js?v=1';
 import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=1';
 import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=3';
@@ -25,6 +25,7 @@ import { createBooking } from './modules/booking.js?v=1';
 import { createServices } from './modules/services.js?v=1';
 import { createDentists } from './modules/dentists.js?v=1';
 import { createDashboard } from './modules/dashboard.js?v=2';
+import { applyAppearance } from './appearance.js?v=1';
 
 let currentUser = null;
 let role = '';
@@ -43,10 +44,15 @@ async function loadSession() {
   role = currentUser.role;
   dentistInfo = res.data.dentist || null;
   if (role === 'patient') {
-    const languageRes = await api.get('preferences/language.php');
+    const [languageRes, appearanceRes] = await Promise.all([
+      api.get('preferences/language.php'),
+      api.get('preferences/appearance.php'),
+    ]);
     setLanguage(languageRes.success ? languageRes.data.language_preference : 'en');
+    if (appearanceRes.success) applyAppearance(appearanceRes.data);
   } else {
     setLanguage('en');
+    applyAppearance({ ui_theme: 'light', ui_font_scale: 1 });
   }
   return true;
 }

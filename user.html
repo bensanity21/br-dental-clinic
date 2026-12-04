@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
-  <link rel="stylesheet" href="style.css?v=44">
+  <link rel="stylesheet" href="style.css?v=46">
 </head>
 <body>
   <a class="skip-link" href="#views-viewport">Skip to main content</a>
@@ -299,6 +299,37 @@
               </form>
             </section>
 
+            <!-- Display: font size + dark mode -->
+            <section class="card settings-card" aria-labelledby="settings-display-heading">
+              <div class="settings-card-head">
+                <span class="settings-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"></path><path d="M9 20h6"></path><path d="M12 4v16"></path></svg></span>
+                <div><h2 id="settings-display-heading">Display</h2><p class="text-sub">Adjust text size and switch between light and dark mode.</p></div>
+              </div>
+              <form id="appearance-form" class="settings-form">
+                <div class="form-group">
+                  <label for="patient-font-scale">Text size <span id="font-scale-label">100%</span></label>
+                  <input type="range" id="patient-font-scale" name="font_scale" min="85" max="135" step="5" value="100"
+                    aria-valuemin="85" aria-valuemax="135" aria-valuenow="100" aria-describedby="font-scale-hint">
+                  <span class="field-hint" id="font-scale-hint">Smaller 85% · Default 100% · Larger 135%</span>
+                </div>
+                <div class="settings-toggle-row">
+                  <div>
+                    <strong>Dark mode</strong>
+                    <p class="text-sub">Easier on the eyes in low light. Applies to the whole patient portal.</p>
+                  </div>
+                  <label class="switch-control">
+                    <input type="checkbox" id="patient-dark-mode" aria-label="Enable dark mode">
+                    <span class="switch-slider" aria-hidden="true"></span>
+                    <span class="sr-only">Enable dark mode</span>
+                  </label>
+                </div>
+                <div class="settings-card-actions">
+                  <button type="submit" class="btn btn-primary" id="appearance-submit">Save Display Settings</button>
+                  <p id="appearance-status" class="field-hint" aria-live="polite"></p>
+                </div>
+              </form>
+            </section>
+
             <!-- 3. Change Password -->
             <section class="card settings-card settings-card--wide" aria-labelledby="settings-password-heading">
               <div class="settings-card-head">
@@ -384,6 +415,6 @@
   <script type="module" src="scripts/api.js?v=9"></script>
   <script type="module" src="scripts/modal.js?v=11"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
-  <script type="module" src="scripts/portal.js?v=63"></script>
+  <script type="module" src="scripts/portal.js?v=66"></script>
 </body>
 </html>

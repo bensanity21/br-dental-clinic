@@ -36,6 +36,9 @@
   /* Layout */
   --sidebar-w: 250px;
   --navbar-h: 68px;
+
+  /* Patient display preferences (scripts/appearance.js) */
+  --font-scale: 1;
 }
 
 
@@ -51,7 +54,7 @@ body {
   background-color: var(--bg-main);
   color: var(--text-main);
   line-height: 1.5;
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1));
   -webkit-font-smoothing: antialiased;
 }
 
@@ -302,4 +305,215 @@ input:focus, select:focus, textarea:focus {
 @keyframes toastIn {
   from { transform: translateY(100%); opacity: 0; }
   to   { transform: translateY(0);    opacity: 1; }
+}
+
+/* Dark mode — soft clinic teal (eye-friendly, matches brand) */
+html[data-theme="dark"] {
+  /* Surfaces: muted green-gray, not pure navy/black */
+  --bg-main: #141c1a;
+  --white: #1c2724;
+  --border-color: #2a3834;
+  --border-dark: #3a4c47;
+
+  /* Text: soft off-white with a green cast (less glare than #fff) */
+  --text-main: #d7e3df;
+  --text-muted: #8fa39d;
+
+  /* Brand accents: calmer teal (not neon cyan) */
+  --teal-primary: #3d9b88;
+  --teal-dark: #7ec8b8;
+  --teal-light: #1e3330;
+  --brand-green: #2f8f7c;
+  --brand-green-dark: #267566;
+
+  --danger: #e8a0a0;
+  --danger-bg: #3a1f1f;
+  --warning: #e0c48a;
+  --warning-bg: #3a3020;
+  --success: #8fcf9f;
+  --success-bg: #1e3326;
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.36);
+}
+
+html[data-theme="dark"] body { background: var(--bg-main); color: var(--text-main); }
+
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background: #182220;
+  border-color: var(--border-color);
+  color: var(--text-main);
+}
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder { color: #6f827c; }
+
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .settings-card,
+html[data-theme="dark"] .kpi-card,
+html[data-theme="dark"] .account-flow-list li {
+  background: var(--white);
+  border-color: var(--border-color);
+  color: var(--text-main);
+}
+html[data-theme="dark"] .data-table th { background: #182220; color: var(--text-main); }
+html[data-theme="dark"] .data-table td { background: var(--white); color: var(--text-main); border-color: var(--border-color); }
+
+html[data-theme="dark"] .top-navbar,
+html[data-theme="dark"] .sidebar {
+  background: #1a2421;
+  border-color: var(--border-color);
+  color: var(--text-main);
+}
+html[data-theme="dark"] .sidebar-header,
+html[data-theme="dark"] .sidebar-footer { border-color: var(--border-color); }
+html[data-theme="dark"] .brand-name { color: var(--text-main); }
+html[data-theme="dark"] .nav-link { color: var(--text-muted); }
+html[data-theme="dark"] .nav-link:hover { background: #243230; color: var(--teal-dark); }
+html[data-theme="dark"] .nav-link.active {
+  background: var(--teal-light);
+  color: var(--teal-dark);
+}
+
+html[data-theme="dark"] .btn-primary {
+  background: var(--teal-primary);
+  color: #0f1f1c;
+}
+html[data-theme="dark"] .btn-primary:hover {
+  background: #4aad97;
+  box-shadow: 0 4px 10px rgba(61, 155, 136, 0.22);
+}
+html[data-theme="dark"] .btn-soft {
+  background: var(--teal-light);
+  border-color: var(--border-color);
+  color: var(--teal-dark);
+}
+html[data-theme="dark"] .btn-soft:hover {
+  background: #243834;
+  color: var(--teal-dark);
+}
+html[data-theme="dark"] .btn-outline,
+html[data-theme="dark"] .btn-secondary {
+  background: transparent;
+  border-color: var(--border-dark);
+  color: var(--text-main);
+}
+html[data-theme="dark"] .btn-outline:hover,
+html[data-theme="dark"] .btn-secondary:hover { background: #243230; }
+html[data-theme="dark"] .btn-icon:hover { background: #243230; color: var(--teal-dark); }
+
+html[data-theme="dark"] a { color: var(--teal-dark); }
+
+html[data-theme="dark"] .global-search-results,
+html[data-theme="dark"] .dropdown-panel,
+html[data-theme="dark"] .modal-dialog,
+html[data-theme="dark"] .toast {
+  background: var(--white);
+  border-color: var(--border-color);
+  color: var(--text-main);
+}
+html[data-theme="dark"] .global-search-result { background: var(--white); color: var(--text-main); }
+html[data-theme="dark"] .global-search-result:hover,
+html[data-theme="dark"] .global-search-result:focus-visible { background: #243230; }
+html[data-theme="dark"] .global-search-result strong { color: var(--text-main); }
+html[data-theme="dark"] .global-search-result span { color: var(--text-muted); }
+
+/* Patient home: welcome + help banners (hard-coded light greens) */
+html[data-theme="dark"] .welcome-banner {
+  background: linear-gradient(145deg, #1a2e2a 0%, #1c2724 55%, #1e3330 100%);
+  border-color: var(--border-color);
+}
+html[data-theme="dark"] .welcome-copy h1 { color: var(--text-main); }
+html[data-theme="dark"] .welcome-clinic-note {
+  background: rgba(28, 39, 36, 0.92);
+  border-color: var(--border-color);
+}
+html[data-theme="dark"] .welcome-clinic-note strong { color: var(--text-main); }
+html[data-theme="dark"] .clinic-note-banner {
+  background: var(--white);
+  border-color: var(--border-color);
+  color: var(--text-main);
+}
+html[data-theme="dark"] .clinic-note-banner h2,
+html[data-theme="dark"] .clinic-note-banner p { color: var(--text-main); }
+html[data-theme="dark"] .clinic-note-banner p { color: var(--text-muted); }
+
+/* Profile / settings / tables helpers that still use light fills */
+html[data-theme="dark"] .profile-menu-toggle {
+  background: #1e2e2b;
+  border-color: var(--border-color);
+  color: var(--text-main);
+}
+html[data-theme="dark"] .profile-menu-toggle:hover,
+html[data-theme="dark"] .profile-menu-toggle[aria-expanded="true"] {
+  background: #243834;
+  border-color: var(--teal-primary);
+}
+html[data-theme="dark"] .profile-dropdown-item:hover,
+html[data-theme="dark"] .profile-dropdown-item:focus-visible {
+  background: #243230;
+  color: var(--teal-dark);
+}
+html[data-theme="dark"] .profile-dropdown-logout:hover,
+html[data-theme="dark"] .profile-dropdown-logout:focus-visible {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+html[data-theme="dark"] .notification-item-button:hover { background: #243230; }
+html[data-theme="dark"] .notif-list { background: var(--white); scrollbar-color: #4a5f5a #1a2421; }
+html[data-theme="dark"] .notif-list::-webkit-scrollbar-track { background: #1a2421; }
+html[data-theme="dark"] .notif-list::-webkit-scrollbar-thumb { background: #4a5f5a; border-color: #1a2421; }
+
+html[data-theme="dark"] .pagination-page {
+  background: var(--white);
+  color: var(--text-main);
+  border-color: var(--border-color);
+}
+html[data-theme="dark"] .pagination-page:hover:not(:disabled),
+html[data-theme="dark"] .pagination-page.is-active {
+  background: var(--teal-light);
+  color: var(--teal-dark);
+  border-color: var(--brand-green);
+}
+html[data-theme="dark"] .archive-filters input,
+html[data-theme="dark"] .archive-filters select {
+  background: #182220;
+  color: var(--text-main);
+  border-color: var(--border-color);
+}
+
+html[data-theme="dark"] .patient-profile-avatar,
+html[data-theme="dark"] .patient-role-badge,
+html[data-theme="dark"] .profile-detail,
+html[data-theme="dark"] .settings-card-icon,
+html[data-theme="dark"] .flow-step-number,
+html[data-theme="dark"] .activity-info,
+html[data-theme="dark"] .booking-clinic-info,
+html[data-theme="dark"] .account-setup-note,
+html[data-theme="dark"] .report-total-row td {
+  background: var(--teal-light);
+  color: var(--teal-dark);
+  border-color: var(--border-color);
+}
+html[data-theme="dark"] .patient-profile-avatar { color: var(--teal-dark); }
+
+html[data-theme="dark"] .icon-action-button:hover { background: #243230; }
+html[data-theme="dark"] .service-card { background: var(--white); border-color: var(--border-color); }
+html[data-theme="dark"] .service-card-image { background: #1a2e2a; }
+html[data-theme="dark"] .settings-toggle-row {
+  background: var(--white);
+  border-color: var(--border-color);
+}
+html[data-theme="dark"] .switch-slider { background: #3d4f4a; }
+html[data-theme="dark"] .switch-slider::before { background: #c5d4cf; }
+
+html[data-theme="dark"] :focus-visible { outline-color: var(--teal-dark); }
+html[data-theme="dark"] input[type="range"] { accent-color: var(--teal-primary); }
+html[data-theme="dark"] #font-scale-label { color: var(--teal-dark); }
+
+/* Soften harsh pure-white surfaces still used as utility backgrounds */
+html[data-theme="dark"] .skip-link {
+  background: var(--white);
+  color: var(--teal-dark);
 }

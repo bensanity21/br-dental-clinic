@@ -1249,3 +1249,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (max-width: 480px) {
   .booking-steps { flex-direction: column; gap: 0.4rem; }
 }
+
+/* Font size slider (patient Display settings) */
+input[type="range"]#patient-font-scale {
+  width: 100%;
+  accent-color: var(--teal-primary);
+  cursor: pointer;
+}
+#font-scale-label {
+  display: inline-block;
+  margin-left: 0.35rem;
+  font-weight: 700;
+  color: var(--teal-dark);
+  font-variant-numeric: tabular-nums;
+}

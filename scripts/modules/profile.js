@@ -10,6 +10,7 @@
 //   profileFormIsDirty() / resetProfileEdit()
 
 import { api, showToast, confirmModal, escapeHtml, setLanguage } from '../portal-context.js?v=3';
+import { applyAppearance, clampFontScale } from '../appearance.js?v=1';
 
 let profileData = null;
 let profileBaseline = null;
@@ -159,10 +160,11 @@ export async function renderPatientSettings() {
   if (state) state.textContent = 'Loading your settings…';
   content?.classList.add('hidden');
   error?.classList.add('hidden');
-  const [profileRes, preferenceRes, languageRes] = await Promise.all([
+  const [profileRes, preferenceRes, languageRes, appearanceRes] = await Promise.all([
     api.get('auth/profile.php'),
     api.get('preferences/notifications.php'),
     api.get('preferences/language.php'),
+    api.get('preferences/appearance.php'),
   ]);
   if (!profileRes.success || !preferenceRes.success) {
     state?.classList.add('hidden');
@@ -174,6 +176,21 @@ export async function renderPatientSettings() {
   if (toggle) toggle.checked = Boolean(preferenceRes.data.in_app_enabled);
   const languageSelect = byId('patient-language-select');
   if (languageSelect) languageSelect.value = languageRes.success ? languageRes.data.language_preference : 'en';
+
+  const theme = appearanceRes.success ? appearanceRes.data.ui_theme : 'light';
+  const scale = clampFontScale(appearanceRes.success ? appearanceRes.data.ui_font_scale : 1);
+  applyAppearance({ ui_theme: theme, ui_font_scale: scale });
+  const darkToggle = byId('patient-dark-mode');
+  if (darkToggle) darkToggle.checked = theme === 'dark';
+  const fontInput = byId('patient-font-scale');
+  const fontLabel = byId('font-scale-label');
+  const fontPct = Math.round(scale * 100);
+  if (fontInput) {
+    fontInput.value = String(fontPct);
+    fontInput.setAttribute('aria-valuenow', String(fontPct));
+  }
+  if (fontLabel) fontLabel.textContent = fontPct + '%';
+
   state?.classList.add('hidden');
   content?.classList.remove('hidden');
 }
@@ -280,6 +297,46 @@ export function initProfile(context = {}) {
     showToast('Language preference saved.');
   });
 
+  // Display: live preview while dragging/toggling; persist on Save.
+  const fontInput = byId('patient-font-scale');
+  const fontLabel = byId('font-scale-label');
+  const darkToggle = byId('patient-dark-mode');
+  const syncDisplayPreview = () => {
+    const pct = Number(fontInput?.value || 100);
+    const scale = clampFontScale(pct / 100);
+    if (fontLabel) fontLabel.textContent = Math.round(scale * 100) + '%';
+    if (fontInput) fontInput.setAttribute('aria-valuenow', String(Math.round(scale * 100)));
+    applyAppearance({
+      ui_theme: darkToggle?.checked ? 'dark' : 'light',
+      ui_font_scale: scale,
+    });
+  };
+  fontInput?.addEventListener('input', syncDisplayPreview);
+  darkToggle?.addEventListener('change', syncDisplayPreview);
+
+  byId('appearance-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const pct = Number(fontInput?.value || 100);
+    const scale = clampFontScale(pct / 100);
+    const theme = darkToggle?.checked ? 'dark' : 'light';
+    const saveButton = byId('appearance-submit');
+    const status = byId('appearance-status');
+    if (saveButton) saveButton.disabled = true;
+    if (status) status.textContent = 'Saving…';
+    const result = await api.patch('preferences/appearance.php', {
+      ui_theme: theme,
+      ui_font_scale: scale,
+    });
+    if (saveButton) saveButton.disabled = false;
+    if (!result.success) {
+      if (status) status.textContent = 'Could not save display settings.';
+      showToast(result.message || 'Could not save display settings.', 'error');
+      return;
+    }
+    applyAppearance(result.data);
+    if (status) status.textContent = 'Display settings saved.';
+    showToast('Display settings saved.');
+  });
   byId('patient-inapp-notifications')?.addEventListener('change', async (event) => {
     const toggle = event.currentTarget;
     const requested = toggle.checked;

@@ -11,7 +11,7 @@ import { escapeHtml } from './escape.js';
 import { renderReport, initReports } from './modules/reports.js?v=2';
 import { renderActivityLog, initActivityLog } from './modules/activity.js?v=2';
 import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=4';
-import { renderAdminRecords, initRecords } from './modules/records.js?v=3';
+import { renderAdminRecords, initRecords } from './modules/records.js?v=6';
 import { renderAdminDentists, initAvailability } from './modules/availability.js?v=3';
 import {
   renderPatientProfile, renderPatientSettings, initProfile,
@@ -617,7 +617,7 @@ function bindEvents() {
   initReports();
   initFollowUps();
   // The Dental Record page lives in modules/records.js.
-  initRecords({ role });
+  initRecords({ role, showPatientProfile: (id) => showPatientProfileModal(id) });
   // Availability (weekly hours + days off) lives in modules/availability.js.
   initAvailability({ getRole: () => role });
   // Profile + settings pages live in modules/profile.js.

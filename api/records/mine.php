@@ -25,7 +25,7 @@ $limit = min(200, max(1, (int)$limitRaw));
 
 // Shared column list: notes are returned for authorized viewers and decrypted
 // below. Staff tables show them; patients see their own history via this API.
-$columns = "dr.id, dr.record_date, dr.record_time, dr.status,
+$columns = "dr.id, dr.patient_id, dr.record_date, dr.record_time, dr.status,
                COALESCE(dr.patient_name, p.full_name) AS patient_name,
                COALESCE(dr.patient_contact, p.phone_number) AS patient_contact,
                dr.clinical_notes,

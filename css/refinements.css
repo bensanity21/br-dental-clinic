@@ -167,6 +167,29 @@
 #view-admin-patients .text-link-button:hover { color: #111827; opacity: 0.72; text-decoration: none; }
 #view-admin-patients .text-link-button:focus-visible { outline-color: #6b7280; }
 
+/* Dental Record: patient name looks like normal table text (black), still clickable */
+#view-admin-records .text-link-button {
+  color: #111827;
+  font-weight: 700;
+  text-decoration: none;
+  text-underline-offset: 0;
+}
+#view-admin-records .text-link-button:hover {
+  color: #111827;
+  opacity: 0.72;
+  text-decoration: none;
+}
+#view-admin-records .text-link-button:focus-visible { outline-color: #6b7280; }
+html[data-theme="dark"] #view-admin-records .text-link-button,
+html[data-theme="dark"] #view-admin-patients .text-link-button {
+  color: var(--text-main);
+}
+html[data-theme="dark"] #view-admin-records .text-link-button:hover,
+html[data-theme="dark"] #view-admin-patients .text-link-button:hover {
+  color: var(--text-main);
+  opacity: 0.75;
+}
+
 .modal-dialog:has(.patient-profile-modal-layout) { width: min(100%, 960px); max-width: 960px; }
 .patient-profile-modal-layout {
   display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.9fr);

@@ -1,14 +1,13 @@
 // scripts/modules/records.js - the clinical "Dental Record" page.
 //
-// Extracted from portal.js. Everything it needs arrives through initRecords(),
-// so it has no hidden dependency on the host file's module state:
-//
-//   initRecords({ role, dentistInfo })
-//   await renderAdminRecords()   // called by the portal router
+// Patient is chosen from an A-Z dropdown of registered accounts.
+// Clicking a patient name in the table opens their profile modal.
+//   initRecords({ role, showPatientProfile })
+//   await renderAdminRecords()
 
 import { api, showToast, openModal, closeModal, escapeHtml } from '../portal-context.js?v=3';
 
-let recordsHost = { role: '' };
+let recordsHost = { role: '', showPatientProfile: null };
 let recordsPage = 1;
 
 /** "14:05:00" -> "2:05 PM". Returns an em dash for unreadable values. */
@@ -31,10 +30,15 @@ export async function renderAdminRecords() {
     if (records.length === 0) {
       tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">No clinical records.</td></tr>';
     } else {
-      tbody.innerHTML = records.map((r) => (
-        '<tr>' +
+      tbody.innerHTML = records.map((r) => {
+        const patientCell = r.patient_id
+          ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(r.patient_id) + '">' +
+              '<strong>' + escapeHtml(r.patient_name || '') + '</strong></button>' +
+              '<div class="text-sub">#' + Number(r.patient_id) + '</div>'
+          : '<strong>' + escapeHtml(r.patient_name || '') + '</strong>';
+        return '<tr>' +
         '<td>' + escapeHtml(r.record_date || '') + '</td>' +
-        '<td><strong>' + escapeHtml(r.patient_name || '') + '</strong></td>' +
+        '<td>' + patientCell + '</td>' +
         '<td class="record-time-cell">' + escapeHtml(formatRecordTime(r.record_time)) + '</td>' +
         '<td>' + escapeHtml(r.treatment_procedure || '') +
           (r.clinical_notes
@@ -49,10 +53,12 @@ export async function renderAdminRecords() {
             : '<button type="button" class="icon-action-button icon-action-success" data-record-action="complete" data-record-id="' + Number(r.id) + '" aria-label="Mark record complete" title="Mark complete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg></button>') +
           '<button type="button" class="icon-action-button icon-action-danger" data-record-action="archive" data-record-id="' + Number(r.id) + '" aria-label="Archive dental record" title="Move to archive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-.9 14H5.9L5 6m4 4v6m6-6v6"></path></svg></button>' +
         '</td>' +
-        '</tr>'
-      )).join('');
+        '</tr>';
+      }).join('');
     }
   }
+
+  // Click patient name → profile modal (bound once in initRecords)
 
   renderRecordsPagination(document.getElementById('admin-records-pagination'), pagination);
 }
@@ -84,31 +90,50 @@ export function renderRecordsPagination(nav, pagination) {
   };
 }
 
-/** "Add Clinical Record" dialog, wired by initRecords(). */
+/** "Add Clinical Record" dialog — patient A-Z dropdown of registered accounts. */
 export async function openRecordForm() {
-  const [servicesRes, dentistsRes] = await Promise.all([
+  const [servicesRes, dentistsRes, patientsRes] = await Promise.all([
     api.get('services/list.php'),
     api.get('dentists/list.php'),
+    api.get('patients/list.php'),
   ]);
-  if (!servicesRes.success || !dentistsRes.success) {
-    showToast('Could not load services or doctors for the clinical record form.', 'error');
+  if (!servicesRes.success || !dentistsRes.success || !patientsRes.success) {
+    showToast('Could not load services, doctors, or patients for the form.', 'error');
     return;
   }
   const services = servicesRes.data || [];
-  const allDentists = dentistsRes.data || [];
-  const dentists = allDentists;
+  const dentists = dentistsRes.data || [];
+  const patients = patientsRes.data || [];
   if (!services.length || !dentists.length) {
     showToast(!services.length ? 'Add a service before creating a clinical record.' : 'Add an attending doctor before creating a clinical record.', 'error');
     return;
   }
+
+  // patients/list.php already returns full_name ASC (A–Z)
+  const patientOptions = patients.length
+    ? patients.map((p) => '<option value="' + Number(p.id) + '" data-phone="' + escapeHtml(p.phone_number || '') + '">' +
+        escapeHtml(p.full_name) + (p.email ? ' — ' + escapeHtml(p.email) : '') +
+      '</option>').join('')
+    : '<option value="">No registered patients yet</option>';
+
   const serviceOptions = services.map((service) => '<option value="' + Number(service.id) + '">' + escapeHtml(service.service_name) + '</option>').join('');
   const dentistOptions = dentists.map((dentist) => '<option value="' + Number(dentist.id) + '">' + escapeHtml(dentist.full_name) + (dentist.specialization ? ' (' + escapeHtml(dentist.specialization) + ')' : '') + '</option>').join('');
   const now = new Date();
   const localToday = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+
   const modalResult = openModal('Add Clinical Record',
     '<form id="form-add-record">' +
-    '<div class="form-group"><label for="m-rec-patient-name">Patient Name <span class="required-mark">*</span></label><input type="text" id="m-rec-patient-name" maxlength="255" autocomplete="name" required placeholder="Enter patient name"></div>' +
-    '<div class="form-group"><label for="m-rec-contact">Contact Number <span class="required-mark">*</span></label><input type="tel" id="m-rec-contact" maxlength="40" autocomplete="tel" required placeholder="Patient contact number"></div>' +
+    '<div class="form-group">' +
+      '<label for="m-rec-patient-id">Patient <span class="required-mark">*</span></label>' +
+      '<select id="m-rec-patient-id" required>' +
+        '<option value="">-- Choose a patient (A–Z) --</option>' +
+        patientOptions +
+      '</select>' +
+      '<span class="field-hint">Registered patients only, listed alphabetically. Contact fills in when you select one.</span>' +
+    '</div>' +
+    '<div class="form-group"><label for="m-rec-contact">Contact Number <span class="required-mark">*</span></label>' +
+      '<input type="tel" id="m-rec-contact" maxlength="40" autocomplete="tel" required placeholder="Patient contact number">' +
+    '</div>' +
     '<div class="form-group"><label for="m-rec-service">Service <span class="required-mark">*</span></label><select id="m-rec-service" required><option value="">-- Choose a Service --</option>' + serviceOptions + '</select></div>' +
     '<div class="form-group"><label for="m-rec-dentist">Attending Doctor <span class="required-mark">*</span></label><select id="m-rec-dentist" required><option value="">-- Choose a Doctor --</option>' + dentistOptions + '</select></div>' +
     '<div class="grid-2col"><div class="form-group"><label for="m-rec-date">Date <span class="required-mark">*</span></label><input type="date" id="m-rec-date" value="' + localToday + '" required></div>' +
@@ -116,22 +141,47 @@ export async function openRecordForm() {
     '<div class="form-group"><label for="m-rec-notes">Clinical notes</label><textarea id="m-rec-notes" rows="3" maxlength="5000" placeholder="Optional findings, treatment details, or follow-up instructions"></textarea><span class="field-hint">Stored encrypted. Visible to treating staff and the linked patient.</span></div>' +
     '</form>',
     [{ text: 'Cancel', class: 'btn-outline', value: false }, { text: 'Save Record', class: 'btn-primary', value: true }]);
+
+  // Auto-fill contact when a patient is chosen from the A-Z list
+  const patientSelect = document.getElementById('m-rec-patient-id');
+  const contactInput = document.getElementById('m-rec-contact');
+  patientSelect?.addEventListener('change', () => {
+    const opt = patientSelect.options[patientSelect.selectedIndex];
+    const phone = opt?.getAttribute('data-phone') || '';
+    if (phone && contactInput) contactInput.value = phone;
+  });
+
   const recordForm = document.getElementById('form-add-record');
   const saveRecordButton = document.querySelector('#modal-footer .btn-primary');
   saveRecordButton?.addEventListener('click', (event) => {
     if (!recordForm.reportValidity()) { event.preventDefault(); event.stopImmediatePropagation(); }
   }, true);
+
   const confirmed = await modalResult;
   if (!confirmed) return;
-  const patientName = document.getElementById('m-rec-patient-name').value.trim();
+
+  const patientId = Number(patientSelect?.value || 0);
   const contact = document.getElementById('m-rec-contact').value.trim();
   const serviceId = document.getElementById('m-rec-service').value;
   const dentistId = document.getElementById('m-rec-dentist').value;
   const date = document.getElementById('m-rec-date').value;
   const time = document.getElementById('m-rec-time').value;
   const notes = (document.getElementById('m-rec-notes')?.value || '').trim();
-  if (!patientName || !contact || !serviceId || !dentistId || !date || !time) { showToast('Please complete the patient name, contact number, service, doctor, date, and time fields.', 'error'); return; }
+
+  if (!patientId) {
+    showToast('Choose a patient from the dropdown.', 'error');
+    return;
+  }
+  if (!contact || !serviceId || !dentistId || !date || !time) {
+    showToast('Please complete contact, service, doctor, date, and time.', 'error');
+    return;
+  }
+
+  const selectedOption = patientSelect.options[patientSelect.selectedIndex];
+  const patientName = (selectedOption?.textContent || '').split(' — ')[0].trim();
+
   const res = await api.post('records/add.php', {
+    patient_id: patientId,
     patient_name: patientName,
     dentist_id: parseInt(dentistId),
     service_id: parseInt(serviceId),
@@ -140,13 +190,34 @@ export async function openRecordForm() {
     record_time: time,
     clinical_notes: notes,
   });
-  if (res.success) { showToast('Clinical record added.'); closeModal(); recordsPage = 1; await renderAdminRecords(); }
-  else { showToast(res.message || 'Failed to add record.', 'error'); }
+  if (res.success) {
+    showToast('Clinical record added.');
+    closeModal();
+    recordsPage = 1;
+    await renderAdminRecords();
+  } else {
+    showToast(res.message || 'Failed to add record.', 'error');
+  }
 }
 
 /** Wire the page up once the shell has rendered. */
 export function initRecords(context) {
-  recordsHost = { role: context.role || '' };
+  recordsHost = {
+    role: context.role || '',
+    showPatientProfile: typeof context.showPatientProfile === 'function'
+      ? context.showPatientProfile
+      : null,
+  };
   const addButton = document.getElementById('btn-modal-record');
   if (addButton) addButton.addEventListener('click', openRecordForm);
+
+  const tbody = document.getElementById('admin-records-tbody');
+  tbody?.addEventListener('click', (event) => {
+    const trigger = event.target.closest('[data-patient-profile]');
+    if (!trigger) return;
+    const id = Number(trigger.getAttribute('data-patient-profile'));
+    if (id > 0 && typeof recordsHost.showPatientProfile === 'function') {
+      recordsHost.showPatientProfile(id);
+    }
+  });
 }

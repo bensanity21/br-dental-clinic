@@ -1,6 +1,6 @@
 <?php
 // api/users/list.php - List users (super-admin only)
-// GET: ?role=patient|super-admin (optional), ?page=, ?limit=
+// GET: ?role=patient|super-admin (optional), ?q=search, ?page=, ?limit=
 // The doctor login role has been removed; clinic dentists live in the
 // `dentists` directory table and are managed from the Availability page.
 require_once '../../includes/auth.php';
@@ -12,6 +12,8 @@ requireRole(['super-admin']);
 $user = currentUser();
 
 $roleFilter = $_GET['role'] ?? '';
+$qRaw = $_GET['q'] ?? '';
+$q = is_string($qRaw) ? trim($qRaw) : '';
 $pageRaw = $_GET['page'] ?? '1';
 $limitRaw = $_GET['limit'] ?? '50';
 
@@ -21,6 +23,7 @@ if (!is_string($pageRaw) || !ctype_digit($pageRaw)
 }
 $page = max(1, (int)$pageRaw);
 $limit = min(200, max(1, (int)$limitRaw));
+if (strlen($q) > 100) $q = substr($q, 0, 100);
 
 $where = [];
 $params = [];
@@ -29,6 +32,12 @@ if ($roleFilter && in_array($roleFilter, ['patient', 'super-admin'], true)) {
     $params[] = $roleFilter;
 } else {
     $where[] = "u.role IN ('patient', 'super-admin')";
+}
+if ($q !== '') {
+    $like = '%' . addcslashes($q, '%_\\') . '%';
+    $where[] = '(u.full_name LIKE ? OR u.email LIKE ?)';
+    $params[] = $like;
+    $params[] = $like;
 }
 
 $whereSql = implode(' AND ', $where);
@@ -44,7 +53,7 @@ $stmt = $pdo->prepare("
     SELECT u.id, u.full_name, u.email, u.phone_number, u.role, u.created_at
     FROM users u
     WHERE $whereSql
-    ORDER BY u.created_at DESC
+    ORDER BY u.full_name ASC, u.id DESC
     LIMIT $limit OFFSET $offset
 ");
 $stmt->execute($params);

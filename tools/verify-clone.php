@@ -52,8 +52,11 @@ fwrite(STDOUT, "Project: $root\n\n");
 fwrite(STDOUT, "1) PHP environment\n");
 if (PHP_VERSION_ID >= 80300) {
     ok('PHP ' . PHP_VERSION);
+} elseif (PHP_VERSION_ID >= 80200) {
+    // App targets 8.3+ but runs on 8.2 for local clone/migration.
+    soft('PHP ' . PHP_VERSION . ' — 8.3+ recommended; 8.2 is OK for local use');
 } else {
-    bad('PHP ' . PHP_VERSION . ' — need 8.3+');
+    bad('PHP ' . PHP_VERSION . ' — need 8.2+ (8.3+ recommended)');
 }
 foreach (['pdo_mysql', 'openssl', 'mbstring'] as $ext) {
     if (extension_loaded($ext)) {

@@ -47,7 +47,26 @@ $appHost   = argValue($args, 'host', 'localhost');
 $dbName    = getenv('DB_NAME') ?: 'clinic';
 $adminUser = argValue($args, 'admin-user', getenv('DB_ADMIN_USER') ?: 'root');
 $adminPass = argValue($args, 'admin-pass', getenv('DB_ADMIN_PASSWORD') ?: '');
-$mysqldump = is_file('C:\\xampp\\mysql\\bin\\mysql.exe') ? 'C:\\xampp\\mysql\\bin\\mysql.exe' : 'mysql';
+
+// Prefer the local XAMPP install; support alternate XAMPP folders (e.g. xampp_new1).
+$mysqlCandidates = [
+    'C:\\xampp\\mysql\\bin\\mysql.exe',
+    'C:\\xampp_new1\\mysql\\bin\\mysql.exe',
+    'C:\\xampp\\new1\\mysql\\bin\\mysql.exe',
+];
+$mysqldump = 'mysql';
+foreach ($mysqlCandidates as $candidate) {
+    if (is_file($candidate)) {
+        $mysqldump = $candidate;
+        break;
+    }
+}
+if ($mysqldump === 'mysql') {
+    $which = trim((string)shell_exec('where mysql 2>nul'));
+    if ($which !== '') {
+        $mysqldump = strtok($which, "\r\n");
+    }
+}
 
 function fail(string $message): void
 {

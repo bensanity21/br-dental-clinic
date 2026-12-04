@@ -9,16 +9,9 @@ requireLogin();
 try {
 $user = currentUser();
 
-// Also fetch dentist info if role is doctor
+// Clinic dentists are directory records managed by the Super Admin; they are
+// not a login role. Legacy doctor sessions are rejected in requireLogin().
 $dentist = null;
-if ($user['role'] === 'doctor') {
-    $stmt = $pdo->prepare('SELECT id, specialization, phone_number FROM dentists WHERE user_id = ?');
-    $stmt->execute([$user['id']]);
-    $dentist = $stmt->fetch();
-    if ($dentist) {
-        $dentist['phone_number'] = phoneForDisplay($dentist['phone_number'] ?? null);
-    }
-}
 
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));

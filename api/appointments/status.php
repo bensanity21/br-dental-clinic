@@ -7,7 +7,7 @@ require_once '../../includes/db.php';
 require_once '../../includes/notifications.php';
 require_once '../../includes/activity.php';
 
-requireRole(['patient', 'doctor', 'super-admin']);
+requireRole(['patient', 'super-admin']);
 $user = currentUser();
 
 $data = json_decode(file_get_contents('php://input'), true);
@@ -25,17 +25,15 @@ if ((!is_int($appointmentId) && !(is_string($appointmentId) && ctype_digit($appo
 }
 $appointmentId = (int)$appointmentId;
 
-$snapshot = $pdo->prepare('SELECT a.status, a.patient_id, a.service_id, a.dentist_id, d.user_id AS dentist_user_id
+$snapshot = $pdo->prepare('SELECT a.status, a.patient_id, a.service_id, a.dentist_id
     FROM appointments a
-    LEFT JOIN dentists d ON d.id = a.dentist_id
     WHERE a.id = ?');
 $snapshot->execute([$appointmentId]);
 $initial = $snapshot->fetch();
 if (!$initial) {
     respondError('Appointment not found.', null, 404);
 }
-if (($user['role'] === 'patient' && (int)$initial['patient_id'] !== (int)$user['id'])
-    || ($user['role'] === 'doctor' && (int)($initial['dentist_user_id'] ?? 0) !== (int)$user['id'])) {
+if ($user['role'] === 'patient' && (int)$initial['patient_id'] !== (int)$user['id']) {
     // Do not distinguish an unowned appointment from an unknown ID.
     respondError('Appointment not found.', null, 404);
 }
@@ -65,12 +63,11 @@ try {
         respondError('Appointment not found.', null, 404);
     }
 
-    $stmt = $pdo->prepare("SELECT u.full_name AS patient_name, u.email AS patient_email, d.full_name AS dentist_name, d.user_id AS dentist_user_id FROM appointments a LEFT JOIN users u ON a.patient_id = u.id LEFT JOIN dentists d ON a.dentist_id = d.id WHERE a.id = ?");
+    $stmt = $pdo->prepare("SELECT u.full_name AS patient_name, u.email AS patient_email, d.full_name AS dentist_name FROM appointments a LEFT JOIN users u ON a.patient_id = u.id LEFT JOIN dentists d ON a.dentist_id = d.id WHERE a.id = ?");
     $stmt->execute([$appointmentId]);
     $names = $stmt->fetch() ?: [];
     $apt = array_merge($lockedAppointment, $names);
-    if (($user['role'] === 'patient' && (int)$apt['patient_id'] !== (int)$user['id'])
-        || ($user['role'] === 'doctor' && (int)($apt['dentist_user_id'] ?? 0) !== (int)$user['id'])) {
+    if ($user['role'] === 'patient' && (int)$apt['patient_id'] !== (int)$user['id']) {
         $pdo->rollBack();
         respondError('Appointment not found.', null, 404);
     }
@@ -101,10 +98,6 @@ $from = $apt['status'];
 if ($user['role'] === 'patient' && $newStatus !== 'Cancelled') {
     $pdo->rollBack();
     respondError('Patients can only cancel their own appointments.', null, 403);
-}
-if ($user['role'] === 'doctor' && $newStatus === 'Pending') {
-    $pdo->rollBack();
-    respondError('Dentists cannot set an appointment back to pending.', null, 403);
 }
 
 if (!in_array($newStatus, $allowedTransitions[$from] ?? [], true)) {
@@ -184,18 +177,12 @@ $statusMessages = [
 try {
     createInAppNotification($pdo, (int)$apt['patient_id'], $statusMessages[$newStatus]);
 
-    // Keep the dentist and the clinic informed.
-    if (in_array($newStatus, ['Approved', 'Completed', 'No-show'], true) && !empty($apt['dentist_user_id'])) {
-        createInAppNotification(
-            $pdo,
-            (int)$apt['dentist_user_id'],
-            "Appointment with {$apt['patient_name']} on $when is now $newStatus."
-        );
-    }
-    if ($newStatus === 'No-show') {
+    // Keep the clinic informed. Dentists no longer have login accounts, so
+    // staff notifications go to the Super Admin only.
+    if ($newStatus === 'No-show' || in_array($newStatus, ['Approved', 'Completed'], true)) {
         $admin = $pdo->query("SELECT id FROM users WHERE role = 'super-admin' LIMIT 1")->fetch();
         if ($admin) {
-            createInAppNotification($pdo, (int)$admin['id'], "{$apt['patient_name']} did not attend the appointment on $when.");
+            createInAppNotification($pdo, (int)$admin['id'], "Appointment #$appointmentId is now $newStatus ({$apt['patient_name']}, $when).");
         }
     }
 } catch (Throwable $e) {

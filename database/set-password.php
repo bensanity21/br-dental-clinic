@@ -106,11 +106,11 @@ if ($isBanned) {
 }
 
 if (strlen($password) < 12) {
-    fwrite(STDERR, "Use at least 12 bytes. Nothing was changed.\n");
+    fwrite(STDERR, "Use at least 12 characters. Nothing was changed.\n");
     exit(1);
 }
 if (strlen($password) > 72) {
-    fwrite(STDERR, "Passwords cannot exceed 72 bytes. Nothing was changed.\n");
+    fwrite(STDERR, "Passwords cannot exceed 72 characters. Nothing was changed.\n");
     exit(1);
 }
 

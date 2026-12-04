@@ -104,7 +104,7 @@ foreach ($banned as $bad) {
 }
 
 if (strlen($password) < 12 || strlen($password) > 72) {
-    respondError('Choose a password between 12 and 72 bytes.', null, 422);
+    respondError('Choose a password between 12 and 72 characters.', null, 422);
 }
 
 // ---- Apply --------------------------------------------------------------

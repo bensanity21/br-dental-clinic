@@ -1,14 +1,15 @@
 <?php
 // api/appointments/slots.php - Bookable slots for one dentist on one date
 // GET: ?date=YYYY-MM-DD&dentist_id=int
-// Patients and the dentist themselves (or the Super Admin) may read this.
+// Patients and the Super Admin may read this. Dentists are clinic directory
+// records only — there is no doctor login role.
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 require_once '../../includes/booking.php';
 
 requireLogin();
-requireRole(['patient', 'doctor', 'super-admin']);
+requireRole(['patient', 'super-admin']);
 $user = currentUser();
 
 $rawDate = $_GET['date'] ?? '';
@@ -29,16 +30,6 @@ if (isset($_GET['service_id']) && $_GET['service_id'] !== '') {
     $serviceDuration = (int)$duration;
     if ($serviceDuration < BOOKING_MIN_SERVICE_DURATION || $serviceDuration > BOOKING_MAX_SERVICE_DURATION) {
         respondError('Selected service has an invalid duration.', null, 422);
-    }
-}
-
-// A dentist may only inspect their own calendar.
-if ($user['role'] === 'doctor') {
-    $stmt = $pdo->prepare('SELECT id FROM dentists WHERE user_id = ? LIMIT 1');
-    $stmt->execute([$user['id']]);
-    $ownDentistId = (int)($stmt->fetchColumn() ?: 0);
-    if ($ownDentistId !== (int)$dentistId) {
-        respondError('You can only view your own schedule.', null, 403);
     }
 }
 

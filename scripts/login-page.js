@@ -22,7 +22,7 @@ const mfaRecoveryPanel = document.getElementById('mfa-recovery-panel');
 function redirectAfterLogin(data) {
   showToast("Welcome back, " + (data.name || 'Administrator') + "!");
   const wantsBooking = new URLSearchParams(window.location.search).get('intent') === 'booking';
-  const redirectUrl = (data.role === "super-admin" || data.role === "doctor")
+  const redirectUrl = data.role === "super-admin"
     ? new URL("./admin.html", document.baseURI).href
     : new URL(wantsBooking ? "./user.html#view-patient-services" : "./user.html", document.baseURI).href;
   window.location.replace(redirectUrl);
@@ -93,6 +93,16 @@ if (mfaCodeForm) {
         mfaRecoveryPanel?.classList.remove('hidden');
         setAuthAlert('Administrator MFA is enabled. Save each recovery code somewhere private.', 'success');
         return;
+      }
+      // Signed in with TOTP; warn when recovery codes are nearly gone.
+      if (result.data?.recovery_low || result.data?.recovery_used_this_sign_in) {
+        const remaining = Number(result.data?.recovery_remaining);
+        showToast(
+          Number.isFinite(remaining)
+            ? `Recovery codes remaining: ${remaining}. Regenerate from Settings when low.`
+            : 'Recovery codes are low. Regenerate from Settings soon.',
+          'error',
+        );
       }
       redirectAfterLogin(result.data);
     } catch {

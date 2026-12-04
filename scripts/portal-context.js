@@ -22,9 +22,9 @@ import { escapeHtml } from './escape.js';
 export const ctx = {
   /** Current user object from auth/me.php, or null. */
   currentUser: null,
-  /** 'patient' | 'doctor' | 'super-admin'. */
+  /** 'patient' | 'super-admin'. */
   role: '',
-  /** The dentist row linked to a doctor account, or null. */
+  /** Clinic dentist directory info (not a login role); usually null. */
   dentistInfo: null,
   /** Cached active services. */
   serviceCatalog: [],

@@ -7,7 +7,7 @@ require_once '../../includes/db.php';
 require_once '../../includes/encrypt.php';
 
 requireLogin();
-requireRole(['doctor', 'super-admin']);
+requireRole(['super-admin']);
 
 $user = currentUser();
 
@@ -29,10 +29,6 @@ if ($page > intdiv(PHP_INT_MAX, $limit)) respondError('Page is out of range.', n
 $allowedStatuses = ['Pending', 'Approved', 'Completed', 'Cancelled', 'Rescheduled', 'No-show'];
 $where = [];
 $params = [];
-if ($user['role'] === 'doctor') {
-    $where[] = 'd.user_id = ?';
-    $params[] = (int)$user['id'];
-}
 if (isset($_GET['status']) && $_GET['status'] !== '') {
     if (!is_string($_GET['status']) || !in_array($_GET['status'], $allowedStatuses, true)) {
         respondError('Invalid appointment status filter.', null, 400);

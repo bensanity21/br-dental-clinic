@@ -337,7 +337,7 @@ CREATE TABLE `users` (
   `home_address` text DEFAULT NULL,
   `date_of_birth` text DEFAULT NULL,
   `language_preference` varchar(5) NOT NULL DEFAULT 'en',
-  `role` enum('patient','doctor','super-admin') NOT NULL DEFAULT 'patient',
+  `role` enum('patient','super-admin') NOT NULL DEFAULT 'patient',
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `password_changed_at` datetime DEFAULT NULL,
   `email_verified_at` datetime DEFAULT current_timestamp() COMMENT 'NULL means a public patient signup still needs mailbox verification',
@@ -399,17 +399,10 @@ CREATE TABLE `mfa_recovery_codes` (
 INSERT INTO `users` (`id`, `full_name`, `email`, `password_hash`, `role`) VALUES
 (1, 'Super Admin', 'admin@brdental.com', 'CHANGE_ME', 'super-admin');
 
--- Dentist account for Dr. Ma. Elena B. Retuerna
-INSERT INTO `users` (`id`, `full_name`, `email`, `password_hash`, `role`) VALUES
-(2, 'Dr. Ma. Elena B. Retuerna', 'elena@brdental.com', 'CHANGE_ME', 'doctor');
-
--- Dentist account for Dr. John Smith
-INSERT INTO `users` (`id`, `full_name`, `email`, `password_hash`, `role`) VALUES
-(3, 'Dr. John Smith', 'smith@brdental.com', 'CHANGE_ME', 'doctor');
-
+-- Clinic dentists are directory records only (no login / no doctor role).
 INSERT INTO `dentists` (`id`, `user_id`, `full_name`, `specialization`, `phone_number`) VALUES
-(1, 2, 'Dr. Ma. Elena B. Retuerna', 'General Dentistry', NULL),
-(2, 3, 'Dr. John Smith', 'Oral Surgery', NULL);
+(1, NULL, 'Dr. Ma. Elena B. Retuerna', 'General Dentistry', NULL),
+(2, NULL, 'Dr. John Smith', 'Oral Surgery', NULL);
 
 -- Services
 INSERT INTO `services` (`service_name`, `description`, `price`, `duration_minutes`, `is_active`) VALUES

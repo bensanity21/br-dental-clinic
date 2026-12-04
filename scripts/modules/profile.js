@@ -306,7 +306,7 @@ export function initProfile(context = {}) {
     const newPassword = byId('new-password').value;
     const confirmPassword = byId('confirm-new-password').value;
     const passwordBytes = new TextEncoder().encode(newPassword).length;
-    if (passwordBytes < 12 || passwordBytes > 72) { showToast('New password must be between 12 and 72 bytes.', 'error'); return; }
+    if (passwordBytes < 12 || passwordBytes > 72) { showToast('New password must be between 12 and 72 characters.', 'error'); return; }
     if (newPassword !== confirmPassword) { showToast('The new passwords do not match.', 'error'); byId('confirm-new-password').focus(); return; }
     if (newPassword === currentPassword) { showToast('Choose a new password different from your current password.', 'error'); return; }
     const confirmed = await confirmModal({ title: 'Change Password', message: 'Change your account password?' });
@@ -326,7 +326,7 @@ export function initProfile(context = {}) {
     const newPassword = byId('admin-new-pass').value;
     const confirmPassword = byId('admin-confirm-pass')?.value || '';
     const passwordBytes = new TextEncoder().encode(newPassword).length;
-    if (passwordBytes < 12 || passwordBytes > 72) { showToast('New password must be between 12 and 72 bytes.', 'error'); return; }
+    if (passwordBytes < 12 || passwordBytes > 72) { showToast('New password must be between 12 and 72 characters.', 'error'); return; }
     if (newPassword !== confirmPassword) { showToast('The new passwords do not match.', 'error'); byId('admin-confirm-pass')?.focus(); return; }
     if (newPassword === currentPassword) { showToast('Choose a new password different from your current password.', 'error'); return; }
     const confirmed = await confirmModal({ title: 'Change Password', message: 'Change your account password?' });

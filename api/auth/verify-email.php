@@ -5,6 +5,7 @@ require_once '../../includes/response.php';
 require_once '../../includes/activity.php';
 
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+requireSameOriginJsonMutation();
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     header('Allow: POST');
     respondError('Method not allowed.', null, 405);

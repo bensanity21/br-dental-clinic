@@ -90,6 +90,13 @@ try {
         );
     }
 
+    // Legacy dentist logins are disabled: only patient and super-admin remain.
+    if (!in_array($user['role'], ['patient', 'super-admin'], true)) {
+        recordLoginRateLimitFailure($pdo, $rateLimit['keys']);
+        $pdo->commit();
+        respondError('This account type is no longer supported. Please contact the clinic.', null, 403);
+    }
+
     if ($user['role'] !== 'super-admin') {
         // Admin failures remain in place until the second factor succeeds.
         clearLoginRateLimits($pdo, $email);

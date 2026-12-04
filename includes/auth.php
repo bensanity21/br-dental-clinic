@@ -114,6 +114,8 @@ function requireLogin(): void {
     // must not outlive the authorization stored on the account. A demotion,
     // promotion, or account deletion invalidates the old session and requires
     // the user to authenticate again before any protected route can proceed.
+    // Only patient and super-admin are supported login roles; the legacy
+    // doctor role is rejected so old sessions cannot keep a staff portal open.
     $pdo = $GLOBALS['pdo'] ?? null;
     if (!$pdo instanceof PDO) {
         respondError('Your session could not be verified. Please try again.', null, 503);
@@ -128,6 +130,11 @@ function requireLogin(): void {
         $_SESSION = [];
         session_destroy();
         respondError('Your account permissions changed. Please sign in again.', null, 401);
+    }
+    if (!in_array($databaseRole, ['patient', 'super-admin'], true)) {
+        $_SESSION = [];
+        session_destroy();
+        respondError('This account type is no longer supported. Please contact the clinic.', null, 403);
     }
     if (($databaseRole === 'patient' && empty($account['email_verified_at']))
         || ($databaseRole === 'super-admin' && empty($account['mfa_enabled_at']))) {

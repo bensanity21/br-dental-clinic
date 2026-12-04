@@ -20,9 +20,10 @@ try {
     }
     $id = (int)$id;
 
-    // Prevent demoting/promoting to super-admin via this form
-    if (isset($data['role']) && !in_array($data['role'], ['patient', 'doctor'], true)) {
-        respondError('Invalid role. Only patient and doctor accounts can be created or changed here.', null, 400);
+    // Prevent demoting/promoting to super-admin via this form.
+    // The doctor login role has been removed; only patient is updatable here.
+    if (isset($data['role']) && $data['role'] !== 'patient') {
+        respondError('Invalid role. Only patient accounts can be changed here.', null, 400);
     }
 
     // Validate optional plain fields before any write.

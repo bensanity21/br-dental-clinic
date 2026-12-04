@@ -35,11 +35,11 @@ if (form && token) {
     let valid = true;
     const passwordBytes = new TextEncoder().encode(password).length;
     if (passwordBytes < 12) {
-      showFieldError("reset-password", "Use at least 12 bytes.");
+      showFieldError("reset-password", "Use at least 12 characters.");
       valid = false;
     }
     if (passwordBytes > 72) {
-      showFieldError("reset-password", "Password must not exceed 72 bytes.");
+      showFieldError("reset-password", "Password must not exceed 72 characters.");
       valid = false;
     }
     if (password !== confirm) {

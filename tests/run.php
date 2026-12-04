@@ -96,8 +96,8 @@ try {
             'new_password' => str_repeat("\xC3\xA9", 37),
             'confirm_password' => str_repeat("\xC3\xA9", 37),
         ]);
-        $t->eq(400, $s, 'password change rejects a password over 72 bytes');
-        $t->ok(str_contains((string)($r['message'] ?? ''), '72 bytes'), 'password change explains the byte limit');
+        $t->eq(400, $s, 'password change rejects a password over 72 characters');
+        $t->ok(str_contains((string)($r['message'] ?? ''), '72 characters'), 'password change explains the character limit');
 
         [$s, $r] = $admin->get('api/auth/me.php');
         $t->eq(true, $r['success'] ?? null, 'authenticated session is accepted');
@@ -364,8 +364,8 @@ try {
             'password' => str_repeat("\xC3\xA9", 37),
             'role' => 'patient',
         ]);
-        $t->eq(400, $s, 'admin-created account rejects a password over 72 bytes');
-        $t->ok(str_contains((string)($r['message'] ?? ''), '72 bytes'), 'admin account validation explains the byte limit');
+        $t->eq(400, $s, 'admin-created account rejects a password over 72 characters');
+        $t->ok(str_contains((string)($r['message'] ?? ''), '72 characters'), 'admin account validation explains the character limit');
 
         $email = 'doctor' . time() . '@test.local';
         [$s, $r] = $admin->post('api/users/create.php', [
@@ -450,8 +450,8 @@ try {
             'email' => 'signup-long-' . bin2hex(random_bytes(4)) . '@test.local',
             'password' => str_repeat("\xC3\xA9", 37),
         ]);
-        $t->eq(400, $s, 'public signup rejects a password over 72 bytes');
-        $t->ok(str_contains((string)($r['message'] ?? ''), '72 bytes'), 'signup explains the byte limit');
+        $t->eq(400, $s, 'public signup rejects a password over 72 characters');
+        $t->ok(str_contains((string)($r['message'] ?? ''), '72 characters'), 'signup explains the character limit');
         $signupEmail = 'self' . time() . '@test.local';
         [$s, $r] = $anon->post('api/signup.php', [
             'fullName' => 'Self Signup',
@@ -671,8 +671,8 @@ try {
             'new_password' => str_repeat("\xC3\xA9", 37),
             'confirm_password' => str_repeat("\xC3\xA9", 37),
         ]);
-        $t->eq(422, $s, 'password reset rejects a password over 72 bytes');
-        $t->ok(str_contains((string)($r['message'] ?? ''), '72 bytes'), 'password reset explains the byte limit');
+        $t->eq(422, $s, 'password reset rejects a password over 72 characters');
+        $t->ok(str_contains((string)($r['message'] ?? ''), '72 characters'), 'password reset explains the character limit');
 
         // A token of the wrong shape is refused without touching the database.
         [$s, $r] = $anon->post('api/auth/password-reset-confirm.php', [

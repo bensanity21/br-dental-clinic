@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
-  <link rel="stylesheet" href="style.css?v=43">
+  <link rel="stylesheet" href="style.css?v=44">
 </head>
 <body>
   <a class="skip-link" href="#views-viewport">Skip to main content</a>
@@ -260,11 +260,17 @@
           </div>
 
           <div class="card mb-3">
-            <div class="form-group">
-              <label for="avail-dentist-select">Dentist</label>
-              <select id="avail-dentist-select"><option value="">Loading dentistsâ€¦</option></select>
-              <span class="field-hint" id="avail-dentist-hint"></span>
+            <div class="flex-between" style="gap:0.75rem;flex-wrap:wrap;">
+              <div class="form-group" style="flex:1;min-width:220px;margin:0;">
+                <label for="avail-dentist-select">Dentist</label>
+                <select id="avail-dentist-select"><option value="">Loading dentists…</option></select>
+                <span class="field-hint" id="avail-dentist-hint"></span>
+              </div>
+              <div class="form-group" style="margin:0;">
+                <button type="button" class="btn btn-outline" id="btn-add-dentist">Add dentist</button>
+              </div>
             </div>
+            <p class="field-hint mt-2">Dentists are clinic directory entries used for booking — they do not sign in to this website.</p>
           </div>
 
           <form id="availability-form" novalidate>
@@ -403,7 +409,7 @@
 
           <div id="printable-report" class="card">
             <div class="report-print-header">
-              <h2><span data-clinic="name">BR Dental Clinic</span> â€” Official Summary Report</h2>
+              <h2>BR Dental Clinic - Official Summary Report</h2>
               <p><span data-clinic="address">73 Nyugan Road, Paliparan 1, DasmariÃ±as City, Cavite</span> | Phone: <span data-clinic="phone">09066636112</span></p>
               <hr class="divider">
             </div>
@@ -482,6 +488,30 @@
                 <button type="button" class="btn btn-secondary" id="btn-admin-ip-add-current">Add My Current Address</button>
                 </fieldset>
               </form>
+            </section>
+            <section class="card form-card-narrow" aria-labelledby="mfa-recovery-heading">
+              <h2 id="mfa-recovery-heading">MFA Recovery Codes</h2>
+              <p class="text-sub">
+                Each recovery code works once. Regenerate a full set anytime while signed in
+                (authenticator app still required). Previous unused codes stop working.
+              </p>
+              <p class="text-sub" id="mfa-recovery-status">Checking remaining codes…</p>
+              <div class="form-group">
+                <label for="mfa-regen-code">Current authenticator code</label>
+                <input type="text" id="mfa-regen-code" inputmode="numeric" autocomplete="one-time-code"
+                  maxlength="6" placeholder="6-digit code" pattern="[0-9]{6}">
+              </div>
+              <button type="button" class="btn btn-primary" id="btn-regen-recovery">Generate new recovery codes</button>
+              <div id="mfa-recovery-codes-panel" class="mfa-recovery-panel hidden" role="region" aria-live="polite" aria-labelledby="mfa-codes-heading">
+                <h3 id="mfa-codes-heading">Your new recovery codes</h3>
+                <p class="text-sub"><strong>Copy and save these now — they are shown only once.</strong> Previous unused codes no longer work.</p>
+                <ul id="mfa-regen-codes-list" class="mfa-recovery-list"></ul>
+                <p class="field-hint">Store them in a password manager or printed copy, not only in this browser.</p>
+              </div>
+              <p class="field-hint mt-2">
+                Locked out with no phone and no codes? On the server run:
+                <code>php tools/regenerate-mfa-recovery.php admin@brdental.com --reset-mfa</code>
+              </p>
             </section>
           </div>
         </section>
@@ -571,6 +601,6 @@
   <script type="module" src="scripts/api.js?v=9"></script>
   <script type="module" src="scripts/modal.js?v=11"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
-  <script type="module" src="scripts/portal.js?v=60"></script>
+  <script type="module" src="scripts/portal.js?v=65"></script>
 </body>
 </html>

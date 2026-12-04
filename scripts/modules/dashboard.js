@@ -10,7 +10,7 @@ import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=3'
 export function createDashboard({ el, getRole }) {
   async function renderDashboardIfRoleAdminOrDoctor() {
     const role = getRole();
-    if (role !== 'super-admin' && role !== 'doctor') return;
+    if (role !== 'super-admin') return;
     const res = await api.get('dashboard/stats.php');
     if (!res.success) return;
     const k = res.data;
@@ -27,17 +27,25 @@ export function createDashboard({ el, getRole }) {
 
   async function renderAdminPatients() {
     const res = await api.get('users/list.php?role=patient');
-    if (!res.success) { showToast('Failed to load patients.', 'error'); return; }
+    if (!res.success) {
+      if (el.adminPatientsTbody) {
+        el.adminPatientsTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">' +
+          escapeHtml(res.message || 'Failed to load patients.') + '</td></tr>';
+      }
+      showToast(res.message || 'Failed to load patients.', 'error');
+      return;
+    }
     const patients = res.data || [];
     if (el.adminPatientsTbody) {
       const q = el.adminPatientsSearch ? el.adminPatientsSearch.value.toLowerCase() : '';
       const filtered = patients.filter((p) => p.full_name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q));
       if (filtered.length === 0) {
-        el.adminPatientsTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No patients found.</td></tr>';
+        const emptyMessage = q ? 'No patients found.' : 'No patients yet.';
+        el.adminPatientsTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">' + escapeHtml(emptyMessage) + '</td></tr>';
       } else {
         el.adminPatientsTbody.innerHTML = filtered.map((p) => (
           '<tr>' +
-          '<td>' + p.id + '</td>' +
+          '<td>' + Number(p.id) + '</td>' +
           '<td><button type="button" class="text-link-button" data-patient-profile="' + Number(p.id) + '">' + escapeHtml(p.full_name) + '</button></td>' +
           '<td>' + escapeHtml(p.email) + '</td>' +
           '<td>' + escapeHtml(p.phone_number || '') + '</td>' +

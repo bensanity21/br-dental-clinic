@@ -1,7 +1,8 @@
 <?php
-// api/users/create.php - Create a Doctor or Patient account (super-admin only)
-// Role 'super-admin' is NOT allowed from this form.
-// POST: { full_name, email, password, role: 'doctor'|'patient', phone_number, specialization }
+// api/users/create.php - Create a Patient account (super-admin only)
+// Role 'super-admin' and the legacy 'doctor' role are NOT allowed here.
+// Clinic dentists are directory rows in `dentists` (no login account).
+// POST: { full_name, email, password, role: 'patient', phone_number }
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
@@ -17,22 +18,21 @@ $data = json_decode(file_get_contents('php://input'), true);
 $fullName = trim($data['full_name'] ?? '');
 $email = filter_var($data['email'] ?? '', FILTER_VALIDATE_EMAIL);
 $password = $data['password'] ?? '';
-$role = $data['role'] ?? '';
+$role = $data['role'] ?? 'patient';
 $phone = trim($data['phone_number'] ?? '');
-$specialization = trim($data['specialization'] ?? '');
 
-// Security: only doctor or patient can be created here — never super-admin
-if (!in_array($role, ['doctor', 'patient'], true)) {
-    respondError('Invalid role. Only Doctor and Patient accounts can be created here.', null, 400);
+// Security: only patient login accounts can be created from this form.
+if ($role !== 'patient') {
+    respondError('Invalid role. Only patient accounts can be created here. Clinic dentists are managed on the Availability page.', null, 400);
 }
 if (!$fullName || !$email || !is_string($password) || $password === '') {
     respondError('Full name, valid email, and password are required.', null, 400);
 }
 if (strlen($password) < 12) {
-    respondError('Password must be at least 12 bytes.', null, 400);
+    respondError('Password must be at least 12 characters.', null, 400);
 }
 if (strlen($password) > 72) {
-    respondError('Password must not exceed 72 bytes.', null, 400);
+    respondError('Password must not exceed 72 characters.', null, 400);
 }
 
 // Email uniqueness
@@ -49,14 +49,8 @@ $phoneStored = phoneForStorage($phone);
 $pdo->beginTransaction();
 try {
     $stmt = $pdo->prepare('INSERT INTO users (full_name, email, password_hash, phone_number, phone_number_hash, role) VALUES (?, ?, ?, ?, ?, ?)');
-    $stmt->execute([$fullName, $email, $hash, $phoneStored['cipher'], $phoneStored['hash'], $role]);
+    $stmt->execute([$fullName, $email, $hash, $phoneStored['cipher'], $phoneStored['hash'], 'patient']);
     $userId = $pdo->lastInsertId();
-
-    // If doctor, create linked dentist profile
-    if ($role === 'doctor') {
-        $stmt = $pdo->prepare('INSERT INTO dentists (user_id, full_name, specialization, phone_number) VALUES (?, ?, ?, ?)');
-        $stmt->execute([$userId, $fullName, $specialization, $phoneStored['cipher']]);
-    }
     clearLoginRateLimits($pdo, $email);
     $pdo->commit();
 } catch (Exception $e) {
@@ -66,6 +60,6 @@ try {
 
 logActivity($pdo, 'user.create', 'users', $userId,
     'User account created.',
-    ['role' => $role]);
+    ['role' => 'patient']);
 
-respondSuccess("$role account created successfully", ['user_id' => $userId, 'role' => $role], 201);
+respondSuccess('Patient account created successfully', ['user_id' => $userId, 'role' => 'patient'], 201);

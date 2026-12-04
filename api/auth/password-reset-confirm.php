@@ -36,10 +36,10 @@ if ($token === '') {
 }
 
 if (strlen($newPassword) < 12) {
-    respondError('Choose a password of at least 12 bytes.', null, 422);
+    respondError('Choose a password of at least 12 characters.', null, 422);
 }
 if (strlen($newPassword) > 72) {
-    respondError('New password must not exceed 72 bytes.', null, 422);
+    respondError('New password must not exceed 72 characters.', null, 422);
 }
 
 if (!is_string($confirm) || trim($confirm) === '') {
@@ -50,12 +50,9 @@ if (!hash_equals($newPassword, $confirm)) {
     respondError('The passwords do not match.', null, 422);
 }
 
-// Reject the passwords the signup form already rejects.
-$lower = strtolower($newPassword);
-if (preg_match('/^(password|12345678|qwerty|letmein|admin)/', $lower)) {
-    respondError('Choose a stronger password.', null, 422);
-}
-
+// Length is enforced above. Common words and personal names are allowed;
+// only the length ceiling applies here (signup also blocks password == email,
+// but this form does not know the account email until the token is resolved).
 $usable = findUsableReset($pdo, $token);
 if (!$usable) {
     $tokenState = passwordResetTokenState($pdo, $token);

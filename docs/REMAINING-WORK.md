@@ -30,6 +30,7 @@ environment-variable, database privilege, and HTTPS instructions.
 | 12 | Verify with `php tools/check-exposed.php` that no account accepts an exposed password | run after rotation |
 | 13 | Write down the **key custody** procedure: who holds it, where | a clinic that loses the key loses records |
 | 14 | If you rotate the encryption key, run `php tools/reindex-phones.php` | or patients stop being findable by phone |
+| 15 | Keep MFA recovery codes backed up offline; regenerate from **Settings → MFA Recovery Codes** when ≤3 remain | emergency CLI: `php tools/regenerate-mfa-recovery.php admin@brdental.com --reset-mfa` if phone + codes are both lost |
 
 ## Completed since the last rubric pass
 

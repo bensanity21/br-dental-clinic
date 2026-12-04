@@ -1,12 +1,15 @@
 <?php
-// api/users/list.php - List users (admin only)
-// GET: ?role=patient|doctor|super-admin (optional), ?page=, ?limit=
+// api/users/list.php - List users (super-admin only)
+// GET: ?role=patient|super-admin (optional), ?page=, ?limit=
+// The doctor login role has been removed; clinic dentists live in the
+// `dentists` directory table and are managed from the Availability page.
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 
 requireLogin();
 requireRole(['super-admin']);
+$user = currentUser();
 
 $roleFilter = $_GET['role'] ?? '';
 $pageRaw = $_GET['page'] ?? '1';
@@ -19,15 +22,18 @@ if (!is_string($pageRaw) || !ctype_digit($pageRaw)
 $page = max(1, (int)$pageRaw);
 $limit = min(200, max(1, (int)$limitRaw));
 
-$where = ['1=1'];
+$where = [];
 $params = [];
-if ($roleFilter && in_array($roleFilter, ['patient', 'doctor', 'super-admin'], true)) {
-    $where[] = 'role = ?';
+if ($roleFilter && in_array($roleFilter, ['patient', 'super-admin'], true)) {
+    $where[] = 'u.role = ?';
     $params[] = $roleFilter;
+} else {
+    $where[] = "u.role IN ('patient', 'super-admin')";
 }
+
 $whereSql = implode(' AND ', $where);
 
-$count = $pdo->prepare("SELECT COUNT(*) FROM users WHERE $whereSql");
+$count = $pdo->prepare("SELECT COUNT(*) FROM users u WHERE $whereSql");
 $count->execute($params);
 $total = (int)$count->fetchColumn();
 $totalPages = max(1, (int)ceil($total / $limit));
@@ -35,10 +41,10 @@ $page = min($page, $totalPages);
 $offset = ($page - 1) * $limit;
 
 $stmt = $pdo->prepare("
-    SELECT id, full_name, email, phone_number, role, created_at
-    FROM users
+    SELECT u.id, u.full_name, u.email, u.phone_number, u.role, u.created_at
+    FROM users u
     WHERE $whereSql
-    ORDER BY created_at DESC
+    ORDER BY u.created_at DESC
     LIMIT $limit OFFSET $offset
 ");
 $stmt->execute($params);

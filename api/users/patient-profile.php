@@ -1,5 +1,5 @@
 <?php
-// api/users/patient-profile.php - Staff-only view of a patient's editable profile.
+// api/users/patient-profile.php - Super-admin view of a patient's profile.
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
@@ -8,6 +8,7 @@ require_once '../../includes/phone.php';
 
 requireLogin();
 requireRole(['super-admin']);
+$user = currentUser();
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 if (!$id) respondError('A valid patient ID is required.', null, 400);
 

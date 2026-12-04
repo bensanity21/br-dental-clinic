@@ -90,7 +90,7 @@ export async function renderAdminUsers() {
   paintUsersPagination(pagination);
 }
 
-/** Open the create-account modal. Only dentists and patients can be created. */
+/** Open the create-account modal. Only patient login accounts can be created. */
 export function openCreateUserModal() {
   const body = '' +
     '<div class="form-group"><label for="new-user-name">Full name</label>' +
@@ -98,8 +98,8 @@ export function openCreateUserModal() {
     '<div class="form-group"><label for="new-user-email">Email</label>' +
     '<input type="email" id="new-user-email" placeholder="name@example.com" required></div>' +
     '<div class="form-group"><label for="new-user-role">Role</label>' +
-    '<select id="new-user-role"><option value="doctor">Dentist</option>' +
-    '<option value="patient">Patient</option></select></div>' +
+    '<select id="new-user-role"><option value="patient" selected>Patient</option></select>' +
+    '<span class="field-hint">Only patient accounts can sign in. Clinic dentists are added on the Availability page.</span></div>' +
     '<div class="form-group"><label for="new-user-phone">Phone number (optional)</label>' +
     '<input type="text" id="new-user-phone" placeholder="09XXXXXXXXX"></div>' +
     '<div class="form-group"><label for="new-user-password">Temporary password</label>' +
@@ -114,17 +114,17 @@ export function openCreateUserModal() {
         const payload = {
           full_name: document.getElementById('new-user-name')?.value.trim() || '',
           email: document.getElementById('new-user-email')?.value.trim() || '',
-          role: document.getElementById('new-user-role')?.value || 'patient',
+          role: 'patient',
           phone_number: document.getElementById('new-user-phone')?.value.trim() || '',
           password: document.getElementById('new-user-password')?.value || '',
         };
         const passwordBytes = new TextEncoder().encode(payload.password).length;
         if (!payload.full_name || !payload.email || passwordBytes < 12) {
-          showToast('Full name, email and a password of at least 12 bytes are required.', 'error');
+          showToast('Full name, email and a password of at least 12 characters are required.', 'error');
           return false;
         }
         if (passwordBytes > 72) {
-          showToast('Password must not exceed 72 bytes.', 'error');
+          showToast('Password must not exceed 72 characters.', 'error');
           return false;
         }
         const res = await api.post('users/create.php', payload);

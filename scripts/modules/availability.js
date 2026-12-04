@@ -130,19 +130,6 @@ export async function renderAdminDentists() {
   const select = document.getElementById('avail-dentist-select');
   if (!select) return;
 
-  // A dentist has exactly one calendar: their own. Hide the picker entirely.
-  if (getRole() === 'doctor') {
-    const pickerCard = select.closest('.card');
-    if (pickerCard) pickerCard.classList.add('hidden');
-    const res = await api.get('dentists/availability.php');
-    if (!res.success) {
-      showToast(res.message || 'Could not load your availability.', 'error');
-      return;
-    }
-    applyAvailabilityData(res.data);
-    return;
-  }
-
   const res = await api.get('dentists/list.php');
   if (!res.success) { showToast(res.message || 'Could not load dentists.', 'error'); return; }
   const dentists = res.data || [];
@@ -167,7 +154,23 @@ export function initAvailability(context = {}) {
   getRole = typeof context.getRole === 'function' ? context.getRole : () => '';
 
   const availSelect = document.getElementById('avail-dentist-select');
-  if (availSelect) availSelect.addEventListener('change', () => loadDentistAvailability(availSelect.value));
+    if (availSelect) availSelect.addEventListener('change', () => loadDentistAvailability(availSelect.value));
+
+  document.getElementById('btn-add-dentist')?.addEventListener('click', async () => {
+    const name = (window.prompt('Dentist full name (e.g. Dr. Juan Dela Cruz)') || '').trim();
+    if (!name) return;
+    const specialization = (window.prompt('Specialization (optional, e.g. General Dentistry)') || '').trim();
+    const res = await api.post('dentists/create.php', {
+      full_name: name,
+      specialization,
+    });
+    if (res.success) {
+      showToast('Dentist added.');
+      await renderAdminDentists();
+    } else {
+      showToast(res.message || 'Could not add dentist.', 'error');
+    }
+  });
 
   // Toggling a weekday enables or disables its two time inputs.
   const availDays = document.getElementById('availability-days');

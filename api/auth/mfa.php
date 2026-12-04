@@ -5,6 +5,7 @@ require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 require_once '../../includes/encrypt.php';
 require_once '../../includes/totp.php';
+require_once '../../includes/mfa_recovery.php';
 require_once '../../includes/login_rate_limit.php';
 require_once '../../includes/admin_ip.php';
 require_once '../../includes/activity.php';
@@ -128,14 +129,7 @@ try {
             $enable->execute([encryptData($secret), $matchedStep, $pendingUserId]);
             if ($enable->rowCount() !== 1) throw new RuntimeException('Administrator MFA could not be enabled.');
 
-            $pdo->prepare('DELETE FROM mfa_recovery_codes WHERE user_id = ?')->execute([$pendingUserId]);
-            $insertCode = $pdo->prepare('INSERT INTO mfa_recovery_codes (user_id, code_hash) VALUES (?, ?)');
-            for ($i = 0; $i < 10; $i++) {
-                $plainCode = strtoupper(bin2hex(random_bytes(8)));
-                $recoveryCodes[] = substr($plainCode, 0, 4) . '-' . substr($plainCode, 4, 4)
-                    . '-' . substr($plainCode, 8, 4) . '-' . substr($plainCode, 12, 4);
-                $insertCode->execute([$pendingUserId, password_hash($plainCode, PASSWORD_DEFAULT)]);
-            }
+            $recoveryCodes = regenerateMfaRecoveryCodes($pdo, $pendingUserId);
         }
     } else {
         if (empty($user['mfa_enabled_at']) || empty($user['mfa_totp_secret'])) {
@@ -179,6 +173,7 @@ try {
     }
 
     clearLoginRateLimits($pdo, (string)$user['email']);
+    $remainingRecovery = countMfaRecoveryCodes($pdo, $pendingUserId);
     $pdo->commit();
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
@@ -197,11 +192,24 @@ logActivity(
     ['id' => $pendingUserId, 'name' => 'Administrator', 'role' => 'super-admin']
 );
 
-respondSuccess($pendingKind === 'enroll' ? 'MFA is enabled. Save the recovery codes now.' : 'Login successful.', [
+$usedRecovery = $pendingKind === 'login' && $matchedRecoveryId !== null;
+$payload = [
     'id' => (int)$user['id'],
     'name' => (string)$user['full_name'],
     'email' => (string)$user['email'],
     'role' => 'super-admin',
     'csrf_token' => $csrfToken,
     'recovery_codes' => $recoveryCodes,
-]);
+    'recovery_remaining' => $remainingRecovery,
+    'recovery_low' => mfaRecoveryCodesAreLow($remainingRecovery),
+    'recovery_used_this_sign_in' => $usedRecovery,
+];
+
+respondSuccess(
+    $pendingKind === 'enroll'
+        ? 'MFA is enabled. Save the recovery codes now.'
+        : ($usedRecovery
+            ? 'Login successful with a recovery code. Save new codes from Settings before you run out.'
+            : 'Login successful.'),
+    $payload
+);

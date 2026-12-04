@@ -36,29 +36,8 @@ if ($user['role'] === 'super-admin') {
     ");
     $stmt->execute([$today]);
     $upcoming = $stmt->fetchAll();
-} elseif ($user['role'] === 'doctor') {
-    $stmt = $pdo->prepare('SELECT id FROM dentists WHERE user_id = ? LIMIT 1');
-    $stmt->execute([$user['id']]);
-    $dentist = $stmt->fetch();
-    $dId = $dentist ? (int)$dentist['id'] : 0;
-    $totalPatients = countQuery($pdo, 'SELECT COUNT(DISTINCT patient_id) FROM appointments WHERE dentist_id = ?', [$dId]);
-    $todayAppts = countQuery($pdo, 'SELECT COUNT(*) FROM appointments WHERE appointment_date = ? AND dentist_id = ?', [$today, $dId]);
-    $pending = countQuery($pdo, "SELECT COUNT(*) FROM appointments WHERE status = 'Pending' AND dentist_id = ?", [$dId]);
-    $activeDentists = 1;
-    $completedMonth = countQuery($pdo, "SELECT COUNT(*) FROM appointments WHERE status = 'Completed' AND appointment_date >= ? AND dentist_id = ?", [$startMonth, $dId]);
-    $stmt = $pdo->prepare("
-        SELECT a.id, a.appointment_date, a.time_slot, a.status, u.full_name AS patient_name, s.service_name
-        FROM appointments a
-        LEFT JOIN users u ON a.patient_id = u.id
-        LEFT JOIN services s ON a.service_id = s.id
-        WHERE a.dentist_id = ? AND a.appointment_date >= ? AND a.status IN ('Pending','Approved')
-        ORDER BY a.appointment_date ASC, a.time_slot ASC
-        LIMIT 10
-    ");
-    $stmt->execute([$dId, $today]);
-    $upcoming = $stmt->fetchAll();
 } else {
-    // patient
+    // patient — only this patient's own numbers
     $totalPatients = 1;
     $stmt = $pdo->prepare('SELECT COUNT(*) FROM appointments WHERE appointment_date = ? AND patient_id = ?');
     $stmt->execute([$today, $user['id']]);

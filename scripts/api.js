@@ -95,7 +95,7 @@ export async function redirectIfSignedIn() {
   const role = data && data.user ? data.user.role : null;
   if (!role) return;
   const wantsBooking = new URLSearchParams(window.location.search).get('intent') === 'booking';
-  const page = (role === 'super-admin' || role === 'doctor') ? './admin.html' : (wantsBooking ? './user.html#view-patient-services' : './user.html');
+  const page = role === 'super-admin' ? './admin.html' : (wantsBooking ? './user.html#view-patient-services' : './user.html');
   window.location.replace(new URL(page, document.baseURI).href);
 }
 

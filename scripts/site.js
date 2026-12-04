@@ -149,7 +149,7 @@ export function initBookingLinks() {
           window.location.assign(new URL('./user.html#view-patient-services', document.baseURI).href);
           return;
         }
-        if (role === 'super-admin' || role === 'doctor') {
+        if (role === 'super-admin') {
           window.location.assign(new URL('./admin.html', document.baseURI).href);
           return;
         }
@@ -170,7 +170,7 @@ export async function redirectIfSignedIn() {
     const body = await res.json();
     const role = body?.data?.user?.role;
     if (!role) return;
-    const page = (role === 'super-admin' || role === 'doctor') ? './admin.html' : './user.html';
+    const page = role === 'super-admin' ? './admin.html' : './user.html';
     window.location.replace(new URL(page, document.baseURI).href);
   } catch {
     // Not signed in, or the endpoint is unavailable: stay on the public site.

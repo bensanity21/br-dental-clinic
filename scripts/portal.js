@@ -1,4 +1,4 @@
-// scripts/portal.js - API-driven portal (patient / doctor / super-admin)
+// scripts/portal.js - API-driven portal (patient / super-admin)
 // Replaces localStorage demo state with real backend database calls.
 // All mutations require confirmModal + go through API endpoints (PDO, prepared statements).
 
@@ -10,34 +10,27 @@ import { setLanguage, t } from './i18n.js?v=6';
 import { escapeHtml } from './escape.js';
 import { renderReport, initReports } from './modules/reports.js?v=2';
 import { renderActivityLog, initActivityLog } from './modules/activity.js?v=2';
-import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=2';
-import { renderAdminRecords, initRecords } from './modules/records.js?v=2';
-import { renderAdminDentists, initAvailability } from './modules/availability.js?v=2';
+import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=4';
+import { renderAdminRecords, initRecords } from './modules/records.js?v=3';
+import { renderAdminDentists, initAvailability } from './modules/availability.js?v=3';
 import {
   renderPatientProfile, renderPatientSettings, initProfile,
   profileFormIsDirty, resetProfileEdit,
-} from './modules/profile.js?v=2';
+} from './modules/profile.js?v=3';
 import { createNotifications } from './modules/notifications.js?v=1';
 import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=1';
-import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=1';
+import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=3';
 import { createAppointments } from './modules/appointments.js?v=1';
 import { createBooking } from './modules/booking.js?v=1';
 import { createServices } from './modules/services.js?v=1';
 import { createDentists } from './modules/dentists.js?v=1';
-import { createDashboard } from './modules/dashboard.js?v=1';
+import { createDashboard } from './modules/dashboard.js?v=2';
 
 let currentUser = null;
 let role = '';
 
-// Views a dentist may open inside the admin shell. Everything else (reports,
-// users, archives, settings) stays Super Admin only.
-const DOCTOR_ALLOWED_VIEWS = new Set([
-  'admin-dashboard',
-  'admin-appointments',
-  'admin-patients',
-  'admin-records',
-  'admin-dentists',
-]);
+// Login roles are only patient and super-admin. Clinic dentists are directory
+// rows managed from the admin Availability page — there is no doctor portal.
 let dentistInfo = null;
 let notificationsApi = null;
 let servicesApi = null;
@@ -174,17 +167,12 @@ function renderNavigation() {
   if (!sidebarSlot || !navbarSlot) return;
 
   const isAdmin = role === 'super-admin';
-  const isDoctor = role === 'doctor';
-  // Patients get the patient shell; dentists and the Super Admin share the
-  // staff shell and then have individual links filtered by role.
-  const isStaffShell = isAdmin || isDoctor;
-  // Dentists also manage their own availability, which lives on the dentists page.
-  const canManageAvailability = isAdmin || isDoctor;
+  // Patients get the patient shell; Super Admin gets the staff shell.
+  const isStaffShell = isAdmin;
+  const canManageAvailability = isAdmin;
   const searchPlaceholder = isAdmin
-    ? 'Search admin sections...'
-    : isDoctor
-      ? 'Search your clinic sections...'
-      : 'Search your appointments and services...';
+    ? 'Search appointments, patients, services…'
+    : 'Search my appointments, services, dentists…';
   const fullName = currentUser.full_name || 'User';
   const firstName = fullName.split(' ')[0] || 'User';
 
@@ -220,6 +208,12 @@ function renderNavigation() {
             <a href="#" class="nav-link" data-view="patient-appointments">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M8 2v4M16 2v4M3 9h18"></path><rect x="8" y="13" width="3" height="3" rx="0.4"></rect></svg>
               <span>Appointment</span>
+            </a>
+          </li>
+          <li>
+            <a href="#" class="nav-link" data-view="patient-dentists">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c.8-4.5 4-7 8-7s7.2 2.5 8 7"></path></svg>
+              <span>Dentists</span>
             </a>
           </li>
           ` : `
@@ -308,7 +302,7 @@ function renderNavigation() {
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
       </button>
       <div class="navbar-search">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" class="search-icon"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" class="search-icon" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
         <input type="search" id="global-search-input" placeholder="${searchPlaceholder}" aria-label="Search information available to your account" aria-controls="global-search-results" aria-expanded="false" autocomplete="off">
         <div id="global-search-results" class="global-search-results hidden" role="region" aria-label="Search results" aria-live="polite"></div>
       </div>
@@ -341,7 +335,7 @@ function renderNavigation() {
           <div id="profile-dropdown-panel" class="dropdown-panel dropdown-right profile-dropdown-card hidden" role="region" aria-label="Account options" aria-hidden="true">
             <div class="profile-dropdown-heading">
               <span class="profile-dropdown-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20c.4-3.5 2.7-5.5 7-5.5s6.6 2 7 5.5"></path></svg></span>
-              <span class="profile-dropdown-identity"><strong>${escapeHtml(fullName)}</strong><span>${isAdmin ? 'Super Admin' : isDoctor ? 'Doctor' : 'Patient'}</span></span>
+              <span class="profile-dropdown-identity"><strong>${escapeHtml(fullName)}</strong><span>${isAdmin ? 'Super Admin' : 'Patient'}</span></span>
             </div>
             <a href="#" class="profile-dropdown-item" data-view-target="profile"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c.5-4.2 3.2-6.5 8-6.5s7.5 2.3 8 6.5"></path></svg><span>View Profile</span></a>
             ${isAdmin
@@ -372,13 +366,10 @@ function renderRoleBasedNav() {
     const view = link.getAttribute('data-view') || '';
     const li = link.closest('li');
     if (!li) return;
-    if (role === 'doctor') {
-      // Dentists only get the views in their allow-list.
-      li.style.display = DOCTOR_ALLOWED_VIEWS.has(view) ? '' : 'none';
-      return;
-    }
     const isAdminOnly = view.startsWith('admin-');
     if (isAdminOnly && !isAdmin) li.style.display = 'none';
+    else if (!isAdminOnly && isAdmin && view.startsWith('patient-')) li.style.display = 'none';
+    else li.style.display = '';
   });
   const fullName = currentUser.full_name || '';
   const pName = document.getElementById('profile-fullname');
@@ -393,11 +384,6 @@ async function switchView(targetViewId, { push = true } = {}) {
   const targetView = document.getElementById('view-' + targetViewId);
   if (!targetView) { showToast('This page is not available yet.', 'error'); return; }
   if ((role === 'patient' && !targetViewId.startsWith('patient-')) || (role !== 'patient' && !targetViewId.startsWith('admin-'))) {
-    showToast('This page is not available for your account.', 'error');
-    return;
-  }
-  // Dentists reach the admin shell but only the views they own.
-  if (role === 'doctor' && !DOCTOR_ALLOWED_VIEWS.has(targetViewId)) {
     showToast('This page is not available for your account.', 'error');
     return;
   }
@@ -514,6 +500,77 @@ async function renderAdminSettings() {
     if (hours) hours.value = scheduleRes.data.operating_hours || '';
   }
   await renderAdminIpList();
+  await loadMfaRecoveryStatus();
+}
+
+/** Super-admin: show remaining MFA recovery codes and wire regenerate. */
+async function loadMfaRecoveryStatus({ keepCodes = false } = {}) {
+  const statusEl = document.getElementById('mfa-recovery-status');
+  const panel = document.getElementById('mfa-recovery-codes-panel');
+  const list = document.getElementById('mfa-regen-codes-list');
+  // Never wipe a freshly generated code list while refreshing the counter.
+  if (!keepCodes) {
+    if (panel) panel.classList.add('hidden');
+    if (list) list.replaceChildren();
+  }
+
+  const res = await api.get('auth/mfa-recovery.php');
+  if (!statusEl) return;
+  if (!res.success) {
+    statusEl.textContent = res.message || 'Could not load recovery code status.';
+    return;
+  }
+  const remaining = Number(res.data?.remaining) || 0;
+  const enabled = !!res.data?.mfa_enabled;
+  const low = !!res.data?.low;
+  if (!enabled) {
+    statusEl.textContent = 'MFA is not enabled for this account.';
+    return;
+  }
+  statusEl.textContent = `Remaining unused recovery codes: ${remaining} of ${res.data?.total_codes ?? 10}.`;
+  if (low || remaining === 0) {
+    statusEl.append(document.createTextNode(
+      remaining === 0
+        ? ' All codes are used — generate a new set now.'
+        : ' Running low — generate a new set soon.',
+    ));
+    statusEl.classList.add('mfa-recovery-low');
+  } else {
+    statusEl.classList.remove('mfa-recovery-low');
+  }
+}
+
+function bindMfaRecoveryControls() {
+  document.getElementById('btn-regen-recovery')?.addEventListener('click', async () => {
+    const input = document.getElementById('mfa-regen-code');
+    const code = (input?.value || '').trim();
+    if (!/^\d{6}$/.test(code)) {
+      showToast('Enter the current 6-digit code from your authenticator app.', 'error');
+      input?.focus();
+      return;
+    }
+    const res = await api.post('auth/mfa-recovery.php', { totp_code: code });
+    if (!res.success) {
+      showToast(res.message || 'Could not regenerate recovery codes.', 'error');
+      return;
+    }
+    if (input) input.value = '';
+    const codes = Array.isArray(res.data?.recovery_codes) ? res.data.recovery_codes : [];
+    const panel = document.getElementById('mfa-recovery-codes-panel');
+    const list = document.getElementById('mfa-regen-codes-list');
+    if (list) {
+      list.replaceChildren(...codes.map((codeText) => {
+        const item = document.createElement('li');
+        item.textContent = codeText;
+        return item;
+      }));
+    }
+    panel?.classList.remove('hidden');
+    // Scroll the new codes into view so they are impossible to miss.
+    panel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    showToast(res.message || 'New recovery codes generated — save them now.');
+    await loadMfaRecoveryStatus({ keepCodes: true });
+  });
 }
 
 function bindEvents() {
@@ -535,6 +592,7 @@ function bindEvents() {
   let searchTimer;
   const scheduleForm = document.getElementById('schedule-settings-form');
   const clinicInfoForm = document.getElementById('admin-clinic-info-form');
+  bindMfaRecoveryControls();
 
   bindAdminIp();
 
@@ -544,7 +602,7 @@ function bindEvents() {
   // Reports buttons are wired by modules/reports.js.
   initReports();
   // The Dental Record page lives in modules/records.js.
-  initRecords({ role, dentistInfo });
+  initRecords({ role });
   // Availability (weekly hours + days off) lives in modules/availability.js.
   initAvailability({ getRole: () => role });
   // Profile + settings pages live in modules/profile.js.
@@ -726,14 +784,50 @@ function bindEvents() {
     event.stopPropagation();
     const target = result.getAttribute('data-search-view');
     if (!isDestinationAvailable(target, role)) {
-      searchResults.classList.add('hidden');
-      searchInput?.setAttribute('aria-expanded', 'false');
+      closeGlobalSearch();
       return;
     }
+
+    const metaType = result.getAttribute('data-meta-type');
+    const metaId = Number(result.getAttribute('data-meta-id'));
+    closeGlobalSearch();
     if (searchInput) searchInput.value = '';
-    searchResults.classList.add('hidden');
-    searchInput?.setAttribute('aria-expanded', 'false');
+
+    // Super-admin: a patient hit opens that patient's profile modal directly.
+    if (role === 'super-admin' && metaType === 'patient' && Number.isInteger(metaId) && metaId > 0) {
+      switchView('admin-patients').then(() => showPatientProfileModal(metaId));
+      return;
+    }
+
+    // Super-admin: a dentist hit opens availability for that dentist.
+    if (role === 'super-admin' && metaType === 'dentist' && Number.isInteger(metaId) && metaId > 0) {
+      switchView('admin-dentists').then(async () => {
+        const select = document.getElementById('avail-dentist-select');
+        if (select && Array.from(select.options).some((o) => Number(o.value) === metaId)) {
+          select.value = String(metaId);
+          select.dispatchEvent(new Event('change'));
+        }
+      });
+      return;
+    }
+
     switchView(target);
+  });
+
+  function closeGlobalSearch() {
+    if (!searchResults) return;
+    searchResults.classList.add('hidden');
+    searchResults.innerHTML = '';
+    searchInput?.setAttribute('aria-expanded', 'false');
+  }
+
+  // Close the panel when clicking outside the search box.
+  document.addEventListener('click', (event) => {
+    if (!searchInput || !searchResults) return;
+    if (searchResults.classList.contains('hidden')) return;
+    const wrap = searchInput.closest('.navbar-search');
+    if (wrap && wrap.contains(event.target)) return;
+    closeGlobalSearch();
   });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;

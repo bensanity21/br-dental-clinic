@@ -139,5 +139,5 @@ function checkAdminIpAccess(PDO $pdo): array
 /** Roles the allowlist applies to. Patients and signup are unaffected. */
 function ipAllowlistAppliesTo(string $role): bool
 {
-    return in_array($role, ['super-admin', 'doctor'], true);
+    return $role === 'super-admin';
 }

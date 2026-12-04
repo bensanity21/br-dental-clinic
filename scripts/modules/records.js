@@ -8,7 +8,7 @@
 
 import { api, showToast, openModal, closeModal, escapeHtml } from '../portal-context.js?v=3';
 
-let recordsHost = { role: '', dentistInfo: null };
+let recordsHost = { role: '' };
 let recordsPage = 1;
 
 /** "14:05:00" -> "2:05 PM". Returns an em dash for unreadable values. */
@@ -36,7 +36,11 @@ export async function renderAdminRecords() {
         '<td>' + escapeHtml(r.record_date || '') + '</td>' +
         '<td><strong>' + escapeHtml(r.patient_name || '') + '</strong></td>' +
         '<td class="record-time-cell">' + escapeHtml(formatRecordTime(r.record_time)) + '</td>' +
-        '<td>' + escapeHtml(r.treatment_procedure || '') + '</td>' +
+        '<td>' + escapeHtml(r.treatment_procedure || '') +
+          (r.clinical_notes
+            ? '<div class="record-notes-preview" title="' + escapeHtml(r.clinical_notes) + '">' + escapeHtml(r.clinical_notes) + '</div>'
+            : '') +
+        '</td>' +
         '<td class="record-contact-cell">' + escapeHtml(r.patient_contact || '—') + '</td>' +
         '<td>' + escapeHtml(r.dentist_name || '') + '</td>' +
         '<td class="record-actions-cell">' +
@@ -92,16 +96,13 @@ export async function openRecordForm() {
   }
   const services = servicesRes.data || [];
   const allDentists = dentistsRes.data || [];
-  const isDoctor = recordsHost.role === 'doctor' && recordsHost.dentistInfo;
-  const dentists = isDoctor
-    ? allDentists.filter((dentist) => Number(dentist.id) === Number(recordsHost.dentistInfo.id))
-    : allDentists;
+  const dentists = allDentists;
   if (!services.length || !dentists.length) {
     showToast(!services.length ? 'Add a service before creating a clinical record.' : 'Add an attending doctor before creating a clinical record.', 'error');
     return;
   }
   const serviceOptions = services.map((service) => '<option value="' + Number(service.id) + '">' + escapeHtml(service.service_name) + '</option>').join('');
-  const dentistOptions = dentists.map((dentist) => '<option value="' + Number(dentist.id) + '"' + (isDoctor && Number(dentist.id) === Number(recordsHost.dentistInfo?.id) ? ' selected' : '') + '>' + escapeHtml(dentist.full_name) + (dentist.specialization ? ' (' + escapeHtml(dentist.specialization) + ')' : '') + '</option>').join('');
+  const dentistOptions = dentists.map((dentist) => '<option value="' + Number(dentist.id) + '">' + escapeHtml(dentist.full_name) + (dentist.specialization ? ' (' + escapeHtml(dentist.specialization) + ')' : '') + '</option>').join('');
   const now = new Date();
   const localToday = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
   const modalResult = openModal('Add Clinical Record',
@@ -109,9 +110,10 @@ export async function openRecordForm() {
     '<div class="form-group"><label for="m-rec-patient-name">Patient Name <span class="required-mark">*</span></label><input type="text" id="m-rec-patient-name" maxlength="255" autocomplete="name" required placeholder="Enter patient name"></div>' +
     '<div class="form-group"><label for="m-rec-contact">Contact Number <span class="required-mark">*</span></label><input type="tel" id="m-rec-contact" maxlength="40" autocomplete="tel" required placeholder="Patient contact number"></div>' +
     '<div class="form-group"><label for="m-rec-service">Service <span class="required-mark">*</span></label><select id="m-rec-service" required><option value="">-- Choose a Service --</option>' + serviceOptions + '</select></div>' +
-    '<div class="form-group"><label for="m-rec-dentist">Attending Doctor <span class="required-mark">*</span></label><select id="m-rec-dentist" required' + (isDoctor ? ' disabled' : '') + '><option value="">-- Choose a Doctor --</option>' + dentistOptions + '</select></div>' +
+    '<div class="form-group"><label for="m-rec-dentist">Attending Doctor <span class="required-mark">*</span></label><select id="m-rec-dentist" required><option value="">-- Choose a Doctor --</option>' + dentistOptions + '</select></div>' +
     '<div class="grid-2col"><div class="form-group"><label for="m-rec-date">Date <span class="required-mark">*</span></label><input type="date" id="m-rec-date" value="' + localToday + '" required></div>' +
     '<div class="form-group"><label for="m-rec-time">Time <span class="required-mark">*</span></label><input type="time" id="m-rec-time" required></div></div>' +
+    '<div class="form-group"><label for="m-rec-notes">Clinical notes</label><textarea id="m-rec-notes" rows="3" maxlength="5000" placeholder="Optional findings, treatment details, or follow-up instructions"></textarea><span class="field-hint">Stored encrypted. Visible to treating staff and the linked patient.</span></div>' +
     '</form>',
     [{ text: 'Cancel', class: 'btn-outline', value: false }, { text: 'Save Record', class: 'btn-primary', value: true }]);
   const recordForm = document.getElementById('form-add-record');
@@ -124,9 +126,10 @@ export async function openRecordForm() {
   const patientName = document.getElementById('m-rec-patient-name').value.trim();
   const contact = document.getElementById('m-rec-contact').value.trim();
   const serviceId = document.getElementById('m-rec-service').value;
-  const dentistId = document.getElementById('m-rec-dentist').value || recordsHost.dentistInfo?.id;
+  const dentistId = document.getElementById('m-rec-dentist').value;
   const date = document.getElementById('m-rec-date').value;
   const time = document.getElementById('m-rec-time').value;
+  const notes = (document.getElementById('m-rec-notes')?.value || '').trim();
   if (!patientName || !contact || !serviceId || !dentistId || !date || !time) { showToast('Please complete the patient name, contact number, service, doctor, date, and time fields.', 'error'); return; }
   const res = await api.post('records/add.php', {
     patient_name: patientName,
@@ -135,6 +138,7 @@ export async function openRecordForm() {
     patient_contact: contact,
     record_date: date,
     record_time: time,
+    clinical_notes: notes,
   });
   if (res.success) { showToast('Clinical record added.'); closeModal(); recordsPage = 1; await renderAdminRecords(); }
   else { showToast(res.message || 'Failed to add record.', 'error'); }
@@ -142,7 +146,7 @@ export async function openRecordForm() {
 
 /** Wire the page up once the shell has rendered. */
 export function initRecords(context) {
-  recordsHost = { role: context.role || '', dentistInfo: context.dentistInfo || null };
+  recordsHost = { role: context.role || '' };
   const addButton = document.getElementById('btn-modal-record');
   if (addButton) addButton.addEventListener('click', openRecordForm);
 }

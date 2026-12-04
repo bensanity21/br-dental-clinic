@@ -4,7 +4,8 @@
 // PATCH { dentist_id, availability:[{weekday,start_minute,end_minute}],
 //         days_off:[{off_date,reason}] }
 //
-// A dentist edits only their own row; the Super Admin edits any of them.
+// Super Admin only. Dentists are clinic directory records without login
+// accounts; there is no doctor role in this system.
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
@@ -12,25 +13,11 @@ require_once '../../includes/activity.php';
 require_once '../../includes/booking.php';
 
 requireLogin();
-requireRole(['doctor', 'super-admin']);
+requireRole(['super-admin']);
 $user = currentUser();
 
 /** Resolve the dentist row this request is allowed to touch. */
 function resolveDentistId(PDO $pdo, array $user, $requested): int {
-    if ($user['role'] === 'doctor') {
-        $stmt = $pdo->prepare('SELECT id FROM dentists WHERE user_id = ? LIMIT 1');
-        $stmt->execute([$user['id']]);
-        $own = (int)($stmt->fetchColumn() ?: 0);
-        if ($own === 0) {
-            respondError('Your dentist profile is not linked to an account yet.', null, 404);
-        }
-        // A dentist can never widen their own reach by passing another id.
-        if ($requested !== null && (int)$requested !== $own) {
-            respondError('You can only manage your own availability.', null, 403);
-        }
-        return $own;
-    }
-
     $requested = filter_var($requested, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if (!$requested) respondError('Choose a dentist.', null, 400);
     $stmt = $pdo->prepare('SELECT id FROM dentists WHERE id = ?');

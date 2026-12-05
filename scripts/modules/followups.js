@@ -55,6 +55,7 @@ async function patchTask(id, body, message) {
   }
   showToast(message || 'Updated.');
   await renderFollowUps();
+  document.dispatchEvent(new CustomEvent('nav-badges-refresh'));
   return true;
 }
 
@@ -87,6 +88,7 @@ export function openCreateFollowUpModal() {
           if (!res.success) { showToast(res.message || 'Could not create task.', 'error'); return false; }
           showToast('Follow-up task created.');
           await renderFollowUps();
+          document.dispatchEvent(new CustomEvent('nav-badges-refresh'));
           return true;
         },
       },

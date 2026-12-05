@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
-  <link rel="stylesheet" href="style.css?v=53">
+  <link rel="stylesheet" href="style.css?v=59">
 </head>
 <body>
   <a class="skip-link" href="#views-viewport">Skip to main content</a>
@@ -89,18 +89,37 @@
           </div>
         </section>
 
-        <!-- PATIENT: SERVICES -->
+                <!-- PATIENT: SERVICES -->
         <section id="view-patient-services" class="page-view">
           <div class="page-header">
-            <p class="section-kicker">TREATMENT MENU</p>
             <h1>Services</h1>
           </div>
-          <div id="patient-service-cards" class="service-card-grid" aria-live="polite">
-            <p class="service-cards-empty">Loading servicesâ€¦</p>
+          <div id="patient-services-toolbar" class="services-toolbar">
+            <div class="services-toolbar__controls">
+              <label class="services-toolbar__search">
+                <span class="sr-only">Search services</span>
+                <input type="search" data-services-search placeholder="Search services…" autocomplete="off" aria-label="Search services">
+              </label>
+              <label class="services-toolbar__size">
+                Show
+                <select data-services-page-size aria-label="Services per page">
+                  <option value="8" selected>8</option>
+                  <option value="12">12</option>
+                  <option value="all">All</option>
+                </select>
+              </label>
+            </div>
+            <div class="services-toolbar__meta">
+              <span class="services-toolbar__range" data-services-range>Showing 0 services</span>
+              <span data-services-top-pagination></span>
+            </div>
           </div>
+          <div id="patient-service-cards" class="service-card-grid" aria-live="polite">
+            <p class="service-cards-empty">Loading services…</p>
+          </div>
+          <nav id="patient-services-bottom-pagination" class="services-bottom-pagination" aria-label="Service pages"></nav>
         </section>
-
-        <!-- PATIENT: OUR DENTISTS -->
+<!-- PATIENT: OUR DENTISTS -->
         <section id="view-patient-dentists" class="page-view">
           <div class="page-header">
             <h1>Our Dentists</h1>
@@ -415,6 +434,6 @@
   <script type="module" src="scripts/api.js?v=9"></script>
   <script type="module" src="scripts/modal.js?v=11"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
-  <script type="module" src="scripts/portal.js?v=70"></script>
+  <script type="module" src="scripts/portal.js?v=74"></script>
 </body>
 </html>

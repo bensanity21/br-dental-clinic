@@ -1,7 +1,9 @@
 // scripts/modules/services.js - service catalog, cards, admin CRUD forms.
+// UX: search + page-size + top/bottom pagination, compact cards, scroll-to-top.
 import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=3';
 
-const SERVICE_PAGE_SIZE = 8;
+const DEFAULT_PAGE_SIZE = 8;
+const PAGE_SIZE_OPTIONS = [8, 12, 'all'];
 
 /**
  * @param {{
@@ -12,7 +14,17 @@ const SERVICE_PAGE_SIZE = 8;
  */
 export function createServices({ el, updateBookingSummary, onBookService }) {
   let catalog = [];
-  const servicePageByContainer = new WeakMap();
+  /** Per-container UI state: { page, pageSize, query } */
+  const stateByContainer = new WeakMap();
+
+  function defaultState() {
+    return { page: 1, pageSize: DEFAULT_PAGE_SIZE, query: '' };
+  }
+
+  function getState(container) {
+    if (!stateByContainer.has(container)) stateByContainer.set(container, defaultState());
+    return stateByContainer.get(container);
+  }
 
   function serviceIllustration(name) {
     const normalized = String(name || '').toLowerCase();
@@ -28,17 +40,52 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
     return 'assets/services/general-care.svg';
   }
 
-  function renderServicePagination(page, pageCount) {
-    if (pageCount <= 1) return '';
+  function filterCatalog(query) {
+    const q = String(query || '').trim().toLowerCase();
+    if (!q) return catalog.slice();
+    return catalog.filter((s) => {
+      const name = String(s.service_name || '').toLowerCase();
+      const desc = String(s.description || '').toLowerCase();
+      return name.includes(q) || desc.includes(q);
+    });
+  }
+
+  function formatRange(start, end, total) {
+    if (total === 0) return 'Showing 0 services';
+    return `Showing ${start}–${end} of ${total} service${total === 1 ? '' : 's'}`;
+  }
+
+  function paginationNavHtml(page, pageCount, scope) {
+    if (pageCount <= 1) {
+      // Still show a compact "1 of 1" when only one page of results exists after search.
+      return `<nav class="pagination service-pagination service-pagination--${scope}" aria-label="Service pages">` +
+        `<span class="pagination-count">${page} of ${pageCount}</span></nav>`;
+    }
     const pages = new Set([1, pageCount, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pageCount));
     const ordered = [...pages].sort((a, b) => a - b);
     let previous = 0;
     const items = ordered.map((number) => {
       const gap = number - previous > 1 ? '<span class="pagination-ellipsis" aria-hidden="true">…</span>' : '';
       previous = number;
-      return gap + '<button type="button" class="pagination-page' + (number === page ? ' is-active' : '') + '" data-service-page="' + number + '" aria-label="Page ' + number + '"' + (number === page ? ' aria-current="page"' : '') + '>' + number + '</button>';
+      return gap + '<button type="button" class="pagination-page' + (number === page ? ' is-active' : '') +
+        '" data-service-page="' + number + '" data-service-scope="' + scope + '" aria-label="Page ' + number + '"' +
+        (number === page ? ' aria-current="page"' : '') + '>' + number + '</button>';
     }).join('');
-    return '<nav class="pagination service-pagination" aria-label="Service pages"><button type="button" class="pagination-page" data-service-page="' + Math.max(1, page - 1) + '" aria-label="Previous page"' + (page <= 1 ? ' disabled' : '') + '>Previous</button>' + items + '<button type="button" class="pagination-page" data-service-page="' + Math.min(pageCount, page + 1) + '" aria-label="Next page"' + (page >= pageCount ? ' disabled' : '') + '>Next</button></nav>';
+    return '<nav class="pagination service-pagination service-pagination--' + scope + '" aria-label="Service pages">' +
+      '<button type="button" class="pagination-page" data-service-page="' + Math.max(1, page - 1) +
+        '" data-service-scope="' + scope + '" aria-label="Previous page"' + (page <= 1 ? ' disabled' : '') + '>‹</button>' +
+      items +
+      '<button type="button" class="pagination-page" data-service-page="' + Math.min(pageCount, page + 1) +
+        '" data-service-scope="' + scope + '" aria-label="Next page"' + (page >= pageCount ? ' disabled' : '') + '>›</button>' +
+      '</nav>';
+  }
+
+  function scrollServicesToTop(container) {
+    if (!container) return;
+    const view = container.closest('.page-view') || container;
+    const header = view.querySelector('.page-header') || view;
+    const top = header.getBoundingClientRect().top + window.scrollY - 72;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   }
 
   function refreshServiceDescriptionToggles() {
@@ -54,6 +101,36 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
     });
   }
 
+  function syncToolbar(scope, filtered, state, pageCount) {
+    const toolbar = document.getElementById(scope + '-services-toolbar');
+    if (!toolbar) return;
+    const start = filtered.length === 0 ? 0 : (state.page - 1) * state.pageSize + 1;
+    const end = filtered.length === 0 ? 0 : Math.min(state.page * state.pageSize, filtered.length);
+    const rangeEl = toolbar.querySelector('[data-services-range]');
+    if (rangeEl) rangeEl.textContent = formatRange(start, end, filtered.length);
+
+    const topPager = toolbar.querySelector('[data-services-top-pagination]');
+    if (topPager) topPager.innerHTML = paginationNavHtml(state.page, pageCount, scope);
+
+    const search = toolbar.querySelector('[data-services-search]');
+    if (search && search.value !== state.query) search.value = state.query;
+
+    const sizeSelect = toolbar.querySelector('[data-services-page-size]');
+    if (sizeSelect) sizeSelect.value = String(state.pageSize);
+  }
+
+  function goToServicePage(scope, container, nextPage) {
+    const state = getState(container);
+    const filtered = filterCatalog(state.query);
+    const pageSize = state.pageSize;
+    const pageCount = pageSize === Infinity
+      ? 1
+      : Math.max(1, Math.ceil(filtered.length / pageSize));
+    state.page = Math.min(Math.max(1, nextPage), pageCount);
+    renderServiceCards();
+    scrollServicesToTop(container);
+  }
+
   function renderServiceCards() {
     const formatServicePrice = (price) => {
       const amount = Number(price);
@@ -61,18 +138,55 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
         ? '₱' + amount.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
         : '₱0';
     };
+
     const renderCards = (container, admin = false) => {
       if (!container) return;
-      if (!catalog.length) {
-        container.innerHTML = '<p class="service-cards-empty">No services are currently available.</p>';
+      const scope = admin ? 'admin' : 'patient';
+      const state = getState(container);
+      const filtered = filterCatalog(state.query);
+
+      // Wire toolbar controls once per container
+      const toolbar = document.getElementById(scope + '-services-toolbar');
+      if (toolbar && !toolbar.dataset.wired) {
+        toolbar.dataset.wired = '1';
+        toolbar.querySelector('[data-services-search]')?.addEventListener('input', (event) => {
+          state.query = event.target.value;
+          state.page = 1;
+          renderServiceCards();
+        });
+        toolbar.querySelector('[data-services-page-size]')?.addEventListener('change', (event) => {
+          const raw = event.target.value;
+          state.pageSize = raw === 'all' ? Infinity : Number(raw) || DEFAULT_PAGE_SIZE;
+          state.page = 1;
+          renderServiceCards();
+        });
+        toolbar.addEventListener('click', (event) => {
+          const pageButton = event.target.closest('[data-service-page]');
+          if (!pageButton || pageButton.disabled) return;
+          goToServicePage(scope, container, Number(pageButton.dataset.servicePage));
+        });
+      }
+
+      if (!filtered.length) {
+        container.innerHTML = '<p class="service-cards-empty">' +
+          (state.query ? 'No services match “' + escapeHtml(state.query) + '”.' : 'No services are currently available.') +
+          '</p>';
+        const bottom = document.getElementById(scope + '-services-bottom-pagination');
+        if (bottom) bottom.innerHTML = '';
+        syncToolbar(scope, [], state, 1);
         return;
       }
-      const page = servicePageByContainer.get(container) || 1;
-      const pageCount = Math.max(1, Math.ceil(catalog.length / SERVICE_PAGE_SIZE));
-      const safePage = Math.min(page, pageCount);
-      servicePageByContainer.set(container, safePage);
-      const firstItemIndex = (safePage - 1) * SERVICE_PAGE_SIZE;
-      const visibleServices = catalog.slice(firstItemIndex, safePage * SERVICE_PAGE_SIZE);
+
+      const pageSize = state.pageSize;
+      const pageCount = pageSize === Infinity
+        ? 1
+        : Math.max(1, Math.ceil(filtered.length / pageSize));
+      state.page = Math.min(state.page, pageCount);
+      const firstItemIndex = pageSize === Infinity ? 0 : (state.page - 1) * pageSize;
+      const visibleServices = pageSize === Infinity
+        ? filtered
+        : filtered.slice(firstItemIndex, state.page * pageSize);
+
       container.innerHTML = visibleServices.map((service) => {
         const name = escapeHtml(service.service_name || 'Dental service');
         const image = service.image_url || service.image_path || serviceIllustration(service.service_name);
@@ -99,9 +213,14 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
           '</div>' + actions + '</div>' +
           '</div>' +
           '</article>';
-      }).join('') + renderServicePagination(safePage, pageCount);
+      }).join('');
+
+      const bottom = document.getElementById(scope + '-services-bottom-pagination');
+      if (bottom) bottom.innerHTML = paginationNavHtml(state.page, pageCount, scope);
+      syncToolbar(scope, filtered, state, pageCount);
     };
-    renderCards(el.patientServiceCards);
+
+    renderCards(el.patientServiceCards, false);
     renderCards(el.adminServiceCards, true);
     refreshServiceDescriptionToggles();
   }
@@ -187,35 +306,42 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
       return;
     }
     showToast(isEdit ? 'Service updated successfully.' : 'Service added successfully.');
-    if (el.adminServiceCards) servicePageByContainer.set(el.adminServiceCards, 1);
+    if (el.adminServiceCards) getState(el.adminServiceCards).page = 1;
+    if (el.patientServiceCards) getState(el.patientServiceCards).page = 1;
     await renderServices();
   }
 
   function bindServiceCards() {
-    if (el.adminServiceCards) {
-      el.adminServiceCards.addEventListener('click', async (event) => {
+    const bindPageNav = (nav, scope, container) => {
+      if (!nav) return;
+      nav.addEventListener('click', (event) => {
+        const pageButton = event.target.closest('[data-service-page]');
+        if (!pageButton || pageButton.disabled) return;
+        goToServicePage(scope, container, Number(pageButton.dataset.servicePage));
+      });
+    };
+
+    const bindContainer = (container, admin) => {
+      if (!container) return;
+      const scope = admin ? 'admin' : 'patient';
+      // Bottom pager lives outside the cards grid
+      bindPageNav(document.getElementById(scope + '-services-bottom-pagination'), scope, container);
+
+      container.addEventListener('click', async (event) => {
         const pageButton = event.target.closest('[data-service-page]');
         if (pageButton) {
-          servicePageByContainer.set(el.adminServiceCards, Number(pageButton.dataset.servicePage));
-          renderServiceCards();
+          goToServicePage(scope, container, Number(pageButton.dataset.servicePage));
           return;
         }
-        const editButton = event.target.closest('[data-service-edit]');
-        const deleteButton = event.target.closest('[data-service-delete]');
-        if (editButton) {
-          const service = catalog.find((item) => Number(item.id) === Number(editButton.dataset.serviceEdit));
-          if (service) await openServiceForm(service);
-        } else if (deleteButton) {
-          await deleteService(Number(deleteButton.dataset.serviceDelete));
-        }
-      });
-    }
-    if (el.patientServiceCards) {
-      el.patientServiceCards.addEventListener('click', async (event) => {
-        const pageButton = event.target.closest('[data-service-page]');
-        if (pageButton) {
-          servicePageByContainer.set(el.patientServiceCards, Number(pageButton.dataset.servicePage));
-          renderServiceCards();
+        if (admin) {
+          const editButton = event.target.closest('[data-service-edit]');
+          const deleteButton = event.target.closest('[data-service-delete]');
+          if (editButton) {
+            const service = catalog.find((item) => Number(item.id) === Number(editButton.dataset.serviceEdit));
+            if (service) await openServiceForm(service);
+          } else if (deleteButton) {
+            await deleteService(Number(deleteButton.dataset.serviceDelete));
+          }
           return;
         }
         const bookButton = event.target.closest('[data-service-book]');
@@ -224,7 +350,10 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
         if (!Number.isInteger(serviceId) || serviceId <= 0) return;
         if (onBookService) await onBookService(serviceId);
       });
-    }
+    };
+    bindContainer(el.adminServiceCards, true);
+    bindContainer(el.patientServiceCards, false);
+
     const addServiceButton = document.getElementById('btn-modal-service');
     if (addServiceButton) addServiceButton.addEventListener('click', () => openServiceForm());
 

@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
-  <link rel="stylesheet" href="style.css?v=54">
+  <link rel="stylesheet" href="style.css?v=59">
 </head>
 <body>
   <a class="skip-link" href="#views-viewport">Skip to main content</a>
@@ -391,21 +391,41 @@
           </div>
         </section>
 
-        <!-- ADMIN: SERVICES -->
+                <!-- ADMIN: SERVICES -->
         <section id="view-admin-services" class="page-view">
           <div class="page-header flex-between">
             <div>
-              <h1>Services & Pricing Management</h1>
+              <h1>Services &amp; Pricing Management</h1>
               <p>Manage treatment options, descriptions, and displayed prices.</p>
             </div>
             <button type="button" class="btn btn-primary" id="btn-modal-service">Add New Service</button>
           </div>
-          <div id="admin-service-cards" class="service-card-grid admin-service-card-grid" aria-live="polite">
-            <p class="service-cards-empty">Loading servicesâ€¦</p>
+          <div id="admin-services-toolbar" class="services-toolbar">
+            <div class="services-toolbar__controls">
+              <label class="services-toolbar__search">
+                <span class="sr-only">Search services</span>
+                <input type="search" data-services-search placeholder="Search services…" autocomplete="off" aria-label="Search services">
+              </label>
+              <label class="services-toolbar__size">
+                Show
+                <select data-services-page-size aria-label="Services per page">
+                  <option value="8" selected>8</option>
+                  <option value="12">12</option>
+                  <option value="all">All</option>
+                </select>
+              </label>
+            </div>
+            <div class="services-toolbar__meta">
+              <span class="services-toolbar__range" data-services-range>Showing 0 services</span>
+              <span data-services-top-pagination></span>
+            </div>
           </div>
+          <div id="admin-service-cards" class="service-card-grid admin-service-card-grid" aria-live="polite">
+            <p class="service-cards-empty">Loading services…</p>
+          </div>
+          <nav id="admin-services-bottom-pagination" class="services-bottom-pagination" aria-label="Service pages"></nav>
         </section>
-
-        <!-- ADMIN: REPORTS -->
+<!-- ADMIN: REPORTS -->
         <section id="view-admin-reports" class="page-view">
           <div class="page-header flex-between">
             <div>
@@ -545,8 +565,21 @@
                 <label for="mfa-regen-code">Current authenticator code</label>
                 <input type="text" id="mfa-regen-code" inputmode="numeric" autocomplete="one-time-code"
                   maxlength="6" placeholder="6-digit code" pattern="[0-9]{6}">
+                <span class="field-hint">Enter the code from your authenticator app, then choose an action below.</span>
               </div>
-              <button type="button" class="btn btn-primary" id="btn-regen-recovery">Generate new recovery codes</button>
+              <div class="settings-card-actions" style="margin-top:0;padding-top:0;">
+                <button type="button" class="btn btn-primary" id="btn-regen-recovery">Generate new recovery codes</button>
+                <button type="button" class="btn btn-outline" id="btn-show-totp-secret">Show setup key (new phone)</button>
+              </div>
+              <div id="mfa-totp-secret-panel" class="mfa-recovery-panel hidden" role="region" aria-live="polite" aria-labelledby="mfa-totp-secret-heading">
+                <h3 id="mfa-totp-secret-heading">Authenticator setup key</h3>
+                <p class="text-sub">Use this key on a new phone (Google Authenticator, Authy, etc.). Your current app keeps working with the same key.</p>
+                <p><strong>Account:</strong> <span id="mfa-totp-account"></span></p>
+                <p><strong>Setup key:</strong> <code id="mfa-totp-secret" class="mfa-totp-secret-value"></code></p>
+                <div class="settings-card-actions" style="margin-top:0.5rem;padding-top:0;">
+                  <button type="button" class="btn btn-outline" id="btn-copy-totp-secret">Copy setup key</button>
+                </div>
+              </div>
               <div id="mfa-recovery-codes-panel" class="mfa-recovery-panel hidden" role="region" aria-live="polite" aria-labelledby="mfa-codes-heading">
                 <h3 id="mfa-codes-heading">Your new recovery codes</h3>
                 <p class="text-sub"><strong>Copy and save these now — they are shown only once.</strong> Previous unused codes no longer work.</p>
@@ -646,6 +679,6 @@
   <script type="module" src="scripts/api.js?v=9"></script>
   <script type="module" src="scripts/modal.js?v=11"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
-  <script type="module" src="scripts/portal.js?v=70"></script>
+  <script type="module" src="scripts/portal.js?v=74"></script>
 </body>
 </html>

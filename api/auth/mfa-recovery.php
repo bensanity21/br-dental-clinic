@@ -1,11 +1,12 @@
 <?php
-// api/auth/mfa-recovery.php - Super-admin MFA recovery-code status + regenerate.
+// api/auth/mfa-recovery.php - Super-admin MFA recovery + authenticator setup key.
 //
 // GET  -> { remaining, mfa_enabled }
-// POST { totp_code } -> rotate recovery codes; returns a fresh list (shown once).
+// POST { totp_code, action? }
+//   action=recover (default) -> rotate recovery codes; returns a fresh list
+//   action=show_setup_key    -> reveal TOTP secret/URI for moving to a new phone
 //
-// Regenerating while signed in invalidates unused old recovery codes. The
-// authenticator TOTP secret is unchanged, so the phone app keeps working.
+// Both actions require a valid current authenticator code (and rate limiting).
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
@@ -50,8 +51,15 @@ if ($method !== 'POST') {
 
 $data = json_decode(file_get_contents('php://input'), true) ?: [];
 $rawCode = trim((string)($data['totp_code'] ?? $data['code'] ?? ''));
+$action = (string)($data['action'] ?? 'recover');
+if (!in_array($action, ['recover', 'show_setup_key'], true)) {
+    respondError('Unsupported action.', null, 400);
+}
 
 $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+$revealedSecret = null;
+$newCodes = [];
+
 try {
     $pdo->beginTransaction();
 
@@ -62,7 +70,7 @@ try {
         respondError("Too many attempts. Please try again in {$minutesLeft} minute(s).", null, 429);
     }
 
-    $stmt = $pdo->prepare('SELECT id, email, mfa_totp_secret, mfa_enabled_at, mfa_last_used_step
+    $stmt = $pdo->prepare('SELECT id, email, full_name, mfa_totp_secret, mfa_enabled_at, mfa_last_used_step
         FROM users WHERE id = ? FOR UPDATE');
     $stmt->execute([(int)$user['id']]);
     $account = $stmt->fetch();
@@ -89,26 +97,43 @@ try {
     $pdo->prepare('UPDATE users SET mfa_last_used_step = ? WHERE id = ?')
         ->execute([$matchedStep, (int)$user['id']]);
 
-    $newCodes = regenerateMfaRecoveryCodes($pdo, (int)$user['id']);
-    clearLoginRateLimits($pdo, (string)$user['email']);
-    $pdo->commit();
+    if ($action === 'show_setup_key') {
+        // Reveal the existing TOTP secret so the admin can add it on a new phone.
+        // No recovery codes are rotated; last_used_step is updated to prevent replay.
+        clearLoginRateLimits($pdo, (string)$user['email']);
+        $pdo->commit();
+        $revealedSecret = $secret;
+    } else {
+        $newCodes = regenerateMfaRecoveryCodes($pdo, (int)$user['id']);
+        clearLoginRateLimits($pdo, (string)$user['email']);
+        $pdo->commit();
+    }
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
-    error_log('MFA recovery regenerate failed: ' . $e->getMessage());
-    respondError('Could not regenerate recovery codes. Please try again.', null, 500);
+    error_log('MFA recovery request failed: ' . $e->getMessage());
+    respondError('Could not complete the request. Please try again.', null, 500);
 }
 
-logActivity(
-    $pdo,
-    'auth.mfa_recovery_regenerated',
-    'users',
-    (int)$user['id'],
+if ($action === 'show_setup_key') {
+    logActivity($pdo, 'auth.mfa_setup_key_viewed', 'users', (int)$user['id'],
+        'Administrator viewed authenticator setup key for phone migration.', null,
+        ['id' => $user['id'], 'name' => $account['full_name'] ?? 'Administrator', 'role' => 'super-admin']);
+    respondSuccess('Authenticator setup key revealed. Add it to your new phone, then save recovery codes.', [
+        'action' => 'show_setup_key',
+        'secret' => $revealedSecret,
+        'otpauth_uri' => totpProvisioningUri($revealedSecret, (string)$account['email']),
+        'issuer' => 'BR Dental Clinic',
+        'account' => (string)$account['email'],
+    ]);
+}
+
+logActivity($pdo, 'auth.mfa_recovery_regenerated', 'users', (int)$user['id'],
     'Administrator regenerated MFA recovery codes.',
     ['remaining' => countMfaRecoveryCodes($pdo, (int)$user['id'])],
-    ['id' => $user['id'], 'name' => $user['full_name'] ?? 'Administrator', 'role' => 'super-admin']
-);
+    ['id' => $user['id'], 'name' => $user['full_name'] ?? 'Administrator', 'role' => 'super-admin']);
 
 respondSuccess('New recovery codes generated. Save them now — previous unused codes no longer work.', [
+    'action' => 'recover',
     'remaining' => countMfaRecoveryCodes($pdo, (int)$user['id']),
     'total_codes' => MFA_RECOVERY_CODE_COUNT,
     'recovery_codes' => $newCodes,

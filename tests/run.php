@@ -1160,6 +1160,7 @@ try {
         $dentistId = (int)$pdo->query("SELECT id FROM dentists ORDER BY id LIMIT 1")->fetchColumn();
 
         [$s, $r] = $admin->post('api/records/add.php', [
+            'patient_id'      => (int)$created['id'],
             'patient_name'     => 'Phone Probe',
             'patient_contact'  => '0917-555-0101',   // different formatting on purpose
             'dentist_id'       => $dentistId,
@@ -1318,10 +1319,15 @@ try {
 
         [$s, $r] = $anon->get('api/dentists/list.php');
         $t->eq(true, $r['success'] ?? null, 'public dentist list loads without login');
+        // Public booking fields (schedule status / weekdays) are intentional;
+        // private contact and account columns must never appear.
+        $publicKeys = ['id', 'full_name', 'specialization', 'schedule_status', 'working_weekdays', 'is_bookable', 'schedule_label'];
+        $privateKeys = ['email', 'phone_number', 'password_hash', 'role', 'created_at', 'home_address', 'date_of_birth', 'emergency_contact'];
         $dentistFieldsArePublicOnly = true;
         foreach (($r['data'] ?? []) as $dentist) {
             $dentistFieldsArePublicOnly = $dentistFieldsArePublicOnly
-                && !array_diff(array_keys($dentist), ['id', 'full_name', 'specialization']);
+                && !array_diff(array_keys($dentist), $publicKeys)
+                && !array_intersect(array_keys($dentist), $privateKeys);
         }
         $t->eq(true, $dentistFieldsArePublicOnly, 'public dentist list omits private contact and account fields');
 

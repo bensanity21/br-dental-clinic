@@ -1,9 +1,10 @@
-// scripts/modules/page-guides.js - Dismissible quick guides for admin views.
+// scripts/modules/page-guides.js - Dismissible quick guides (admin + patient).
 // Toggle stored in localStorage: br_page_guides = 'on' | 'off'
 
 const STORAGE_KEY = 'br_page_guides';
 
 const GUIDES = {
+  // ---- Admin (super-admin) ----
   'admin-dashboard': {
     title: 'Dashboard quick guide',
     body: 'Monitor total patients, today’s appointments, active dentists, and pending approvals at a glance. Upcoming appointments appear below the KPIs — open Appointments to approve or complete visits.',
@@ -48,6 +49,40 @@ const GUIDES = {
     title: 'Activity Log quick guide',
     body: 'Every admin action is tracked for auditing and accountability — logins, status changes, record edits, and more. Filter by action, user, or date range.',
   },
+  'admin-settings': {
+    title: 'Settings quick guide',
+    body: 'Update clinic contact details and operating hours here. These feed the public site and booking rules. Administrator Access and MFA Recovery Codes are also managed on this page.',
+  },
+
+  // ---- Patient portal ----
+  'patient-home': {
+    title: 'Welcome to your care space',
+    body: 'Book an appointment, explore services, and see clinic location and contact info. Use the sidebar to open Services, Appointments, or Dentists.',
+  },
+  'patient-services': {
+    title: 'Services quick guide',
+    body: 'Browse active treatments with prices and estimated duration. Click Book an Appointment to start a booking with that service.',
+  },
+  'patient-book': {
+    title: 'Book an appointment',
+    body: 'Choose a service, then a dentist, then a date and time slot. Only dentists with an active schedule appear. Submit sends a Pending request — the clinic will approve it.',
+  },
+  'patient-appointments': {
+    title: 'My Appointments',
+    body: 'Track Pending, Approved, and past visits. You can cancel or reschedule while an appointment is still Pending or Approved.',
+  },
+  'patient-dentists': {
+    title: 'Our dentists',
+    body: 'See the clinic’s dentist directory used for booking. Dentists marked Unavailable cannot be selected for new appointments.',
+  },
+  'patient-profile': {
+    title: 'My profile',
+    body: 'View and edit your name, phone, emergency contact, address, and date of birth. Keep phone number current so the clinic can reach you.',
+  },
+  'patient-settings': {
+    title: 'Account settings',
+    body: 'Change language, password, notification preferences, and display (text size / dark mode). Your sign-in email cannot be changed here.',
+  },
 };
 
 function guidesEnabled() {
@@ -65,13 +100,12 @@ function setGuidesEnabled(on) {
   document.documentElement.setAttribute('data-page-guides', on ? 'on' : 'off');
 }
 
-/** Inject or refresh the guide banner for the active admin view. */
+/** Inject or refresh the guide banner for the active view (admin or patient). */
 export function showPageGuide(viewId) {
-  if (!viewId || !viewId.startsWith('admin-')) return;
+  if (!viewId) return;
   const view = document.getElementById('view-' + viewId);
   if (!view) return;
 
-  // Remove any previous guide in this view.
   view.querySelectorAll('.page-guide').forEach((el) => el.remove());
   if (!guidesEnabled()) return;
 
@@ -97,7 +131,6 @@ export function showPageGuide(viewId) {
     showToastGuide('Page guides hidden. Turn them back on from the account menu.');
   });
 
-  // Insert after the page header if present, else at the top of the view.
   const header = view.querySelector('.page-header');
   if (header && header.nextSibling) {
     header.parentNode.insertBefore(banner, header.nextSibling);
@@ -109,7 +142,6 @@ export function showPageGuide(viewId) {
 }
 
 function showToastGuide(message) {
-  // Prefer the portal toast if available.
   const container = document.getElementById('toast-container');
   if (!container) return;
   const toast = document.createElement('div');
@@ -127,9 +159,8 @@ export function updateGuidesToggle(enabled) {
   });
 }
 
-/** Wire the account-menu toggle once the shell has rendered. */
+/** Wire the account-menu toggle once the shell has rendered (admin or patient). */
 export function initPageGuides() {
-  if (!location.pathname.includes('admin.html')) return;
   const enabled = guidesEnabled();
   document.documentElement.setAttribute('data-page-guides', enabled ? 'on' : 'off');
   updateGuidesToggle(enabled);
@@ -140,7 +171,6 @@ export function initPageGuides() {
       setGuidesEnabled(next);
       updateGuidesToggle(next);
       showToastGuide(next ? 'Page guides shown.' : 'Page guides hidden.');
-      // Refresh the banner on the current view if visible.
       const active = document.querySelector('.page-view.active');
       if (active?.id?.startsWith('view-')) {
         showPageGuide(active.id.replace(/^view-/, ''));

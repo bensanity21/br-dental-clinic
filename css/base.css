@@ -368,6 +368,20 @@ html[data-theme="dark"] .sidebar {
 }
 html[data-theme="dark"] .sidebar-header,
 html[data-theme="dark"] .sidebar-footer { border-color: var(--border-color); }
+html[data-theme="dark"] .sidebar-footer { background: #1a2421; }
+html[data-theme="dark"] .nav-section-label,
+html[data-theme="dark"] .sidebar-clinic-card__label { color: #94a3b8; }
+html[data-theme="dark"] .sidebar-clinic-card__hours,
+html[data-theme="dark"] .sidebar-clinic-card__line,
+html[data-theme="dark"] .sidebar-footer-btn { color: #cbd5e1; }
+html[data-theme="dark"] .sidebar-clinic-card__hours strong { color: #e2e8f0; }
+html[data-theme="dark"] .sidebar-clinic-card__address { color: #94a3b8; }
+html[data-theme="dark"] .sidebar-footer-btn:hover { background: #243230; color: #e2e8f0; }
+html[data-theme="dark"] .sidebar-footer-btn[aria-pressed="true"] { background: #1c2e2b; color: var(--teal-dark); }
+html[data-theme="dark"] .nav-badge { background: #3a3020; color: #f0d78c; }
+html[data-theme="dark"] .nav-link.active { background: #1c2e2b; color: var(--teal-dark); }
+html[data-theme="dark"] .nav-link.active::before { background: var(--teal-primary); }
+html[data-theme="dark"] .nav-link.active svg { color: var(--teal-dark); }
 html[data-theme="dark"] .brand-name { color: var(--text-main); }
 html[data-theme="dark"] .nav-link { color: var(--text-muted); }
 html[data-theme="dark"] .nav-link:hover { background: #243230; color: var(--teal-dark); }

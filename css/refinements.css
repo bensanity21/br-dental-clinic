@@ -119,19 +119,19 @@
 }
 /* Current admin and landing-page refinements. */
 .service-card-grid { align-items: stretch; grid-auto-rows: 1fr; }
-.service-card { position: relative; height: 100%; min-height: 430px; }
-.service-card-image { flex: 0 0 154px; height: 154px; aspect-ratio: auto; }
+.service-card { position: relative; height: 100%; min-height: 0; }
+.service-card-image { flex: 0 0 112px; height: 112px; aspect-ratio: auto; }
 .service-card-status { position: absolute; z-index: 2; top: 0.7rem; right: 0.7rem; }
-.service-card-content { min-height: 0; padding: 1.05rem; }
+.service-card-content { min-height: 0; padding: 0.85rem 0.95rem; }
 .service-card-title {
   display: -webkit-box; min-height: 2.7em; max-height: 2.7em; overflow: hidden;
   -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
 }
 .service-card-description-wrap {
-  display: flex; flex: 0 0 6.15rem; min-height: 6.15rem; max-height: 6.15rem;
+  display: flex; flex: 0 0 4.75rem; min-height: 4.75rem; max-height: 4.75rem;
   flex-direction: column; margin: 0.55rem 0 0.8rem;
 }
-.service-card-description { flex: 0 0 4.65rem; height: 4.65rem; min-height: 4.65rem; max-height: 4.65rem; overflow: hidden; }
+.service-card-description { flex: 0 0 3.3rem; height: 3.3rem; min-height: 3.3rem; max-height: 3.3rem; overflow: hidden; }
 .service-card-description:not(.is-collapsed) { display: block; overflow-y: auto; }
 .service-description-toggle { flex: 0 0 1.35rem; height: 1.35rem; margin-top: 0; line-height: 1.35rem; text-align: left; }
 .service-card-bottom { flex: 0 0 auto; gap: 0.6rem; margin-top: auto; }
@@ -255,17 +255,103 @@ html[data-theme="dark"] #view-admin-patients .text-link-button:hover {
 }
 /* Cohesive portal navigation and service paging. */
 .sidebar-header { padding: 1.15rem 1.1rem; }
-.sidebar-nav { padding: 0.8rem 0.65rem; }
-.sidebar-nav ul { display: grid; gap: 0.14rem; }
-.nav-link { min-height: 46px; gap: 0.75rem; margin: 0; padding: 0.7rem 0.82rem; border-radius: 9px; color: #475569; }
+.sidebar-nav { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.8rem 0.65rem; overflow-y: auto; }
+.sidebar-nav ul { display: grid; gap: 0.14rem; list-style: none; margin: 0; padding: 0; }
+.nav-group { display: block; }
+.nav-group[hidden] { display: none; }
+.nav-section-label {
+  margin: 0.85rem 0 0.35rem;
+  padding: 0 0.55rem;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+.nav-group:first-child .nav-section-label { margin-top: 0.15rem; }
+.nav-link { position: relative; min-height: 46px; gap: 0.75rem; margin: 0; padding: 0.7rem 0.82rem; border-radius: 9px; color: #475569; }
+.nav-link-label { flex: 1 1 auto; min-width: 0; }
 .nav-link svg { color: #64748b; }
 .nav-link:hover { background: #f5f8f6; color: #111827; }
 .nav-link:hover svg { color: var(--teal-dark); }
-.nav-link.active { position: relative; background: #edf5f1; color: #163f37; }
-.nav-link.active::before { position: absolute; inset: 9px auto 9px 0; width: 3px; border-radius: 0 3px 3px 0; background: var(--teal-primary); content: ""; }
-.nav-link.active svg { color: var(--teal-dark); }
+.nav-link.active { position: relative; background: #eaf6f2; color: #087f78; font-weight: 700; }
+.nav-link.active::before { position: absolute; inset: 9px auto 9px 0; width: 3px; border-radius: 0 3px 3px 0; background: #087f78; content: ""; }
+.nav-link.active svg { color: #087f78; }
 .nav-link:focus-visible { outline: 2px solid var(--teal-primary); outline-offset: 2px; }
-.service-pagination { grid-column: 1 / -1; justify-content: flex-end; width: 100%; margin: 0.25rem 0 0; }
+/* Quick-book accent for the patient Book Appointment item. */
+.nav-link-accent svg { color: var(--teal-primary); }
+.nav-link-accent:hover svg { color: var(--teal-dark); }
+/* Live count pills on admin nav items. */
+.nav-badge {
+  flex: 0 0 auto;
+  min-width: 1.25rem;
+  margin-left: auto;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.45;
+  text-align: center;
+}
+.nav-badge[hidden] { display: none; }
+.nav-link.active .nav-badge { background: #fde68a; color: #78350f; }
+/* Sticky sidebar footer (admin actions / patient clinic card). */
+.sidebar-footer {
+  flex: 0 0 auto;
+  margin-top: auto;
+  padding: 0.85rem 1rem 1rem;
+  border-top: 1px solid #e2e8f0;
+  background: #fff;
+}
+.sidebar-footer-actions { display: grid; gap: 0.35rem; }
+.sidebar-footer-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #475569;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.sidebar-footer-btn svg { flex: 0 0 18px; width: 18px; height: 18px; color: #64748b; }
+.sidebar-footer-btn:hover { background: #f5f8f6; color: #111827; }
+.sidebar-footer-btn:hover svg { color: var(--teal-dark); }
+.sidebar-footer-btn:focus-visible { outline: 2px solid var(--teal-primary); outline-offset: 2px; }
+.sidebar-footer-btn[aria-pressed="true"] { background: #eaf6f2; color: #087f78; }
+.sidebar-footer-btn[aria-pressed="true"] svg { color: #087f78; }
+/* Patient portal: hours + contact anchored at the bottom of the rail. */
+.sidebar-clinic-card {
+  display: grid;
+  gap: 0.2rem;
+  /* Keep address lines off the viewport edge (spec: 16–20px). */
+  padding-bottom: 1.125rem; /* 18px */
+}
+.sidebar-clinic-card__label {
+  margin: 0 0 0.15rem;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.sidebar-clinic-card__hours,
+.sidebar-clinic-card__line,
+.sidebar-clinic-card__address { margin: 0; color: #475569; font-size: 0.8rem; line-height: 1.45; }
+.sidebar-clinic-card__hours strong { color: #0f172a; font-weight: 700; }
+.sidebar-clinic-card__line a { color: var(--teal-primary); font-weight: 650; text-decoration: none; }
+.sidebar-clinic-card__line a:hover { text-decoration: underline; }
+.sidebar-clinic-card__address { color: #64748b; font-size: 0.74rem; }
+.service-pagination { justify-content: center; width: 100%; margin: 0; }
 .site-hero { background: #edf4f1; }
 .site-hero-highlights { gap: clamp(0.8rem, 2vw, 1.8rem); margin-top: 0.25rem; padding-top: 1rem; border-top: 1px solid #dce8e2; }
 .site-hero-highlights li { display: block; padding: 0.2rem 0; border: 0; border-radius: 0; background: transparent; }
@@ -333,7 +419,8 @@ html[data-theme="dark"] #view-admin-patients .text-link-button:hover {
   to { opacity: 1; }
 }
 
-@media (max-width: 768px) {
+/* Drawer collapses below 992px (tablet + phone) so the rail never crowds content. */
+@media (max-width: 991.98px) {
   .sidebar-backdrop { z-index: 88; }
   .sidebar {
     z-index: 92;
@@ -398,4 +485,120 @@ html[data-theme="dark"] .page-header p,
 html[data-theme="dark"] .text-sub,
 html[data-theme="dark"] .field-hint {
   color: var(--text-muted);
+}
+/* Services toolbar + tight bottom pagination (admin + patient) */
+.services-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin: 0 0 1rem;
+  padding: 0.75rem 0.9rem;
+  background: var(--white);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+}
+.services-toolbar__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.services-toolbar__search { flex: 1 1 200px; min-width: 160px; max-width: 320px; }
+.services-toolbar__search input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text-main);
+}
+.services-toolbar__size {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.services-toolbar__size select {
+  min-height: 40px;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text-main);
+}
+.services-toolbar__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  flex: 0 0 auto;
+}
+.services-toolbar__range {
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+.services-toolbar .pagination { margin: 0; }
+.services-bottom-pagination {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+}
+.services-bottom-pagination .pagination { margin-top: 0; }
+html[data-theme="dark"] .services-toolbar {
+  background: var(--white);
+  border-color: var(--border-color);
+}
+html[data-theme="dark"] .services-toolbar__search input,
+html[data-theme="dark"] .services-toolbar__size select {
+  background: #182220;
+  border-color: var(--border-color);
+  color: var(--text-main);
+}
+/* Admin settings: even card heights per row */
+#view-admin-settings .admin-settings-grid { align-items: stretch; }
+#view-admin-settings .admin-settings-grid > .card { align-self: stretch; }
+/* Services: keep card width consistent even when only 1–2 results show */
+#view-admin-services .service-card-grid,
+#view-patient-services .service-card-grid {
+  justify-content: start;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+}
+#view-admin-services .service-card,
+#view-patient-services .service-card {
+  max-width: 420px;
+  width: 100%;
+}
+@media (max-width: 700px) {
+  #view-admin-services .service-card,
+  #view-patient-services .service-card { max-width: none; }
+}
+
+/* MFA authenticator setup key panel */
+.mfa-totp-secret-value {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px dashed var(--border-dark);
+  border-radius: 8px;
+  background: var(--teal-light);
+  color: var(--teal-dark);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.92rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  word-break: break-all;
+  user-select: all;
+}
+#view-admin-settings .admin-settings-grid > .card:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }

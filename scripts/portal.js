@@ -22,11 +22,11 @@ import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=1';
 import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=3';
 import { createAppointments } from './modules/appointments.js?v=1';
 import { createBooking } from './modules/booking.js?v=2';
-import { createServices } from './modules/services.js?v=1';
+import { createServices } from './modules/services.js?v=3';
 import { createDentists } from './modules/dentists.js?v=2';
 import { createDashboard } from './modules/dashboard.js?v=2';
-import { renderFollowUps, initFollowUps } from './modules/followups.js?v=1';
-import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=1';
+import { renderFollowUps, initFollowUps } from './modules/followups.js?v=2';
+import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=2';
 import { applyAppearance } from './appearance.js?v=1';
 
 let currentUser = null;
@@ -156,11 +156,14 @@ async function initApp() {
     }
 
     renderNavigation(); // Inject sidebar + top navbar HTML
+    // Fill data-clinic spans injected with the sidebar (hours/phone/address).
+    loadClinicInfo();
     bindEvents();
     renderRoleBasedNav();
     await renderNotifications();
     startNotificationPolling();
     await renderDashboardIfRoleAdminOrDoctor();
+    refreshSidebarBadges();
     const activeView = document.querySelector('.page-view.active');
     const requestedView = location.hash.startsWith('#view-') ? location.hash.slice(6) : '';
     const requestedElement = requestedView ? document.getElementById('view-' + requestedView) : null;
@@ -194,6 +197,109 @@ function renderNavigation() {
   const firstName = fullName.split(' ')[0] || 'User';
 
   // ---------- Sidebar ----------
+  // Shared icon markup helpers keep every nav item visually distinct.
+  const icon = (paths, extra = '') =>
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + extra + '>' + paths + '</svg>';
+
+  const ICONS = {
+    dashboard: '<rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect>',
+    calendar: '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M8 2v4M16 2v4M3 9h18"></path><rect x="8" y="13" width="3" height="3" rx="0.4"></rect>',
+    calendarPlus: '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M8 2v4M16 2v4M3 9h18"></path><path d="M12 12v5M9.5 14.5h5"></path>',
+    patients: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.47M16 3.13a4 4 0 0 1 0 7.75"></path>',
+    clipboardPulse: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1"></rect><path d="M8 13h2l1.5-3 2 6L15 13h2"></path>',
+    checkCircle: '<circle cx="12" cy="12" r="9"></circle><path d="m8.5 12.5 2.5 2.5 4.5-5"></path>',
+    briefcase: '<rect x="3" y="7" width="18" height="14" rx="2"></rect><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"></path>',
+    clockCalendar: '<path d="M21 10V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6"></path><path d="M8 2v4M16 2v4M3 9h18"></path><circle cx="17.5" cy="17.5" r="4.5"></circle><path d="M17.5 15.5v2l1.5 1"></path>',
+    barChart: '<line x1="4" y1="20" x2="4" y2="12"></line><line x1="10" y1="20" x2="10" y2="6"></line><line x1="16" y1="20" x2="16" y2="14"></line><line x1="21" y1="20" x2="3" y2="20"></line>',
+    shieldUser: '<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"></path><circle cx="12" cy="11" r="2"></circle><path d="M8.5 17c.6-1.6 1.9-2.5 3.5-2.5s2.9.9 3.5 2.5"></path>',
+    archive: '<path d="M3 4h18v4H3z"></path><path d="M5 8v12h14V8M10 12h4"></path>',
+    activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>',
+    userCircle: '<circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="10" r="3"></circle><path d="M6.5 19c.8-2.4 2.9-3.8 5.5-3.8s4.7 1.4 5.5 3.8"></path>',
+    clipboardList: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1"></rect><path d="M8 12h8M8 16h5"></path>',
+    stethoscope: '<path d="M6 4v6a4 4 0 0 0 8 0V4"></path><path d="M4 4h4M12 4h4"></path><path d="M10 14v2a5 5 0 0 0 10 0v-1"></path><circle cx="20" cy="12" r="2"></circle>',
+    usersCog: '<circle cx="9" cy="7" r="4"></circle><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"></path><circle cx="18.5" cy="16.5" r="2.5"></circle><path d="M18.5 13v1M18.5 19v1M15.5 16.5h1M20.5 16.5h1"></path>',
+  };
+
+  const navItem = (view, label, iconPath, { active = false, badge = '', accent = false } = {}) => `
+          <li>
+            <a href="#" class="nav-link${active ? ' active' : ''}${accent ? ' nav-link-accent' : ''}" data-view="${view}">
+              ${icon(iconPath)}
+              <span class="nav-link-label">${label}</span>
+              ${badge}
+            </a>
+          </li>`;
+
+  const badgeSpan = (id, title) =>
+    `<span class="nav-badge" id="${id}" title="${title}" hidden>0</span>`;
+
+  const patientSidebar = `
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        <div class="nav-group">
+          <p class="nav-section-label" id="nav-section-patient-menu">Patient Menu</p>
+          <ul aria-labelledby="nav-section-patient-menu">
+${navItem('patient-home', 'Dashboard', ICONS.dashboard, { active: true })}
+${navItem('patient-book', 'Book Appointment', ICONS.calendarPlus, { accent: true })}
+${navItem('patient-appointments', 'My Visits &amp; Records', ICONS.clipboardList)}
+${navItem('patient-services', 'Services', ICONS.briefcase)}
+${navItem('patient-dentists', 'Dentists', ICONS.stethoscope)}
+          </ul>
+        </div>
+        <div class="nav-group">
+          <p class="nav-section-label" id="nav-section-account">Account</p>
+          <ul aria-labelledby="nav-section-account">
+${navItem('patient-profile', 'My Profile', ICONS.userCircle)}
+          </ul>
+        </div>
+      </nav>
+      <div class="sidebar-footer sidebar-clinic-card" aria-label="Clinic hours and contact">
+        <p class="sidebar-clinic-card__label">Clinic Hours &amp; Contact</p>
+        <p class="sidebar-clinic-card__hours">
+          <span data-clinic="hours-days">Mon–Sat</span><br>
+          <strong data-clinic="hours">8:00 AM – 5:00 PM</strong>
+        </p>
+        <p class="sidebar-clinic-card__line">
+          <a data-clinic="phone-link" href="tel:09066636112">09066636112</a>
+        </p>
+        <p class="sidebar-clinic-card__address" data-clinic="address">73 Nyugan Road, Paliparan 1, Dasmariñas City, Cavite</p>
+      </div>`;
+
+  const adminSidebar = `
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        <div class="nav-group">
+          <p class="nav-section-label" id="nav-section-ops">Daily Operations</p>
+          <ul aria-labelledby="nav-section-ops">
+${navItem('admin-dashboard', 'Dashboard', ICONS.dashboard, { active: true })}
+${navItem('admin-appointments', 'Appointments', ICONS.calendar, { badge: badgeSpan('nav-badge-pending', 'Pending appointments awaiting approval') })}
+${navItem('admin-patients', 'Patients', ICONS.patients)}
+${navItem('admin-records', 'Clinical Records', ICONS.clipboardPulse)}
+${navItem('admin-followups', 'Follow-ups', ICONS.checkCircle, { badge: badgeSpan('nav-badge-followups-due', 'Follow-ups due today') })}
+          </ul>
+        </div>
+        <div class="nav-group">
+          <p class="nav-section-label" id="nav-section-setup">Clinic Setup</p>
+          <ul aria-labelledby="nav-section-setup">
+${navItem('admin-services', 'Services', ICONS.briefcase)}
+${canManageAvailability ? navItem('admin-dentists', 'Dentist Schedules', ICONS.clockCalendar) : ''}
+          </ul>
+        </div>
+        ${isAdmin ? `
+        <div class="nav-group">
+          <p class="nav-section-label" id="nav-section-system">System &amp; Audit</p>
+          <ul aria-labelledby="nav-section-system">
+${navItem('admin-reports', 'Reports', ICONS.barChart)}
+${navItem('admin-users', 'Users &amp; Roles', ICONS.usersCog)}
+${navItem('admin-archives', 'Archived Records', ICONS.archive)}
+${navItem('admin-activity', 'Activity Log', ICONS.activity)}
+          </ul>
+        </div>` : ''}
+      </nav>
+      <div class="sidebar-footer sidebar-footer-actions">
+        <button type="button" class="sidebar-footer-btn" id="sidebar-clinic-guide-btn" aria-haspopup="dialog">
+          ${icon('<circle cx="12" cy="12" r="9"></circle><path d="M12 8h.01"></path><path d="M11 12h1v4h1"></path>')}
+          <span>Clinic Guide</span>
+        </button>
+      </div>`;
+
   sidebarSlot.innerHTML = `
     <aside class="sidebar" id="app-sidebar" aria-label="Clinic navigation">
       <div class="sidebar-header">
@@ -205,103 +311,7 @@ function renderNavigation() {
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
-
-      <nav class="sidebar-nav" aria-label="Main navigation">
-        <ul>
-          <li>
-            <a href="#" class="nav-link${!isStaffShell ? ' active' : ''}" data-view="${isStaffShell ? 'admin-dashboard' : 'patient-home'}">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1" ry="1"></rect><rect x="14" y="3" width="7" height="7" rx="1" ry="1"></rect><rect x="14" y="14" width="7" height="7" rx="1" ry="1"></rect><rect x="3" y="14" width="7" height="7" rx="1" ry="1"></rect></svg>
-              <span>Dashboard</span>
-            </a>
-          </li>
-          ${!isStaffShell ? `
-          <li>
-            <a href="#" class="nav-link" data-view="patient-services">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="2"></rect><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"></path></svg>
-              <span>Services</span>
-            </a>
-          </li>
-          <li>
-            <a href="#" class="nav-link" data-view="patient-appointments">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M8 2v4M16 2v4M3 9h18"></path><rect x="8" y="13" width="3" height="3" rx="0.4"></rect></svg>
-              <span>Appointment</span>
-            </a>
-          </li>
-          <li>
-            <a href="#" class="nav-link" data-view="patient-dentists">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c.8-4.5 4-7 8-7s7.2 2.5 8 7"></path></svg>
-              <span>Dentists</span>
-            </a>
-          </li>
-          ` : `
-          <li>
-            <a href="#" class="nav-link" data-view="admin-appointments">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M8 2v4M16 2v4M3 9h18"></path><rect x="8" y="13" width="3" height="3" rx="0.4"></rect></svg>
-              <span>Appointments</span>
-            </a>
-          </li>
-          <li>
-            <a href="#" class="nav-link" data-view="admin-patients">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.47M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-              <span>Patients</span>
-            </a>
-          </li>
-          <li>
-            <a href="#" class="nav-link" data-view="admin-records">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-              <span>Dental Record</span>
-            </a>
-          </li>
-          <li>
-            <a href="#" class="nav-link" data-view="admin-services">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="2"></rect><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"></path></svg>
-              <span>Services</span>
-            </a>
-          </li>
-          <li>
-            <a href="#" class="nav-link" data-view="admin-followups">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
-              <span>Follow-ups</span>
-            </a>
-          </li>
-          <li>
-            <a href="#" class="nav-link" data-view="admin-reports">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><line x1="1" y1="1" x2="23" y2="23"></line><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-              <span>Reports</span>
-            </a>
-          </li>
-          `}
-          ${canManageAvailability ? `
-          <li>
-            <a href="#" class="nav-link" data-view="admin-dentists">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
-              <span>Availability</span>
-            </a>
-          </li>
-          ` : ''}
-          ${isAdmin ? `
-          <li>
-            <a href="#" class="nav-link" data-view="admin-users">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.47M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-              <span>Users & Roles</span>
-            </a>
-          </li>
-          <li>
-            <a href="#" class="nav-link" data-view="admin-archives">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h18v4H3z"></path><path d="M5 8v12h14V8M10 12h4"></path></svg>
-              <span>Archive</span>
-            </a>
-          </li>
-          <li>
-            <a href="#" class="nav-link" data-view="admin-activity">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
-              <span>Activity Log</span>
-            </a>
-          </li>
-          ` : ''}
-        </ul>
-      </nav>
-
+      ${isStaffShell ? adminSidebar : patientSidebar}
     </aside>
   `;
   updateSidebarAccessibility();
@@ -397,6 +407,12 @@ function renderRoleBasedNav() {
     else if (!isAdminOnly && isAdmin && view.startsWith('patient-')) li.style.display = 'none';
     else li.style.display = '';
   });
+  // Hide a section header when every item inside its group is hidden.
+  document.querySelectorAll('.nav-group').forEach((group) => {
+    const items = group.querySelectorAll('li');
+    const anyVisible = Array.from(items).some((li) => li.style.display !== 'none');
+    group.hidden = items.length > 0 && !anyVisible;
+  });
   const fullName = currentUser.full_name || '';
   const pName = document.getElementById('profile-fullname');
   const aName = document.getElementById('admin-profile-name');
@@ -404,6 +420,41 @@ function renderRoleBasedNav() {
   if (pName) pName.value = fullName;
   if (aName) aName.value = fullName;
   if (pEmail) pEmail.value = currentUser.email || '';
+}
+
+/** Show/hide a sidebar count pill from a live number. */
+function setNavBadge(id, count) {
+  const badge = document.getElementById(id);
+  if (!badge) return;
+  const n = Number(count) || 0;
+  badge.hidden = n <= 0;
+  badge.textContent = String(n);
+}
+
+/**
+ * Refresh live sidebar pills: Pending appointments + follow-ups due today.
+ * Safe to call after any appointment/follow-up mutation.
+ */
+async function refreshSidebarBadges() {
+  if (role !== 'super-admin') return;
+  try {
+    const [statsRes, followupsRes] = await Promise.all([
+      api.get('dashboard/stats.php'),
+      api.get('followups.php?status=open'),
+    ]);
+    if (statsRes.success) setNavBadge('nav-badge-pending', statsRes.data?.pending_requests ?? 0);
+    if (followupsRes.success) {
+      const today = new Date();
+      const todayKey = today.getFullYear() + '-' +
+        String(today.getMonth() + 1).padStart(2, '0') + '-' +
+        String(today.getDate()).padStart(2, '0');
+      const dueToday = (followupsRes.data || []).filter((row) => {
+        const due = row.due_date ? String(row.due_date).slice(0, 10) : '';
+        return due !== '' && due <= todayKey;
+      }).length;
+      setNavBadge('nav-badge-followups-due', dueToday);
+    }
+  } catch { /* badges are non-critical */ }
 }
 
 async function switchView(targetViewId, { push = true } = {}) {
@@ -426,10 +477,10 @@ async function switchView(targetViewId, { push = true } = {}) {
   });
   targetView.classList.add('active');
   if (location.hash !== '#view-' + targetViewId) history[push ? 'pushState' : 'replaceState'](null, '', '#view-' + targetViewId);
+  // Book Appointment and My Profile now have dedicated sidebar entries;
+  // Settings still falls back to the account section (My Profile).
   const patientNavParent = {
-    'patient-book': 'patient-appointments',
-    'patient-profile': 'patient-home',
-    'patient-settings': 'patient-home',
+    'patient-settings': 'patient-profile',
   };
   const activeNavTarget = role === 'patient' ? (patientNavParent[targetViewId] || targetViewId) : targetViewId;
   const navLink = document.querySelector('.nav-link[data-view="' + activeNavTarget + '"]');
@@ -472,10 +523,8 @@ async function switchView(targetViewId, { push = true } = {}) {
     case 'admin-activity': await renderActivityLog(); break;
   }
 
-  // Contextual page guide for the active admin view (no-op for patients).
-  if (role === 'super-admin') {
-    showPageGuide(targetViewId);
-  }
+  // Contextual page guide for the active view (admin or patient).
+  showPageGuide(targetViewId);
 }
 
 // ---------- Feature modules (services / dentists / dashboard) --------------
@@ -573,20 +622,29 @@ async function loadMfaRecoveryStatus({ keepCodes = false } = {}) {
 }
 
 function bindMfaRecoveryControls() {
-  document.getElementById('btn-regen-recovery')?.addEventListener('click', async () => {
-    const input = document.getElementById('mfa-regen-code');
+  const codeInput = () => document.getElementById('mfa-regen-code');
+  const readCode = () => {
+    const input = codeInput();
     const code = (input?.value || '').trim();
     if (!/^\d{6}$/.test(code)) {
       showToast('Enter the current 6-digit code from your authenticator app.', 'error');
       input?.focus();
-      return;
+      return null;
     }
-    const res = await api.post('auth/mfa-recovery.php', { totp_code: code });
+    return code;
+  };
+
+  document.getElementById('btn-regen-recovery')?.addEventListener('click', async () => {
+    const code = readCode();
+    if (!code) return;
+    const res = await api.post('auth/mfa-recovery.php', { totp_code: code, action: 'recover' });
     if (!res.success) {
       showToast(res.message || 'Could not regenerate recovery codes.', 'error');
       return;
     }
+    const input = codeInput();
     if (input) input.value = '';
+    document.getElementById('mfa-totp-secret-panel')?.classList.add('hidden');
     const codes = Array.isArray(res.data?.recovery_codes) ? res.data.recovery_codes : [];
     const panel = document.getElementById('mfa-recovery-codes-panel');
     const list = document.getElementById('mfa-regen-codes-list');
@@ -598,10 +656,43 @@ function bindMfaRecoveryControls() {
       }));
     }
     panel?.classList.remove('hidden');
-    // Scroll the new codes into view so they are impossible to miss.
     panel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     showToast(res.message || 'New recovery codes generated — save them now.');
     await loadMfaRecoveryStatus({ keepCodes: true });
+  });
+
+  // Reveal TOTP setup key so the admin can move to a new phone.
+  document.getElementById('btn-show-totp-secret')?.addEventListener('click', async () => {
+    const code = readCode();
+    if (!code) return;
+    const res = await api.post('auth/mfa-recovery.php', { totp_code: code, action: 'show_setup_key' });
+    if (!res.success) {
+      showToast(res.message || 'Could not show the setup key.', 'error');
+      return;
+    }
+    const input = codeInput();
+    if (input) input.value = '';
+    const secretEl = document.getElementById('mfa-totp-secret');
+    const accountEl = document.getElementById('mfa-totp-account');
+    const panel = document.getElementById('mfa-totp-secret-panel');
+    if (secretEl) secretEl.textContent = res.data?.secret || '';
+    if (accountEl) accountEl.textContent = res.data?.account || '';
+    document.getElementById('mfa-recovery-codes-panel')?.classList.add('hidden');
+    panel?.classList.remove('hidden');
+    panel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    showToast('Setup key shown — add it on your new phone.');
+    await loadMfaRecoveryStatus({ keepCodes: true });
+  });
+
+  document.getElementById('btn-copy-totp-secret')?.addEventListener('click', async () => {
+    const secret = document.getElementById('mfa-totp-secret')?.textContent || '';
+    if (!secret) return;
+    try {
+      await navigator.clipboard.writeText(secret);
+      showToast('Setup key copied.');
+    } catch {
+      showToast('Copy failed — select the key manually.', 'error');
+    }
   });
 }
 
@@ -634,7 +725,33 @@ function bindEvents() {
   // Reports buttons are wired by modules/reports.js.
   initReports();
   initFollowUps();
-  if (role === 'super-admin') initPageGuides();
+  initPageGuides();
+  // Live sidebar pills (Pending / due-today follow-ups) after CRM mutations.
+  document.addEventListener('nav-badges-refresh', () => { refreshSidebarBadges(); });
+  // Sidebar "Clinic Guide" opens a help dialog — page-guide on/off lives only
+  // in the account dropdown so the two controls never fight each other.
+  document.getElementById('sidebar-clinic-guide-btn')?.addEventListener('click', () => {
+    openModal('Clinic Guide',
+      '<div class="clinic-guide-help">' +
+      '<p class="text-sub">Quick orientation for this portal. Page-level tips can be shown or hidden from the account menu (top right → Show/Hide page guides).</p>' +
+      '<h3>Keyboard &amp; navigation</h3>' +
+      '<ul>' +
+      '<li><strong>Sidebar</strong> — jump between Dashboard, Appointments, Patients, and setup pages.</li>' +
+      '<li><strong>Search</strong> — find appointments, patients, and services from the top bar.</li>' +
+      '<li><strong>Mobile</strong> — open the menu with the hamburger icon; tap outside or press Escape to close.</li>' +
+      '</ul>' +
+      '<h3>Everyday tasks</h3>' +
+      '<ul>' +
+      '<li><strong>Appointments</strong> — approve, complete, or cancel pending requests (live count in the sidebar).</li>' +
+      '<li><strong>Follow-ups</strong> — post-visit check-ins; the pill shows tasks due today.</li>' +
+      '<li><strong>Clinical Records</strong> — log treatment with the patient picker and odontogram.</li>' +
+      '<li><strong>Dentist Schedules</strong> — working hours control which slots patients can book.</li>' +
+      '</ul>' +
+      '<h3>Sign out</h3>' +
+      '<p class="text-sub">Use <strong>Log Out</strong> in the account menu at the top right.</p>' +
+      '</div>',
+      [{ text: 'Close', class: 'btn-primary', value: true }]);
+  });
   // The Dental Record page lives in modules/records.js.
   initRecords({ role, showPatientProfile: (id) => showPatientProfileModal(id) });
   // Availability (weekly hours + days off) lives in modules/availability.js.
@@ -735,7 +852,7 @@ function bindEvents() {
   if (sidebarBackdrop) sidebarBackdrop.addEventListener('click', () => setSidebarOpen(false));
   window.addEventListener('resize', () => {
     // Resizing back to desktop must not leave a drawer state or backdrop behind.
-    if (!window.matchMedia('(max-width: 768px)').matches) setSidebarOpen(false);
+    if (!window.matchMedia('(max-width: 991.98px)').matches) setSidebarOpen(false);
     updateSidebarAccessibility();
   });
   document.querySelectorAll('.nav-link').forEach((link) => {
@@ -954,6 +1071,7 @@ function bindEvents() {
         await renderAdminAppointments();
         await renderAdminTodayAppointments();
         await renderDashboardIfRoleAdminOrDoctor();
+        refreshSidebarBadges();
         return;
       }
       const statusMap = { approve: 'Approved', complete: 'Completed', cancel: 'Cancelled', 'no-show': 'No-show' };
@@ -985,6 +1103,7 @@ function bindEvents() {
         }
         await renderDashboardIfRoleAdminOrDoctor();
         await renderNotifications();
+        refreshSidebarBadges();
       } else { showToast(res.message || 'Failed to update.', 'error'); }
     });
   }
@@ -1044,7 +1163,7 @@ function closeDropdowns() {
 function setSidebarOpen(open) {
   const sidebar = document.getElementById('app-sidebar');
   if (!sidebar) return;
-  const isMobile = window.matchMedia('(max-width: 768px)').matches;
+  const isMobile = window.matchMedia('(max-width: 991.98px)').matches;
   const shouldOpen = Boolean(open) && isMobile;
   const wasOpen = sidebar.classList.contains('show-sidebar');
   sidebar.classList.toggle('show-sidebar', shouldOpen);
@@ -1073,7 +1192,7 @@ function updateSidebarAccessibility() {
   const sidebar = document.getElementById('app-sidebar');
   const toggle = document.getElementById('sidebar-toggle-btn');
   if (!sidebar) return;
-  const isMobile = window.matchMedia('(max-width: 768px)').matches;
+  const isMobile = window.matchMedia('(max-width: 991.98px)').matches;
   const isOpen = sidebar.classList.contains('show-sidebar');
   const hiddenFromAccessTree = isMobile && !isOpen;
   if (hiddenFromAccessTree && sidebar.contains(document.activeElement)) toggle?.focus();

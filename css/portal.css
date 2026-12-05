@@ -1284,3 +1284,195 @@ input[type="range"]#patient-font-scale {
   color: var(--teal-dark);
   font-variant-numeric: tabular-nums;
 }
+
+/* Dentist schedule status badge */
+.avail-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.avail-status-badge--active { background: #dcfce7; color: #166534; }
+.avail-status-badge--default { background: #e0f2fe; color: #075985; }
+.avail-status-badge--unavailable { background: #fee2e2; color: #991b1b; }
+html[data-theme="dark"] .avail-status-badge--active { background: #14532d; color: #86efac; }
+html[data-theme="dark"] .avail-status-badge--default { background: #0c4a6e; color: #7dd3fc; }
+html[data-theme="dark"] .avail-status-badge--unavailable { background: #7f1d1d; color: #fca5a5; }
+
+/* Admin page quick guides */
+.page-guide {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  margin: 0 0 1.25rem;
+  padding: 0.95rem 1.1rem;
+  border: 1px solid #b8e0d4;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f0faf7 0%, #e7f5f0 100%);
+}
+.page-guide__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #0f5c52;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+.page-guide__body { flex: 1; min-width: 0; }
+.page-guide__title { display: block; margin-bottom: 0.25rem; color: #0f5c52; font-size: 0.92rem; }
+.page-guide__text { margin: 0; color: #3d5a54; font-size: 0.86rem; line-height: 1.55; }
+.page-guide__dismiss {
+  flex: 0 0 auto;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid #b8d7cb;
+  border-radius: 8px;
+  background: #fff;
+  color: #0f5c52;
+  font-size: 0.78rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.page-guide__dismiss:hover { background: #e7f5f0; }
+html[data-theme="dark"] .page-guide {
+  background: #1a2e2a;
+  border-color: #2a4a42;
+}
+html[data-theme="dark"] .page-guide__icon { background: #2f8f7c; }
+html[data-theme="dark"] .page-guide__title { color: #7ec8b8; }
+html[data-theme="dark"] .page-guide__text { color: #a8c0ba; }
+html[data-theme="dark"] .page-guide__dismiss {
+  background: #1c2724;
+  border-color: #3a4c47;
+  color: #7ec8b8;
+}
+
+/* Odontogram tooth chips */
+.tooth-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  gap: 0.4rem;
+}
+.tooth-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0.25rem 0.35rem;
+  border: 1px solid var(--border-dark);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text-main);
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.tooth-chip.is-selected {
+  background: var(--teal-primary);
+  border-color: var(--teal-primary);
+  color: #fff;
+}
+.tooth-chip--full {
+  grid-column: 1 / -1;
+  background: var(--teal-light);
+  color: var(--teal-dark);
+  border-color: var(--teal-primary);
+}
+.tooth-chip--full.is-selected {
+  background: var(--teal-primary);
+  color: #fff;
+}
+html[data-theme="dark"] .tooth-chip {
+  background: #182220;
+  border-color: var(--border-color);
+  color: var(--text-main);
+}
+html[data-theme="dark"] .tooth-chip.is-selected {
+  background: var(--teal-primary);
+  color: #0e1a18;
+}
+.surface-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.surface-chip {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--border-dark);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.78rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.surface-chip.is-selected {
+  background: var(--teal-primary);
+  border-color: var(--teal-primary);
+  color: #fff;
+}
+.ehr-alert {
+  margin-bottom: 1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid #f0d48a;
+  border-radius: 10px;
+  background: #fff8e8;
+  color: #713f12;
+  font-size: 0.86rem;
+}
+.ehr-alert strong { display: block; margin-bottom: 0.2rem; }
+.ehr-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 1rem; }
+@media (max-width: 640px) { .ehr-row { grid-template-columns: 1fr; } }
+/* Availability toolbar: select + actions on one baseline; meta below */
+.avail-header { display: flex; flex-direction: column; gap: 0.65rem; }
+.avail-header__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+.avail-header__picker {
+  flex: 1 1 260px;
+  min-width: 220px;
+}
+.avail-header__picker label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+.avail-header__picker select {
+  width: 100%;
+  min-height: 42px;
+}
+.avail-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  /* Align buttons with the bottom of the select, not the taller left column */
+  padding-bottom: 0;
+}
+.avail-header__actions .btn {
+  min-height: 42px;
+  white-space: nowrap;
+}
+.avail-header__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 1.5rem;
+}
+.avail-header__meta .field-hint { margin: 0; }
+.avail-header__note {
+  margin: 0;
+  padding-top: 0.35rem;
+  border-top: 1px dashed var(--border-color);
+}
+@media (max-width: 640px) {
+  .avail-header__actions { width: 100%; }
+  .avail-header__actions .btn { flex: 1 1 auto; }
+}

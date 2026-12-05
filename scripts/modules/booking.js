@@ -2,14 +2,16 @@
 import { api, showToast, confirmModal, escapeHtml, t } from '../portal-context.js?v=3';
 
 const SLOT_REASONS = { booked: 'Booked', passed: 'Unavailable', closed: 'Closed', off: 'Outside hours' };
+const WEEKDAY_JS = { 0: 7, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 }; // Date.getDay() → ISO 1-7
 
 /**
  * @param {{
  *   getServiceCatalog: () => Array<{id:any, service_name?:string, price?:any, duration_minutes?:any, is_active?:any}>,
  *   onBooked: () => Promise<void>,
+ *   getSelectedDentistWeekdays?: () => number[]|null,
  * }} deps
  */
-export function createBooking({ getServiceCatalog, onBooked }) {
+export function createBooking({ getServiceCatalog, onBooked, getSelectedDentistWeekdays }) {
   const bookTimeSelect = document.getElementById('book-time');
   let bookingSlotsRequestId = 0;
 
@@ -48,6 +50,35 @@ export function createBooking({ getServiceCatalog, onBooked }) {
     updateBookingSteps({ service: serviceSelect?.value, dentist: dentistSelect?.value, date: dateInput?.value, time: timeSelect?.value });
   }
 
+  /**
+   * Disable calendar days the selected dentist does not work.
+   * HTML date inputs can't gray individual days natively; we validate on
+   * change and clear invalid selections with a clear message.
+   */
+  function validateDateForDentist(dateValue) {
+    const dateError = document.getElementById('book-date-error');
+    if (dateError) dateError.textContent = '';
+    if (!dateValue) return true;
+    const allowed = typeof getSelectedDentistWeekdays === 'function'
+      ? getSelectedDentistWeekdays()
+      : null;
+    if (allowed === null || !Array.isArray(allowed)) return true; // default/clinic schedule
+    if (allowed.length === 0) {
+      if (dateError) dateError.textContent = 'This dentist is currently unavailable.';
+      return false;
+    }
+    const d = new Date(dateValue + 'T00:00:00');
+    if (Number.isNaN(d.getTime())) return true;
+    const isoDay = WEEKDAY_JS[d.getDay()];
+    if (!allowed.includes(isoDay)) {
+      if (dateError) {
+        dateError.textContent = 'This dentist does not work on that day of the week. Choose another date.';
+      }
+      return false;
+    }
+    return true;
+  }
+
   function renderTimeOptions(slots) {
     if (!bookTimeSelect) return;
     const previous = bookTimeSelect.value;
@@ -70,6 +101,14 @@ export function createBooking({ getServiceCatalog, onBooked }) {
     const serviceId = serviceSelect?.value || '';
     const dentistId = Number(dentistValue);
     const requestId = ++bookingSlotsRequestId;
+
+    if (date && !validateDateForDentist(date)) {
+      bookTimeSelect.innerHTML = '<option value="">' + escapeHtml(t('Choose a valid date for this dentist.')) + '</option>';
+      bookTimeSelect.disabled = true;
+      updateBookingSummary();
+      return;
+    }
+
     if (!date || !dentistId || !serviceId) {
       bookTimeSelect.innerHTML = '<option value="">' + escapeHtml(t('Choose a date and dentist to see available times.')) + '</option>';
       bookTimeSelect.disabled = true;
@@ -116,6 +155,10 @@ export function createBooking({ getServiceCatalog, onBooked }) {
           showToast('Please choose a service, dentist, date, and time slot.', 'error');
           return;
         }
+        if (!validateDateForDentist(date)) {
+          showToast('Choose a date this dentist works.', 'error');
+          return;
+        }
         const svcText = document.getElementById('book-service').selectedOptions[0]?.text || 'service';
         const confirmed = await confirmModal({ title: 'Confirm Appointment', message: 'Book ' + svcText + ' on ' + date + ' at ' + time + '?' });
         if (!confirmed) return;
@@ -154,5 +197,5 @@ export function createBooking({ getServiceCatalog, onBooked }) {
 
   bindBookingForm();
 
-  return { updateBookingSummary, refreshBookingSlots };
+  return { updateBookingSummary, refreshBookingSlots, validateDateForDentist };
 }

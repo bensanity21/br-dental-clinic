@@ -29,6 +29,8 @@ $columns = "dr.id, dr.patient_id, dr.record_date, dr.record_time, dr.status,
                COALESCE(dr.patient_name, p.full_name) AS patient_name,
                COALESCE(dr.patient_contact, p.phone_number) AS patient_contact,
                dr.clinical_notes,
+               dr.chief_complaint, dr.diagnosis, dr.teeth_treated, dr.tooth_surfaces,
+               dr.materials_used, dr.anesthesia_used, dr.follow_up_date,
                dr.treatment_procedure";
 
 if ($user['role'] === 'patient') {

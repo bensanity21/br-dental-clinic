@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
-  <link rel="stylesheet" href="style.css?v=52">
+  <link rel="stylesheet" href="style.css?v=54">
 </head>
 <body>
   <a class="skip-link" href="#views-viewport">Skip to main content</a>
@@ -260,17 +260,23 @@
           </div>
 
           <div class="card mb-3">
-            <div class="flex-between" style="gap:0.75rem;flex-wrap:wrap;">
-              <div class="form-group" style="flex:1;min-width:220px;margin:0;">
-                <label for="avail-dentist-select">Dentist</label>
-                <select id="avail-dentist-select"><option value="">Loading dentists…</option></select>
+            <div class="avail-header">
+              <div class="avail-header__row">
+                <div class="avail-header__picker">
+                  <label for="avail-dentist-select">Dentist</label>
+                  <select id="avail-dentist-select"><option value="">Loading dentists…</option></select>
+                </div>
+                <div class="avail-header__actions">
+                  <button type="button" class="btn btn-outline" id="btn-add-dentist">Add dentist</button>
+                  <button type="button" class="btn btn-outline" id="btn-set-all-days-off">Set All Days Off (On Leave)</button>
+                </div>
+              </div>
+              <div class="avail-header__meta">
+                <span id="avail-schedule-status" class="avail-status-badge" hidden></span>
                 <span class="field-hint" id="avail-dentist-hint"></span>
               </div>
-              <div class="form-group" style="margin:0;">
-                <button type="button" class="btn btn-outline" id="btn-add-dentist">Add dentist</button>
-              </div>
+              <p class="field-hint avail-header__note">Dentists are clinic directory entries used for booking — they do not sign in. Saving always stores an explicit schedule (all days off = unavailable).</p>
             </div>
-            <p class="field-hint mt-2">Dentists are clinic directory entries used for booking — they do not sign in to this website.</p>
           </div>
 
           <form id="availability-form" novalidate>
@@ -640,6 +646,6 @@
   <script type="module" src="scripts/api.js?v=9"></script>
   <script type="module" src="scripts/modal.js?v=11"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
-  <script type="module" src="scripts/portal.js?v=68"></script>
+  <script type="module" src="scripts/portal.js?v=70"></script>
 </body>
 </html>

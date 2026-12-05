@@ -1,0 +1,154 @@
+// scripts/modules/page-guides.js - Dismissible quick guides for admin views.
+// Toggle stored in localStorage: br_page_guides = 'on' | 'off'
+
+const STORAGE_KEY = 'br_page_guides';
+
+const GUIDES = {
+  'admin-dashboard': {
+    title: 'Dashboard quick guide',
+    body: 'Monitor total patients, today’s appointments, active dentists, and pending approvals at a glance. Upcoming appointments appear below the KPIs — open Appointments to approve or complete visits.',
+  },
+  'admin-appointments': {
+    title: 'Appointments quick guide',
+    body: 'Confirm Pending requests (Approve), reschedule, mark Completed after the visit, or Cancel / No-show. Patients only cancel their own bookings; you handle staff-side status changes.',
+  },
+  'admin-patients': {
+    title: 'Patients quick guide',
+    body: 'Every self-registered patient appears here. Click a name to view contact details, emergency info, next appointment, and latest treatment. Use the search box to filter by name or email.',
+  },
+  'admin-records': {
+    title: 'Dental Record quick guide',
+    body: 'Log structured clinical notes: pick a registered patient (A–Z), chart treated teeth, diagnosis, materials, and optional follow-up date. Follow-up dates create tasks in the Follow-ups tab. Click a patient name to open their profile.',
+  },
+  'admin-services': {
+    title: 'Services quick guide',
+    body: 'Add or edit procedures, set prices in Philippine pesos (₱), and configure estimated duration in minutes. Only active services appear in patient booking.',
+  },
+  'admin-followups': {
+    title: 'Follow-ups quick guide',
+    body: 'Track post-op check-ins and recalls. Create tasks from here or automatically from a dental record’s follow-up date. Mark Done when outreach is complete, or Cancel/Reopen as needed.',
+  },
+  'admin-reports': {
+    title: 'Reports quick guide',
+    body: 'Choose a date range and report type, then Filter. Export CSV or PDF, or print. Reports cover appointments by status, per service, per dentist, new patients, and cancellations/no-shows.',
+  },
+  'admin-dentists': {
+    title: 'Availability quick guide',
+    body: 'Checking days and setting hours controls which doctors and time slots patients see when booking. All days unchecked = Unavailable (On Leave). Use “Set all days off” for leave, then Save.',
+  },
+  'admin-users': {
+    title: 'Users & Roles quick guide',
+    body: 'Create patient accounts only (dentists are directory entries on Availability). Super Admin cannot be created here. Archive removes accounts without hard-deleting history.',
+  },
+  'admin-archives': {
+    title: 'Archive quick guide',
+    body: 'Soft-deleted records are stored safely here. Search, then Restore to bring a record back, or permanently delete only when you are sure.',
+  },
+  'admin-activity': {
+    title: 'Activity Log quick guide',
+    body: 'Every admin action is tracked for auditing and accountability — logins, status changes, record edits, and more. Filter by action, user, or date range.',
+  },
+};
+
+function guidesEnabled() {
+  try {
+    return localStorage.getItem(STORAGE_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function setGuidesEnabled(on) {
+  try {
+    localStorage.setItem(STORAGE_KEY, on ? 'on' : 'off');
+  } catch { /* private mode */ }
+  document.documentElement.setAttribute('data-page-guides', on ? 'on' : 'off');
+}
+
+/** Inject or refresh the guide banner for the active admin view. */
+export function showPageGuide(viewId) {
+  if (!viewId || !viewId.startsWith('admin-')) return;
+  const view = document.getElementById('view-' + viewId);
+  if (!view) return;
+
+  // Remove any previous guide in this view.
+  view.querySelectorAll('.page-guide').forEach((el) => el.remove());
+  if (!guidesEnabled()) return;
+
+  const guide = GUIDES[viewId];
+  if (!guide) return;
+
+  const banner = document.createElement('div');
+  banner.className = 'page-guide';
+  banner.setAttribute('role', 'note');
+  banner.innerHTML =
+    '<div class="page-guide__icon" aria-hidden="true">?</div>' +
+    '<div class="page-guide__body">' +
+      '<strong class="page-guide__title"></strong>' +
+      '<p class="page-guide__text"></p>' +
+    '</div>' +
+    '<button type="button" class="page-guide__dismiss" aria-label="Hide this guide">Hide guide</button>';
+  banner.querySelector('.page-guide__title').textContent = guide.title;
+  banner.querySelector('.page-guide__text').textContent = guide.body;
+  banner.querySelector('.page-guide__dismiss').addEventListener('click', () => {
+    setGuidesEnabled(false);
+    updateGuidesToggle(false);
+    banner.remove();
+    showToastGuide('Page guides hidden. Turn them back on from the account menu.');
+  });
+
+  // Insert after the page header if present, else at the top of the view.
+  const header = view.querySelector('.page-header');
+  if (header && header.nextSibling) {
+    header.parentNode.insertBefore(banner, header.nextSibling);
+  } else if (header) {
+    header.after(banner);
+  } else {
+    view.prepend(banner);
+  }
+}
+
+function showToastGuide(message) {
+  // Prefer the portal toast if available.
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+  const toast = document.createElement('div');
+  toast.className = 'toast toast-info';
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 3500);
+}
+
+export function updateGuidesToggle(enabled) {
+  document.querySelectorAll('[data-guides-toggle]').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(enabled));
+    const label = btn.querySelector('[data-guides-toggle-label]');
+    if (label) label.textContent = enabled ? 'Hide page guides' : 'Show page guides';
+  });
+}
+
+/** Wire the account-menu toggle once the shell has rendered. */
+export function initPageGuides() {
+  if (!location.pathname.includes('admin.html')) return;
+  const enabled = guidesEnabled();
+  document.documentElement.setAttribute('data-page-guides', enabled ? 'on' : 'off');
+  updateGuidesToggle(enabled);
+
+  document.querySelectorAll('[data-guides-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = !guidesEnabled();
+      setGuidesEnabled(next);
+      updateGuidesToggle(next);
+      showToastGuide(next ? 'Page guides shown.' : 'Page guides hidden.');
+      // Refresh the banner on the current view if visible.
+      const active = document.querySelector('.page-view.active');
+      if (active?.id?.startsWith('view-')) {
+        showPageGuide(active.id.replace(/^view-/, ''));
+      } else {
+        document.querySelectorAll('.page-guide').forEach((el) => el.remove());
+      }
+    });
+  });
+}
+
+export { GUIDES, guidesEnabled };

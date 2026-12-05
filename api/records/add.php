@@ -1,7 +1,6 @@
 <?php
 // api/records/add.php - Add a dental record (super-admin only)
-// POST: { patient_id, patient_name, dentist_id, service_id, patient_contact, clinical_notes, record_date, record_time }
-// patient_id is required: staff pick a patient from the A-Z dropdown.
+// Structured EHR fields + patient picker (patient_id required).
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
@@ -26,6 +25,14 @@ $date = $data['record_date'] ?? date('Y-m-d');
 $time = $data['record_time'] ?? '';
 $rawNotes = $data['clinical_notes'] ?? null;
 
+$chiefComplaint = trim((string)($data['chief_complaint'] ?? ''));
+$diagnosis = trim((string)($data['diagnosis'] ?? ''));
+$teethTreated = trim((string)($data['teeth_treated'] ?? ''));
+$toothSurfaces = trim((string)($data['tooth_surfaces'] ?? ''));
+$materialsUsed = trim((string)($data['materials_used'] ?? ''));
+$anesthesiaUsed = trim((string)($data['anesthesia_used'] ?? ''));
+$followUpDate = trim((string)($data['follow_up_date'] ?? ''));
+
 if (!filter_var($patientId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])) {
     respondError('Select a patient from the dropdown list.', null, 422);
 }
@@ -44,6 +51,17 @@ $clinicalNotes = is_string($rawNotes) ? trim($rawNotes) : '';
 if ($clinicalNotes !== '' && mb_strlen($clinicalNotes, 'UTF-8') > 5000) {
     respondError('Clinical notes must be 5,000 characters or fewer.', null, 422);
 }
+if (mb_strlen($chiefComplaint, 'UTF-8') > 255 || mb_strlen($diagnosis, 'UTF-8') > 255
+    || mb_strlen($teethTreated, 'UTF-8') > 100 || mb_strlen($toothSurfaces, 'UTF-8') > 100
+    || mb_strlen($materialsUsed, 'UTF-8') > 255 || mb_strlen($anesthesiaUsed, 'UTF-8') > 255) {
+    respondError('One of the clinical fields exceeds the maximum length.', null, 422);
+}
+if ($followUpDate !== '') {
+    $fu = DateTimeImmutable::createFromFormat('!Y-m-d', $followUpDate);
+    if (!$fu || $fu->format('Y-m-d') !== $followUpDate) {
+        respondError('Follow-up date must be YYYY-MM-DD.', null, 400);
+    }
+}
 
 $dateValue = DateTimeImmutable::createFromFormat('!Y-m-d', (string)$date);
 if (!$dateValue || $dateValue->format('Y-m-d') !== $date) {
@@ -53,7 +71,6 @@ if (!is_string($time) || !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $time)) {
     respondError('Enter a valid clinical record time.', null, 400);
 }
 
-// Resolve the registered patient; always store their canonical name.
 $patientStmt = $pdo->prepare("SELECT id, full_name FROM users WHERE id = ? AND role = 'patient' LIMIT 1");
 $patientStmt->execute([$patientId]);
 $patientRow = $patientStmt->fetch();
@@ -76,13 +93,43 @@ $contactStored = phoneForStorage($contact);
 $storedNotes = $clinicalNotes === '' ? null : encryptData($clinicalNotes);
 
 $stmt = $pdo->prepare("
-    INSERT INTO dental_records (patient_id, patient_name, dentist_id, treatment_procedure, clinical_notes, record_date, record_time, patient_contact, patient_contact_index, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'In Progress')
+    INSERT INTO dental_records (
+        patient_id, patient_name, dentist_id, treatment_procedure, clinical_notes,
+        chief_complaint, diagnosis, teeth_treated, tooth_surfaces,
+        materials_used, anesthesia_used, follow_up_date,
+        record_date, record_time, patient_contact, patient_contact_index, status
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'In Progress')
 ");
-$stmt->execute([$patientId, $patientName, $dentistId, $treatment, $storedNotes, $date, $time, $contactStored['cipher'], $contactStored['hash']]);
+$stmt->execute([
+    $patientId, $patientName, $dentistId, $treatment, $storedNotes,
+    $chiefComplaint !== '' ? $chiefComplaint : null,
+    $diagnosis !== '' ? $diagnosis : null,
+    $teethTreated !== '' ? $teethTreated : null,
+    $toothSurfaces !== '' ? $toothSurfaces : null,
+    $materialsUsed !== '' ? $materialsUsed : null,
+    $anesthesiaUsed !== '' ? $anesthesiaUsed : null,
+    $followUpDate !== '' ? $followUpDate : null,
+    $date, $time, $contactStored['cipher'], $contactStored['hash'],
+]);
 
 $newRecordId = (int)$pdo->lastInsertId();
 createInAppNotification($pdo, $patientId, "A new dental record was added on $date.");
+
+// Optional CRM follow-up when a follow-up date was set.
+if ($followUpDate !== '') {
+    $fuTitle = 'Follow-up: ' . ($diagnosis !== '' ? $diagnosis : $treatment) . ($teethTreated !== '' ? ' (teeth ' . $teethTreated . ')' : '');
+    $pdo->prepare(
+        "INSERT INTO follow_up_tasks (patient_id, title, notes, due_date, status, created_by)
+         VALUES (?, ?, ?, ?, 'open', ?)"
+    )->execute([
+        $patientId,
+        mb_substr($fuTitle, 0, 150),
+        'Auto-created from dental record #' . $newRecordId,
+        $followUpDate,
+        (int)$user['id'],
+    ]);
+}
+
 logActivity($pdo, 'record.create', 'dental_records', $newRecordId,
     "Clinical record #$newRecordId added.");
 

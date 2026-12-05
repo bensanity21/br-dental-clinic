@@ -175,28 +175,57 @@ function bookingSlots(PDO $pdo): array {
  * that day. A dentist with no availability rows at all follows the clinic
  * schedule, so accounts created before this feature keep working.
  */
+/** Dentist schedule status: default | active | unavailable (all days off). */
+function dentistScheduleStatus(PDO $pdo, int $dentistId): string {
+    $stmt = $pdo->prepare('SELECT has_custom_schedule FROM dentists WHERE id = ?');
+    $stmt->execute([$dentistId]);
+    $row = $stmt->fetch();
+    if (!$row) return 'unavailable';
+    $custom = (int)($row['has_custom_schedule'] ?? 0) === 1;
+    if (!$custom) return 'default';
+    $count = $pdo->prepare('SELECT COUNT(*) FROM dentist_availability WHERE dentist_id = ?');
+    $count->execute([$dentistId]);
+    return ((int)$count->fetchColumn() > 0) ? 'active' : 'unavailable';
+}
+
+/** Weekdays (1-7) the dentist works; empty when unavailable. */
+function dentistWorkingWeekdays(PDO $pdo, int $dentistId): array {
+    $status = dentistScheduleStatus($pdo, $dentistId);
+    if ($status === 'unavailable') return [];
+    if ($status === 'default') {
+        $text = (string)$pdo->query('SELECT operating_days FROM clinic_schedules WHERE id = 1')->fetchColumn();
+        return operatingDayNumbers($text) ?: [];
+    }
+    $stmt = $pdo->prepare('SELECT weekday FROM dentist_availability WHERE dentist_id = ? ORDER BY weekday');
+    $stmt->execute([$dentistId]);
+    return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+}
+
 function dentistHoursForDate(PDO $pdo, int $dentistId, DateTimeImmutable $date): ?array {
     $weekday = (int)$date->format('N');
+    $status = dentistScheduleStatus($pdo, $dentistId);
 
-    $stmt = $pdo->prepare('SELECT start_minute, end_minute FROM dentist_availability WHERE dentist_id = ? AND weekday = ?');
-    $stmt->execute([$dentistId, $weekday]);
-    $row = $stmt->fetch();
-
-    if ($row) {
-        return [(int)$row['start_minute'], (int)$row['end_minute']];
+    // Explicitly all-days-off after a save: never fall back to clinic hours.
+    if ($status === 'unavailable') {
+        return null;
     }
 
-    // No rows configured at all -> inherit the clinic hours for that weekday.
-    $stmt = $pdo->prepare('SELECT COUNT(*) FROM dentist_availability WHERE dentist_id = ?');
-    $stmt->execute([$dentistId]);
-    if ((int)$stmt->fetchColumn() === 0 && isClinicOpenOn($pdo, $date)) {
+    // Never configured: inherit clinic hours for that weekday.
+    if ($status === 'default') {
+        if (!isClinicOpenOn($pdo, $date)) return null;
         $text = (string)$pdo->query('SELECT operating_hours FROM clinic_schedules WHERE id = 1')->fetchColumn();
         return operatingHourRange($text) ?? operatingHourRange(CLINIC_HOURS);
     }
 
-    return null; // configured, but not on this weekday
+    // Custom schedule: only listed weekdays have hours.
+    $stmt = $pdo->prepare('SELECT start_minute, end_minute FROM dentist_availability WHERE dentist_id = ? AND weekday = ?');
+    $stmt->execute([$dentistId, $weekday]);
+    $row = $stmt->fetch();
+    if ($row) {
+        return [(int)$row['start_minute'], (int)$row['end_minute']];
+    }
+    return null;
 }
-
 /** Is the dentist taking a specific dated day off? */
 function dentistIsOffOn(PDO $pdo, int $dentistId, string $date): ?string {
     $stmt = $pdo->prepare('SELECT reason FROM dentist_days_off WHERE dentist_id = ? AND off_date = ?');

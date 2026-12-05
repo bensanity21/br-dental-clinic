@@ -11,8 +11,8 @@ import { escapeHtml } from './escape.js';
 import { renderReport, initReports } from './modules/reports.js?v=2';
 import { renderActivityLog, initActivityLog } from './modules/activity.js?v=2';
 import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=4';
-import { renderAdminRecords, initRecords } from './modules/records.js?v=6';
-import { renderAdminDentists, initAvailability } from './modules/availability.js?v=3';
+import { renderAdminRecords, initRecords } from './modules/records.js?v=7';
+import { renderAdminDentists, initAvailability } from './modules/availability.js?v=4';
 import {
   renderPatientProfile, renderPatientSettings, initProfile,
   profileFormIsDirty, resetProfileEdit,
@@ -21,11 +21,12 @@ import { createNotifications } from './modules/notifications.js?v=1';
 import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=1';
 import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=3';
 import { createAppointments } from './modules/appointments.js?v=1';
-import { createBooking } from './modules/booking.js?v=1';
+import { createBooking } from './modules/booking.js?v=2';
 import { createServices } from './modules/services.js?v=1';
-import { createDentists } from './modules/dentists.js?v=1';
+import { createDentists } from './modules/dentists.js?v=2';
 import { createDashboard } from './modules/dashboard.js?v=2';
 import { renderFollowUps, initFollowUps } from './modules/followups.js?v=1';
+import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=1';
 import { applyAppearance } from './appearance.js?v=1';
 
 let currentUser = null;
@@ -96,6 +97,15 @@ const appointmentsApi = createAppointments({
 const bookingApi = createBooking({
   getServiceCatalog: () => (servicesApi ? servicesApi.getCatalog() : []),
   onBooked: async () => { await switchView('patient-appointments'); },
+  getSelectedDentistWeekdays: () => {
+    try {
+      return typeof dentistsApi?.getSelectedDentistWeekdays === 'function'
+        ? dentistsApi.getSelectedDentistWeekdays()
+        : null;
+    } catch {
+      return null;
+    }
+  },
 });
 
 // Created after bookingApi so updateBookingSummary can call back into it.
@@ -354,7 +364,10 @@ function renderNavigation() {
             ${isAdmin
               ? '<a href="#" class="profile-dropdown-item" data-view-target="settings"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.7.35l-.06.05h-3.4l-.04-.08a1.7 1.7 0 0 0-1.45-1.03l-.08-.01-1.7-2.94.05-.07a1.7 1.7 0 0 0-.18-1.76L9.4 14v-4l.06-.05a1.7 1.7 0 0 0 .18-1.76l-.05-.07 1.7-2.94.08-.01a1.7 1.7 0 0 0 1.45-1.03l.04-.08h3.4l.06.05a1.7 1.7 0 0 0 1.7.35l.08-.02 1.7 2.94-.06.06A1.7 1.7 0 0 0 19.4 9l.06.05v4z"></path></svg><span>Settings</span></a>'
               : '<a href="#" class="profile-dropdown-item" data-view-target="settings"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.7.35l-.06.05h-3.4l-.04-.08a1.7 1.7 0 0 0-1.45-1.03l-.08-.01-1.7-2.94.05-.07a1.7 1.7 0 0 0-.18-1.76L9.4 14v-4l.06-.05a1.7 1.7 0 0 0 .18-1.76l-.05-.07 1.7-2.94.08-.01a1.7 1.7 0 0 0 1.45-1.03l.04-.08h3.4l.06.05a1.7 1.7 0 0 0 1.7.35l.08-.02 1.7 2.94-.06.06A1.7 1.7 0 0 0 19.4 9l.06.05v4z"></path></svg><span>Settings</span></a>'}
-            <button type="button" class="profile-dropdown-item profile-dropdown-logout btn-logout-action" id="btn-logout-action"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10 17l5-5-5-5M15 12H3"></path><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"></path></svg><span>Log Out</span></button>
+                        <button type="button" class="profile-dropdown-item" data-guides-toggle aria-pressed="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 8h.01"></path><path d="M11 12h1v4h1"></path></svg>
+              <span data-guides-toggle-label>Show page guides</span>
+            </button><button type="button" class="profile-dropdown-item profile-dropdown-logout btn-logout-action" id="btn-logout-action"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10 17l5-5-5-5M15 12H3"></path><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"></path></svg><span>Log Out</span></button>
           </div>
         </div>
       </div>
@@ -457,6 +470,11 @@ async function switchView(targetViewId, { push = true } = {}) {
     case 'admin-users': await renderAdminUsers(); break;
     case 'admin-reports': await renderAdminReports(); break;
     case 'admin-activity': await renderActivityLog(); break;
+  }
+
+  // Contextual page guide for the active admin view (no-op for patients).
+  if (role === 'super-admin') {
+    showPageGuide(targetViewId);
   }
 }
 
@@ -616,6 +634,7 @@ function bindEvents() {
   // Reports buttons are wired by modules/reports.js.
   initReports();
   initFollowUps();
+  if (role === 'super-admin') initPageGuides();
   // The Dental Record page lives in modules/records.js.
   initRecords({ role, showPatientProfile: (id) => showPatientProfileModal(id) });
   // Availability (weekly hours + days off) lives in modules/availability.js.

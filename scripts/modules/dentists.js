@@ -1,4 +1,5 @@
 // scripts/modules/dentists.js - public/portal dentist lists and booking select.
+// Booking dropdown filters out dentists with no active schedule (Unavailable).
 import { api, showToast, escapeHtml } from '../portal-context.js?v=3';
 
 /**
@@ -8,15 +9,36 @@ import { api, showToast, escapeHtml } from '../portal-context.js?v=3';
  * }} deps
  */
 export function createDentists({ el, updateBookingSummary }) {
+  /** Cached list from the last dentists/list.php load. */
+  let cachedDentists = [];
+
   async function renderDentists() {
     const res = await api.get('dentists/list.php');
     if (!res.success) { showToast('Failed to load dentists.', 'error'); return; }
     const dentists = res.data || [];
+    cachedDentists = dentists;
 
     if (el.bookDentistField) {
-      el.bookDentistField.innerHTML = '<option value="">' + (dentists.length ? '-- Choose a Dentist --' : 'No dentists are available') + '</option>' +
-        dentists.map((dentist) => '<option value="' + Number(dentist.id) + '">' + escapeHtml(dentist.full_name) + (dentist.specialization ? ' (' + escapeHtml(dentist.specialization) + ')' : '') + '</option>').join('');
-      el.bookDentistField.disabled = dentists.length === 0;
+      // Booking: only dentists with an active/default schedule (not all-days-off).
+      const bookable = dentists.filter((d) => d.is_bookable !== false);
+      const unavailable = dentists.filter((d) => d.is_bookable === false);
+      let options = '<option value="">' +
+        (bookable.length ? '-- Choose a Dentist --' : 'No dentists are currently available') +
+        '</option>';
+      options += bookable.map((dentist) =>
+        '<option value="' + Number(dentist.id) + '">' +
+          escapeHtml(dentist.full_name) +
+          (dentist.specialization ? ' (' + escapeHtml(dentist.specialization) + ')' : '') +
+        '</option>'
+      ).join('');
+      // Show unavailable dentists as disabled options for transparency.
+      options += unavailable.map((dentist) =>
+        '<option value="' + Number(dentist.id) + '" disabled>' +
+          escapeHtml(dentist.full_name) + ' — Currently Unavailable' +
+        '</option>'
+      ).join('');
+      el.bookDentistField.innerHTML = options;
+      el.bookDentistField.disabled = bookable.length === 0;
       updateBookingSummary();
     }
 
@@ -52,24 +74,41 @@ export function createDentists({ el, updateBookingSummary }) {
           .slice(0, 2)
           .join('') || 'DR';
         const role = escapeHtml(dentist.specialization || 'Dentist');
+        const status = dentist.is_bookable === false
+          ? '<p class="dentist-role" style="color:#b91c1c;">Currently Unavailable</p>'
+          : '<p class="dentist-role">' + role + '</p>';
         return '<article class="card profile-card-large">' +
           '<div class="dentist-avatar" aria-hidden="true">' + escapeHtml(initialsText) + '</div>' +
           '<div class="dentist-info">' +
             '<h2>' + name + '</h2>' +
-            '<p class="dentist-role">' + role + '</p>' +
+            status +
             '<hr class="divider">' +
             '<p><strong>Verified Qualifications:</strong> <span class="text-sub">Verified Practitioner</span></p>' +
             '<p><strong>Clinic:</strong> <span class="text-sub" data-clinic="name">BR Dental Clinic</span></p>' +
-            '<p><strong>Clinical Schedule:</strong> <span class="text-sub" data-clinic="hours-days">Not provided</span></p>' +
+            '<p><strong>Clinical Schedule:</strong> <span class="text-sub">' +
+              escapeHtml(dentist.schedule_label || 'Clinic Hours') + '</span></p>' +
           '</div>' +
           '</article>';
       }).join('');
     }
   }
 
+  /** Weekdays (1-7) the selected dentist works; used to disable the date picker. */
+  function getSelectedDentistWeekdays() {
+    const select = document.getElementById('book-dentist');
+    const id = Number(select?.value || 0);
+    if (!id) return null; // no dentist → don't restrict
+    const dentist = cachedDentists.find((d) => Number(d.id) === id);
+    if (!dentist) return null;
+    if (dentist.is_bookable === false) return [];
+    // default status → clinic open days not available here; null means no weekday lock
+    if (dentist.schedule_status === 'default' || !Array.isArray(dentist.working_weekdays)) return null;
+    return dentist.working_weekdays.map(Number);
+  }
+
   async function populateBookingDentist() {
     await renderDentists();
   }
 
-  return { renderDentists, populateBookingDentist };
+  return { renderDentists, populateBookingDentist, getSelectedDentistWeekdays, getCachedDentists: () => cachedDentists };
 }

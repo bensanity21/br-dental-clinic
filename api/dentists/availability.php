@@ -1,11 +1,11 @@
 <?php
 // api/dentists/availability.php - Read and update a dentist's working hours
-// GET   ?dentist_id=int  -> weekly rows + upcoming days off
+// GET   ?dentist_id=int  -> weekly rows + status + days off
 // PATCH { dentist_id, availability:[{weekday,start_minute,end_minute}],
 //         days_off:[{off_date,reason}] }
 //
-// Super Admin only. Dentists are clinic directory records without login
-// accounts; there is no doctor role in this system.
+// Saving always sets has_custom_schedule=1. An empty availability array
+// means "all days off" (Unavailable), NOT fallback to clinic hours.
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
@@ -16,7 +16,6 @@ requireLogin();
 requireRole(['super-admin']);
 $user = currentUser();
 
-/** Resolve the dentist row this request is allowed to touch. */
 function resolveDentistId(PDO $pdo, array $user, $requested): int {
     $requested = filter_var($requested, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if (!$requested) respondError('Choose a dentist.', null, 400);
@@ -24,6 +23,22 @@ function resolveDentistId(PDO $pdo, array $user, $requested): int {
     $stmt->execute([$requested]);
     if (!$stmt->fetch()) respondError('Dentist not found.', null, 404);
     return (int)$requested;
+}
+
+function availabilityStatusPayload(PDO $pdo, int $dentistId): array {
+    $status = dentistScheduleStatus($pdo, $dentistId);
+    $working = dentistWorkingWeekdays($pdo, $dentistId);
+    $label = match ($status) {
+        'active' => 'Active Schedule',
+        'unavailable' => 'Unavailable - All Days Off',
+        default => 'Using Default Clinic Hours',
+    };
+    return [
+        'schedule_status' => $status,
+        'schedule_label' => $label,
+        'working_weekdays' => $working,
+        'has_custom_schedule' => $status !== 'default',
+    ];
 }
 
 $dentistId = null;
@@ -35,7 +50,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $stmt->execute([$dentistId]);
     $availability = $stmt->fetchAll();
 
-    // Upcoming days off only; past dates are history.
     $stmt = $pdo->prepare('
         SELECT off_date, reason
         FROM dentist_days_off
@@ -49,18 +63,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $stmt->execute([$dentistId]);
     $dentist = $stmt->fetch();
 
+    $status = availabilityStatusPayload($pdo, $dentistId);
+
     respondSuccess('Availability retrieved', [
         'dentist_id'   => $dentistId,
         'dentist_name' => $dentist['full_name'] ?? '',
         'availability' => $availability,
         'days_off'     => $daysOff,
-        // Clinic hours, so the UI can show what "follow the clinic" means.
         'clinic_hours' => (function (PDO $pdo) {
             $text = (string)$pdo->query('SELECT operating_hours FROM clinic_schedules WHERE id = 1')->fetchColumn();
             [$open, $close] = operatingHourRange($text) ?? [480, 1020];
             return ['start_minute' => $open, 'end_minute' => $close];
         })($pdo),
-    ]);
+    ] + $status);
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'PATCH') {
@@ -73,7 +88,6 @@ if (!is_array($data)) respondError('Invalid request body.', null, 400);
 
 $dentistId = resolveDentistId($pdo, $user, $data['dentist_id'] ?? null);
 
-// ---- Validate the weekly availability rows -------------------------------
 $availability = $data['availability'] ?? null;
 if (!is_array($availability)) {
     respondError('Availability must be a list of working days.', null, 400);
@@ -101,14 +115,13 @@ foreach ($availability as $row) {
         respondError('The end time must be after the start time.', null, 400);
     }
     if ($end - $start < BOOKING_MIN_SERVICE_DURATION) {
-        respondError('Working hours must be at least ' . BOOKING_MIN_SERVICE_DURATION . ' minutes long.', null, 400);
+        respondError('Working hours must be at least ' . BOOKING_MIN_SERVICE_DURATION . ' minutes long.', null, 422);
     }
 
     $seenWeekdays[$weekday] = true;
     $cleanAvailability[] = ['weekday' => $weekday, 'start_minute' => $start, 'end_minute' => $end];
 }
 
-// ---- Validate the days off ----------------------------------------------
 $daysOff = $data['days_off'] ?? [];
 if (!is_array($daysOff)) {
     respondError('Days off must be a list.', null, 400);
@@ -129,12 +142,8 @@ foreach ($daysOff as $row) {
     $cleanDaysOff[$offDate] = $reason !== '' ? $reason : null;
 }
 
-// ---- Persist ------------------------------------------------------------
 $pdo->beginTransaction();
 try {
-    // Booking and rescheduling lock this row before reading dentist hours or
-    // days off. Taking the same lock here makes conflict checks and schedule
-    // replacement serialize with those appointment writes.
     $dentistLock = $pdo->prepare('SELECT id FROM dentists WHERE id = ? FOR UPDATE');
     $dentistLock->execute([$dentistId]);
     if (!$dentistLock->fetch()) {
@@ -142,9 +151,6 @@ try {
         respondError('Dentist not found.', null, 404);
     }
 
-    // Reject days off that already have live appointments while holding the
-    // dentist lock, so a concurrent booking cannot slip between this check
-    // and the day-off insert.
     foreach (array_keys($cleanDaysOff) as $offDate) {
         $stmt = $pdo->prepare("
             SELECT COUNT(*)
@@ -163,6 +169,9 @@ try {
             );
         }
     }
+
+    // Persist explicit schedule flag: empty array = unavailable, not clinic default.
+    $pdo->prepare('UPDATE dentists SET has_custom_schedule = 1 WHERE id = ?')->execute([$dentistId]);
 
     $pdo->prepare('DELETE FROM dentist_availability WHERE dentist_id = ?')->execute([$dentistId]);
     $insert = $pdo->prepare('
@@ -188,12 +197,19 @@ try {
     respondError('Could not save your availability. Please try again.', null, 500);
 }
 
+$statusAfter = availabilityStatusPayload($pdo, $dentistId);
+
 logActivity($pdo, 'availability.update', 'dentist_availability', $dentistId,
     'Availability saved: ' . count($cleanAvailability) . ' working day(s), ' . count($cleanDaysOff) . ' day(s) off.',
-    ['working_days' => count($cleanAvailability), 'days_off' => count($cleanDaysOff)]);
+    ['working_days' => count($cleanAvailability), 'days_off' => count($cleanDaysOff), 'status' => $statusAfter['schedule_status']]);
 
-respondSuccess('Availability saved', [
-    'dentist_id'  => $dentistId,
-    'working_days' => count($cleanAvailability),
-    'days_off'    => count($cleanDaysOff),
-]);
+respondSuccess(
+    $statusAfter['schedule_status'] === 'unavailable'
+        ? 'Saved. This dentist is now Unavailable (all days off).'
+        : 'Availability saved',
+    [
+        'dentist_id'  => $dentistId,
+        'working_days' => count($cleanAvailability),
+        'days_off'    => count($cleanDaysOff),
+    ] + $statusAfter
+);

@@ -93,13 +93,29 @@ export function applyAvailabilityData(data) {
   availabilityState.days = data.availability || [];
   availabilityState.daysOff = data.days_off || [];
   availabilityState.clinicHours = data.clinic_hours || { start_minute: 480, end_minute: 1020 };
+  availabilityState.scheduleStatus = data.schedule_status || 'default';
+
+  const statusEl = document.getElementById('avail-schedule-status');
+  if (statusEl) {
+    const status = availabilityState.scheduleStatus;
+    statusEl.textContent = data.schedule_label
+      || (status === 'active' ? 'Active Schedule'
+        : status === 'unavailable' ? 'Unavailable - All Days Off'
+        : 'Using Default Clinic Hours');
+    statusEl.className = 'avail-status-badge avail-status-badge--' + status;
+    statusEl.hidden = false;
+  }
 
   const hint = document.getElementById('avail-dentist-hint');
   if (hint) {
-    hint.textContent = availabilityState.days.length
-      ? 'Clinic hours are ' + minutesToTime(availabilityState.clinicHours.start_minute) +
-        ' to ' + minutesToTime(availabilityState.clinicHours.end_minute) + '.'
-      : 'No hours configured yet, so this dentist follows the clinic schedule.';
+    if (availabilityState.scheduleStatus === 'unavailable') {
+      hint.textContent = 'All days are off — patients cannot book this dentist until you save working days.';
+    } else if (availabilityState.scheduleStatus === 'active') {
+      hint.textContent = 'Custom schedule active (' + availabilityState.days.length + ' working day(s)). Clinic hours are '
+        + minutesToTime(availabilityState.clinicHours.start_minute) + ' to ' + minutesToTime(availabilityState.clinicHours.end_minute) + '.';
+    } else {
+      hint.textContent = 'No custom schedule yet — this dentist follows the clinic schedule until you save.';
+    }
   }
   renderAvailabilityDays();
   renderDaysOff();
@@ -197,6 +213,24 @@ export function initAvailability(context = {}) {
     showToast('Clinic hours copied to every day.');
   });
 
+  // Quick action: uncheck every day (On Leave) — still requires Save.
+  document.getElementById('btn-set-all-days-off')?.addEventListener('click', () => {
+    document.querySelectorAll('[data-avail-toggle]').forEach((toggle) => {
+      toggle.checked = false;
+      const weekday = toggle.getAttribute('data-avail-toggle');
+      toggle.closest('.availability-row')?.classList.add('is-off');
+      document.querySelectorAll('[data-avail-start="' + weekday + '"], [data-avail-end="' + weekday + '"]')
+        .forEach((input) => { input.disabled = true; });
+    });
+    const statusEl = document.getElementById('avail-schedule-status');
+    if (statusEl) {
+      statusEl.textContent = 'Unavailable - All Days Off (unsaved)';
+      statusEl.className = 'avail-status-badge avail-status-badge--unavailable';
+      statusEl.hidden = false;
+    }
+    showToast('All days unchecked. Click Save availability to apply (On Leave).');
+  });
+
   document.getElementById('btn-add-day-off')?.addEventListener('click', () => {
     const dateField = document.getElementById('day-off-date');
     const reasonField = document.getElementById('day-off-reason');
@@ -244,9 +278,14 @@ export function initAvailability(context = {}) {
       }
     }
 
+    const isAllDaysOff = days.length === 0;
     const confirmed = await confirmModal({
-      title: 'Save availability?',
-      message: 'This changes which appointment slots patients can book for this dentist.',
+      title: isAllDaysOff ? 'Mark dentist unavailable?' : 'Save availability?',
+      message: isAllDaysOff
+        ? 'Saving with all days unchecked marks this dentist Unavailable (On Leave). Patients will not be able to book them.'
+        : 'This changes which appointment slots patients can book for this dentist.',
+      confirmLabel: isAllDaysOff ? 'Save as On Leave' : 'Save',
+      danger: isAllDaysOff,
     });
     if (!confirmed) return;
 

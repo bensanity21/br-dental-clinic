@@ -100,6 +100,11 @@ Sample Gmail settings:
 | `SMTP_PASS` | an **App Password**, not your login password |
 | `SMTP_FROM_NAME` | `BR Dental Clinic` |
 
+The authenticated `SMTP_USER` mailbox is used for both `From` and `Reply-To`;
+the app ignores unverified sender aliases. To receive separate booking alerts,
+set `CLINIC_ALERT_EMAIL` to a valid staff inbox. Leave it blank in local/dev to
+skip the secondary staff email while patient confirmations continue normally.
+
 The reset API uses the same confirmation for registered and unregistered
 addresses. If SMTP delivery fails, the error is written to the PHP error log;
 the token is not exposed in the response. Reset tokens use a URL fragment (not
@@ -155,6 +160,10 @@ in the host's secret manager.
 
 Note there is no `DROP` or `ALTER` in that grant. Schema changes should be run
 deliberately with the migrations in `database/`, not by the web application.
+For existing databases, apply `database/migrate-appointment-dental-record-link.sql`
+as a schema administrator so marking a visit Completed can safely create its
+linked clinical record. The migration is repeatable and preserves existing
+records; the application database user intentionally cannot run it.
 Before deploying the account-wide login limiter to an existing database, apply
 `database/migrate-login-rate-limits.sql` as a schema administrator. No new grant
 is needed when the application user already has DML access on the `clinic` schema.

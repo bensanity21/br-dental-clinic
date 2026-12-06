@@ -65,6 +65,7 @@ export function createDentists({ el, updateBookingSummary }) {
         list.innerHTML = '<p class="text-sub">Dentist information is unavailable right now. Please call the clinic.</p>';
         return;
       }
+      const weekdayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
       list.innerHTML = dentists.map((dentist) => {
         const name = escapeHtml(dentist.full_name || '');
         const initialsText = (dentist.full_name || 'DR')
@@ -74,19 +75,20 @@ export function createDentists({ el, updateBookingSummary }) {
           .slice(0, 2)
           .join('') || 'DR';
         const role = escapeHtml(dentist.specialization || 'Dentist');
-        const status = dentist.is_bookable === false
-          ? '<p class="dentist-role" style="color:#b91c1c;">Currently Unavailable</p>'
-          : '<p class="dentist-role">' + role + '</p>';
-        return '<article class="card profile-card-large">' +
+        const unavailable = dentist.is_bookable === false;
+        const workingDays = Array.isArray(dentist.working_weekdays)
+          ? dentist.working_weekdays.map((day) => weekdayNames[Number(day) - 1]).filter(Boolean)
+          : [];
+        const schedule = unavailable ? 'Currently unavailable' : (workingDays.length ? workingDays.join(', ') : 'Clinic operating days');
+        return '<article class="card dentist-card">' +
           '<div class="dentist-avatar" aria-hidden="true">' + escapeHtml(initialsText) + '</div>' +
-          '<div class="dentist-info">' +
+          '<div class="dentist-info dentist-card__content">' +
             '<h2>' + name + '</h2>' +
-            status +
+            '<p class="dentist-role">' + (unavailable ? 'Currently Unavailable' : 'Available for appointments') + '</p>' +
             '<hr class="divider">' +
-            '<p><strong>Verified Qualifications:</strong> <span class="text-sub">Verified Practitioner</span></p>' +
-            '<p><strong>Clinic:</strong> <span class="text-sub" data-clinic="name">BR Dental Clinic</span></p>' +
-            '<p><strong>Clinical Schedule:</strong> <span class="text-sub">' +
-              escapeHtml(dentist.schedule_label || 'Clinic Hours') + '</span></p>' +
+            '<p class="dentist-card__detail"><strong>Specialty</strong><span>' + role + '</span></p>' +
+            '<p class="dentist-card__detail"><strong>Available days</strong><span>' + escapeHtml(schedule) + '</span></p>' +
+            '<a class="btn btn-outline btn-sm dentist-card__action" href="#view-patient-book" data-portal-route="patient-book">Book Appointment</a>' +
           '</div>' +
           '</article>';
       }).join('');

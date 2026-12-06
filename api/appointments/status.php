@@ -155,6 +155,18 @@ if ($newStatus === 'Completed') {
     ]);
 }
 
+// Keep the patient's in-app status update atomic with the appointment status
+// and audit event. Email remains a post-commit, best-effort side effect.
+$statusMessages = [
+    'Approved'    => "Your appointment on {$apt['appointment_date']} at {$apt['time_slot']} has been approved.",
+    'Completed'   => "Your appointment on {$apt['appointment_date']} at {$apt['time_slot']} has been completed. Thank you for visiting.",
+    'Cancelled'   => "Your appointment on {$apt['appointment_date']} at {$apt['time_slot']} has been cancelled.",
+    'Rescheduled' => "Your appointment on {$apt['appointment_date']} at {$apt['time_slot']} has been rescheduled.",
+    'No-show'     => "You were marked as a no-show for your appointment on {$apt['appointment_date']} at {$apt['time_slot']}. Please contact the clinic to rebook.",
+    'Pending'     => "Your appointment on {$apt['appointment_date']} at {$apt['time_slot']} is pending approval.",
+];
+createInAppNotification($pdo, (int)$apt['patient_id'], $statusMessages[$newStatus]);
+
 logActivity(
     $pdo,
     'appointment.status',
@@ -173,23 +185,14 @@ $pdo->commit();
 
 $when = "{$apt['appointment_date']} at {$apt['time_slot']}";
 
-// Notify the patient of the change.
-$statusMessages = [
-    'Approved'    => "Your appointment on $when has been approved.",
-    'Completed'   => "Your appointment on $when has been completed. Thank you for visiting.",
-    'Cancelled'   => "Your appointment on $when has been cancelled.",
-    'Rescheduled' => "Your appointment on $when has been rescheduled.",
-    'No-show'     => "You were marked as a no-show for your appointment on $when. Please contact the clinic to rebook.",
-    'Pending'     => "Your appointment on $when is pending approval.",
-];
+// Notify clinic staff after commit; patient notification was saved atomically.
 try {
-    createInAppNotification($pdo, (int)$apt['patient_id'], $statusMessages[$newStatus]);
-
     // Keep the clinic informed. Dentists no longer have login accounts, so
-    // staff notifications go to the Super Admin only.
+    // notify other Super Admins; the acting admin already sees a success toast.
     if ($newStatus === 'No-show' || in_array($newStatus, ['Approved', 'Completed'], true)) {
-        $admin = $pdo->query("SELECT id FROM users WHERE role = 'super-admin' LIMIT 1")->fetch();
-        if ($admin) {
+        $admins = $pdo->prepare("SELECT id FROM users WHERE role = 'super-admin' AND id <> ?");
+        $admins->execute([(int)$user['id']]);
+        foreach ($admins->fetchAll() as $admin) {
             createInAppNotification($pdo, (int)$admin['id'], "Appointment #$appointmentId is now $newStatus ({$apt['patient_name']}, $when).");
         }
     }
@@ -211,7 +214,7 @@ if (isset($emailEventMap[$newStatus]) && !empty($apt['patient_email'])) {
     $oldTime = (string)($initial['time_slot'] ?? '');
     $moved = ($oldDate !== '' && $oldDate !== (string)$apt['appointment_date'])
         || ($oldTime !== '' && $oldTime !== (string)$apt['time_slot']);
-    trySendAppointmentEmail((string)$apt['patient_email'], [
+    sendAppointmentEmailsAfterResponse([['to' => (string)$apt['patient_email'], 'context' => [
         'event' => $emailEventMap[$newStatus],
         'patient_name' => (string)($apt['patient_name'] ?? ''),
         'appointment_id' => $appointmentId,
@@ -221,7 +224,7 @@ if (isset($emailEventMap[$newStatus]) && !empty($apt['patient_email'])) {
         'dentist' => (string)($apt['dentist_name'] ?? ''),
         'old_date' => $moved ? $oldDate : '',
         'old_time' => $moved ? $oldTime : '',
-    ], "status:{$newStatus}");
+    ], 'label' => "status:{$newStatus}"]]);
 }
 
 respondSuccess("Appointment status updated to $newStatus");

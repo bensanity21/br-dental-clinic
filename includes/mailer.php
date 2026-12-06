@@ -39,9 +39,8 @@ function mailerConfigured(): bool
     $host = mailerSetting('SMTP_HOST', '');
     $user = mailerSetting('SMTP_USER', '');
     $pass = mailerSetting('SMTP_PASS', '');
-    $from = mailerSetting('SMTP_FROM', $user);
     return $host !== '' && $user !== '' && $pass !== ''
-        && $from !== '' && filter_var($from, FILTER_VALIDATE_EMAIL) !== false;
+        && filter_var($user, FILTER_VALIDATE_EMAIL) !== false;
 }
 
 /**
@@ -60,7 +59,6 @@ function sendMail(string $toEmail, string $subject, string $bodyText, string $bo
     $port = (int)mailerSetting('SMTP_PORT', '587');
     $user = (string)mailerSetting('SMTP_USER');
     $pass = (string)mailerSetting('SMTP_PASS');
-    $from = (string)mailerSetting('SMTP_FROM', $user);
     $fromName = (string)mailerSetting('SMTP_FROM_NAME', defined('CLINIC_NAME') ? CLINIC_NAME : 'BR Dental Clinic');
     $secure = strtolower((string)mailerSetting('SMTP_SECURE', $port === 587 ? 'starttls' : 'tls'));
 
@@ -92,7 +90,11 @@ function sendMail(string $toEmail, string $subject, string $bodyText, string $bo
         $mail->Timeout = 15;
         $mail->CharSet = PHPMailer\PHPMailer\PHPMailer::CHARSET_UTF8;
         $mail->Encoding = PHPMailer\PHPMailer\PHPMailer::ENCODING_BASE64;
-        $mail->setFrom($from, $fromName);
+        // Keep the visible and envelope sender aligned with the authenticated
+        // mailbox. SMTP_FROM is intentionally ignored: unverified aliases are
+        // a common cause of relay rejection and delivery-status bounces.
+        $mail->setFrom($user, $fromName);
+        $mail->addReplyTo($user, $fromName);
         $mail->addAddress($toEmail);
         $mail->Subject = $subject;
         $mail->isHTML($bodyHtml !== '');

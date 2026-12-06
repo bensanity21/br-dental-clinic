@@ -64,7 +64,7 @@ const GUIDES = {
     body: 'Browse active treatments with prices and estimated duration. Click Book an Appointment to start a booking with that service.',
   },
   'patient-book': {
-    title: 'Book an appointment',
+    title: '',
     body: 'Choose a service, then a dentist, then a date and time slot. Only dentists with an active schedule appear. Submit sends a Pending request — the clinic will approve it.',
   },
   'patient-appointments': {
@@ -72,7 +72,7 @@ const GUIDES = {
     body: 'Track Pending, Approved, and past visits. You can cancel or reschedule while an appointment is still Pending or Approved.',
   },
   'patient-dentists': {
-    title: 'Our dentists',
+    title: '',
     body: 'See the clinic’s dentist directory used for booking. Dentists marked Unavailable cannot be selected for new appointments.',
   },
   'patient-profile': {
@@ -123,6 +123,7 @@ export function showPageGuide(viewId) {
     '</div>' +
     '<button type="button" class="page-guide__dismiss" aria-label="Hide this guide">Hide guide</button>';
   banner.querySelector('.page-guide__title').textContent = guide.title;
+  banner.querySelector('.page-guide__title').hidden = !guide.title;
   banner.querySelector('.page-guide__text').textContent = guide.body;
   banner.querySelector('.page-guide__dismiss').addEventListener('click', () => {
     setGuidesEnabled(false);

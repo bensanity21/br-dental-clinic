@@ -14,19 +14,7 @@ const WEEKDAY_JS = { 0: 7, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 }; // Date.getDay(
 export function createBooking({ getServiceCatalog, onBooked, getSelectedDentistWeekdays }) {
   const bookTimeSelect = document.getElementById('book-time');
   let bookingSlotsRequestId = 0;
-
-  function updateBookingSteps(fields) {
-    const steps = document.querySelectorAll('.booking-steps .booking-step');
-    if (!steps.length) return;
-    const step1 = Boolean(fields.service && fields.dentist);
-    const step2 = Boolean(step1 && fields.date && fields.time);
-    const active = !step1 ? 1 : (!step2 ? 2 : 3);
-    steps.forEach((step) => {
-      const n = Number(step.getAttribute('data-booking-step')) || 1;
-      step.classList.toggle('is-active', n === active);
-      step.classList.toggle('is-done', n < active || (n === 3 && step2));
-    });
-  }
+  let bookingSubmitting = false;
 
   function updateBookingSummary() {
     const serviceSelect = document.getElementById('book-service');
@@ -47,7 +35,6 @@ export function createBooking({ getServiceCatalog, onBooked, getSelectedDentistW
     setText('booking-summary-dentist', dentistSelect?.selectedOptions[0]?.value ? dentistSelect.selectedOptions[0].text : 'Select in the form');
     setText('booking-summary-date', dateInput?.value || 'Select in the form');
     setText('booking-summary-time', timeSelect?.value || 'Select in the form');
-    updateBookingSteps({ service: serviceSelect?.value, dentist: dentistSelect?.value, date: dateInput?.value, time: timeSelect?.value });
   }
 
   /**
@@ -146,6 +133,7 @@ export function createBooking({ getServiceCatalog, onBooked, getSelectedDentistW
     if (form) {
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (bookingSubmitting) return;
         const serviceId = document.getElementById('book-service').value;
         const dentistId = Number(document.getElementById('book-dentist').value);
         const date = document.getElementById('book-date').value;
@@ -160,23 +148,36 @@ export function createBooking({ getServiceCatalog, onBooked, getSelectedDentistW
           return;
         }
         const svcText = document.getElementById('book-service').selectedOptions[0]?.text || 'service';
-        const confirmed = await confirmModal({ title: 'Confirm Appointment', message: 'Book ' + svcText + ' on ' + date + ' at ' + time + '?' });
-        if (!confirmed) return;
-        const res = await api.post('appointments/book.php', {
-          service_id: parseInt(serviceId),
-          dentist_id: dentistId,
-          appointment_date: date,
-          time_slot: time,
-          notes,
-        });
-        if (res.success) {
-          showToast('Appointment booked successfully!');
-          form.reset();
-          refreshBookingSlots();
-          await onBooked();
-        } else {
-          showToast(res.message || 'Booking failed.', 'error');
-          refreshBookingSlots();
+        bookingSubmitting = true;
+        const submitButton = form.querySelector('[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
+        form.setAttribute('aria-busy', 'true');
+        try {
+          const confirmed = await confirmModal({ title: 'Confirm Appointment', message: 'Book ' + svcText + ' on ' + date + ' at ' + time + '?' });
+          if (!confirmed) return;
+          const res = await api.post('appointments/book.php', {
+            service_id: parseInt(serviceId),
+            dentist_id: dentistId,
+            appointment_date: date,
+            time_slot: time,
+            notes,
+          });
+          if (res.success) {
+            showToast('Appointment booked successfully!');
+            form.reset();
+            await onBooked(res.data);
+            await refreshBookingSlots();
+          } else {
+            showToast(res.message || 'Booking failed.', 'error');
+            await refreshBookingSlots();
+          }
+        } catch (error) {
+          console.error('Booking submission failed:', error);
+          showToast('Booking could not be completed. Please try again.', 'error');
+        } finally {
+          bookingSubmitting = false;
+          if (submitButton) submitButton.disabled = false;
+          form.removeAttribute('aria-busy');
         }
       });
     }

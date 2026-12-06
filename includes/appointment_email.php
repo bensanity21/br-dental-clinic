@@ -53,6 +53,7 @@ function brAppointmentEmail(array $ctx): array
     $dentist = trim((string)($ctx['dentist'] ?? ''));
     $portal = brAppointmentPortalUrl();
     $clinic = defined('CLINIC_NAME') ? CLINIC_NAME : 'BR Dental Clinic';
+    $address = defined('CLINIC_ADDRESS') ? CLINIC_ADDRESS : '';
     $phone = defined('CLINIC_PHONE') ? CLINIC_PHONE : '';
 
     $detailLines = [];
@@ -86,22 +87,22 @@ function brAppointmentEmail(array $ctx): array
             'preheader' => 'Your appointment request is pending clinic approval.',
         ],
         'approved' => [
-            'subject' => "Appointment approved — {$when}",
-            'heading' => 'Your appointment is approved',
+            'subject' => "Appointment Approved / Confirmed — {$when}",
+            'heading' => 'Appointment Approved / Confirmed',
             'body' => "Great news! Your appointment on {$when} has been approved. Please arrive a few minutes early. If you need to change or cancel, use the patient portal or contact the clinic.",
             'cta' => 'View My Appointments',
             'preheader' => 'Your appointment has been approved.',
         ],
         'cancelled' => [
-            'subject' => "Appointment cancelled — {$when}",
-            'heading' => 'Appointment cancelled',
+            'subject' => "Appointment Cancelled — {$when}",
+            'heading' => 'Appointment Cancelled',
             'body' => "Your appointment on {$when} has been cancelled. You can book a new time from the patient portal whenever you are ready.",
             'cta' => 'Book a New Appointment',
             'preheader' => 'Your appointment has been cancelled.',
         ],
         'no_show' => [
-            'subject' => "No-show recorded — {$when}",
-            'heading' => 'No-show recorded',
+            'subject' => "Missed Appointment / No-Show Notice — {$when}",
+            'heading' => 'Missed Appointment / No-Show Notice',
             'body' => "Our records show you did not attend your appointment on {$when}. If this was a mistake or you would like to rebook, please contact the clinic or book a new time in the portal.",
             'cta' => 'Contact / Rebook',
             'preheader' => 'You were marked as a no-show. Contact the clinic to rebook.',
@@ -121,8 +122,8 @@ function brAppointmentEmail(array $ctx): array
             'preheader' => 'Your reschedule request is pending approval.',
         ],
         'completed' => [
-            'subject' => "Visit completed — {$when}",
-            'heading' => 'Thank you for your visit',
+            'subject' => "Visit Completed — Thank You — {$when}",
+            'heading' => 'Visit Completed — Thank You',
             'body' => "Your appointment on {$when} has been marked completed. We look forward to seeing you again. You can review your visit details in the patient portal.",
             'cta' => 'Open Patient Portal',
             'preheader' => 'Your visit has been marked completed.',
@@ -157,6 +158,7 @@ function brAppointmentEmail(array $ctx): array
     if ($detailText !== '') $text .= $detailText . "\n\n";
     $text .= "Open the patient portal:\n{$portal}\n\n"
         . "{$clinic}\n";
+    if ($address !== '') $text .= "Address: {$address}\n";
     if ($phone !== '') $text .= "Phone: {$phone}\n";
 
     return ['subject' => $m['subject'], 'html' => $html, 'text' => $text];
@@ -206,12 +208,37 @@ function trySendAppointmentEmail(string $toEmail, array $ctx, string $label): vo
     }
 }
 
+/**
+ * Deliver appointment mail after the JSON response has been flushed so SMTP
+ * latency cannot hold up the patient/admin portal. Delivery remains best-effort
+ * and failures are logged by trySendAppointmentEmail().
+ * @param array<int, array{to:string, context:array, label:string}> $deliveries
+ */
+function sendAppointmentEmailsAfterResponse(array $deliveries): void
+{
+    if (!$deliveries) return;
+    register_shutdown_function(static function () use ($deliveries): void {
+        ignore_user_abort(true);
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        } else {
+            while (ob_get_level() > 0) @ob_end_flush();
+            @flush();
+        }
+        // Release the PHP session lock before SMTP work so the next portal
+        // API requests can render refreshed tables and notifications at once.
+        if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+        foreach ($deliveries as $delivery) {
+            trySendAppointmentEmail($delivery['to'], $delivery['context'], $delivery['label']);
+        }
+    });
+}
+
 /** Clinic inbox for operational alerts (new bookings, etc.). */
 function brClinicAlertEmail(): string
 {
     $clinic = defined('CLINIC_EMAIL') && CLINIC_EMAIL !== '' ? CLINIC_EMAIL : '';
     if (filter_var($clinic, FILTER_VALIDATE_EMAIL)) return $clinic;
-    $smtp = mailerSetting('SMTP_FROM') ?: mailerSetting('SMTP_USER', '');
-    if (filter_var((string)$smtp, FILTER_VALIDATE_EMAIL)) return (string)$smtp;
+    error_log('Clinic appointment alert skipped: configure a valid CLINIC_ALERT_EMAIL recipient.');
     return '';
 }

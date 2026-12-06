@@ -75,6 +75,8 @@ if (!$dentist) {
 }
 
 // Lock service then dentist so duration changes and concurrent bookings serialize.
+$patientNotificationId = null;
+$createdAppointment = null;
 $pdo->beginTransaction();
 try {
     $serviceLock = $pdo->prepare('SELECT duration_minutes FROM services WHERE id = ? AND is_active = 1 FOR UPDATE');
@@ -136,6 +138,28 @@ try {
     ");
     $stmt->execute([$user['id'], $serviceId, $dentistId, $date, $timeSlot, $storedNotes]);
     $appointmentId = $pdo->lastInsertId();
+
+    // Persist the patient's in-app notice in the same transaction as the
+    // appointment, so the patient never sees a successful booking without its
+    // corresponding portal notification (unless they disabled that preference).
+    createInAppNotification(
+        $pdo,
+        (int)$user['id'],
+        "Appointment booked for $date at $timeSlot is pending approval.",
+        $patientNotificationId
+    );
+
+    $createdStmt = $pdo->prepare("SELECT a.id, a.patient_id, a.dentist_id, a.service_id,
+            a.appointment_date, a.time_slot, a.status, a.created_at, a.updated_at,
+            s.service_name, s.price, d.full_name AS dentist_name, u.full_name AS patient_name
+        FROM appointments a
+        JOIN services s ON s.id = a.service_id
+        JOIN dentists d ON d.id = a.dentist_id
+        JOIN users u ON u.id = a.patient_id
+        WHERE a.id = ?");
+    $createdStmt->execute([$appointmentId]);
+    $createdAppointment = $createdStmt->fetch();
+    if (!$createdAppointment) throw new RuntimeException('Created appointment could not be loaded.');
     $pdo->commit();
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
@@ -150,7 +174,6 @@ try {
 // Notifications and audit are post-commit side effects; their failure must not
 // make a successfully committed booking appear to have failed to the patient.
 try {
-    createInAppNotification($pdo, (int)$user['id'], "Appointment booked for $date at $timeSlot is pending approval.");
     $stmt = $pdo->prepare("SELECT id FROM users WHERE role = 'super-admin' LIMIT 1");
     $stmt->execute();
     $admin = $stmt->fetch();
@@ -169,33 +192,39 @@ try {
     error_log('Booking side-effect failed after commit: ' . $e->getMessage());
 }
 
-// Email confirmation to the patient + alert the clinic inbox.
-try {
-    $meta = $pdo->prepare("SELECT s.service_name, d.full_name AS dentist_name
-        FROM appointments a
-        LEFT JOIN services s ON s.id = a.service_id
-        LEFT JOIN dentists d ON d.id = a.dentist_id
-        WHERE a.id = ?");
-    $meta->execute([$appointmentId]);
-    $row = $meta->fetch() ?: [];
-    $ctx = [
-        'event' => 'booked',
-        'patient_name' => (string)($user['full_name'] ?? ''),
-        'appointment_id' => $appointmentId,
-        'date' => $date,
-        'time' => $timeSlot,
-        'service' => (string)($row['service_name'] ?? ''),
-        'dentist' => (string)($row['dentist_name'] ?? ''),
-    ];
-    if (!empty($user['email'])) {
-        trySendAppointmentEmail((string)$user['email'], $ctx, 'booking-confirmation');
-    }
-    $clinicTo = brClinicAlertEmail();
-    if ($clinicTo !== '') {
-        trySendAppointmentEmail($clinicTo, $ctx, 'clinic-new-booking');
-    }
-} catch (Throwable $e) {
-    error_log('Booking email failed: ' . $e->getMessage());
+$emailContext = [
+    'event' => 'booked',
+    'patient_name' => (string)($user['full_name'] ?? ''),
+    'appointment_id' => $appointmentId,
+    'date' => $date,
+    'time' => $timeSlot,
+    'service' => (string)($createdAppointment['service_name'] ?? ''),
+    'dentist' => (string)($createdAppointment['dentist_name'] ?? ''),
+];
+$emailDeliveries = [];
+if (!empty($user['email'])) {
+    $emailDeliveries[] = ['to' => (string)$user['email'], 'context' => $emailContext, 'label' => 'booking-confirmation'];
 }
+$clinicTo = brClinicAlertEmail();
+if ($clinicTo !== '') {
+    $emailDeliveries[] = ['to' => $clinicTo, 'context' => $emailContext, 'label' => 'clinic-new-booking'];
+}
+sendAppointmentEmailsAfterResponse($emailDeliveries);
 
-respondSuccess('Appointment booked successfully', ['id' => $appointmentId, 'status' => 'Pending'], 201);
+$createdNotification = null;
+if ($patientNotificationId !== null) {
+    $notificationStmt = $pdo->prepare('SELECT id, message, is_read, created_at FROM notifications WHERE id = ? AND user_id = ? LIMIT 1');
+    $notificationStmt->execute([$patientNotificationId, (int)$user['id']]);
+    $createdNotification = $notificationStmt->fetch() ?: null;
+}
+$unreadStmt = $pdo->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0');
+$unreadStmt->execute([(int)$user['id']]);
+$unreadCount = (int)$unreadStmt->fetchColumn();
+
+respondSuccess('Appointment booked successfully', [
+    'id' => (int)$appointmentId,
+    'status' => 'Pending',
+    'appointment' => $createdAppointment,
+    'notification' => $createdNotification,
+    'unread_count' => $unreadCount,
+], 201);

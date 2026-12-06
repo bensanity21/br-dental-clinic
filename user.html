@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
-  <link rel="stylesheet" href="style.css?v=59">
+  <link rel="stylesheet" href="style.css?v=62">
 </head>
 <body>
   <a class="skip-link" href="#views-viewport">Skip to main content</a>
@@ -63,7 +63,7 @@
             <article class="card">
               <p class="card-eyebrow">YOUR DENTIST</p>
               <h3 id="home-dentist-name">Our dental team</h3>
-              <p class="text-sub" id="home-dentist-role">Loading dentist detailsâ€¦</p>
+              <p class="text-sub" id="home-dentist-role">Loading dentist details…</p>
             </article>
           </div>
 
@@ -125,7 +125,7 @@
             <h1>Our Dentists</h1>
             <p>Meet our verified clinic practitioners.</p>
           </div>
-          <div id="patient-dentists-list" class="cards-grid-2">
+          <div id="patient-dentists-list">
             <p class="text-sub">Loading dentistsâ€¦</p>
           </div>
         </section>
@@ -166,11 +166,11 @@
           <div class="patient-booking-layout">
             <div class="card patient-booking-form-card">
               <form id="booking-form" novalidate>
-              <ol class="booking-steps" aria-label="Booking progress">
-                <li class="booking-step is-active" data-booking-step="1"><span class="booking-step-num">1</span> Service &amp; dentist</li>
-                <li class="booking-step" data-booking-step="2"><span class="booking-step-num">2</span> Date &amp; time</li>
-                <li class="booking-step" data-booking-step="3"><span class="booking-step-num">3</span> Confirm</li>
-              </ol>
+              <div class="booking-form-intro">
+                <p class="section-kicker">APPOINTMENT REQUEST</p>
+                <h2>Appointment details</h2>
+                <p class="text-sub">Choose a service, dentist, date, and time that work for you.</p>
+              </div>
               <div class="form-group">
                 <label for="book-service">Select Service <span class="req">*</span></label>
                 <select id="book-service" required>
@@ -208,7 +208,7 @@
                 <textarea id="book-notes" rows="3" placeholder="Describe any dental pain or notes for the clinic..."></textarea>
               </div>
 
-              <button type="submit" class="btn btn-primary">Submit Booking Request</button>
+              <button type="submit" class="btn btn-primary booking-submit">Submit Booking Request</button>
               </form>
             </div>
             <aside class="card booking-summary-card" aria-labelledby="booking-summary-heading">
@@ -223,10 +223,9 @@
                   <div><dt>Date</dt><dd id="booking-summary-date">Select in the form</dd></div>
                   <div><dt>Time</dt><dd id="booking-summary-time">Select in the form</dd></div>
                 </dl>
-                <div class="booking-clinic-info">
-                  <h3>Clinic Hours</h3>
-                  <p><span data-clinic="hours-days">Monday to Saturday</span><br><strong data-clinic="hours">8:00 AM - 5:00 PM</strong></p>
-                  <p class="text-sub">Need to change your visit? Contact the clinic as early as possible to request a cancellation or new time.</p>
+                <div class="booking-summary-note">
+                  <strong>What happens next?</strong>
+                  <p>Your request will be sent to the clinic for confirmation. You can review or manage it from My Appointments.</p>
                 </div>
               </div>
             </aside>
@@ -434,6 +433,6 @@
   <script type="module" src="scripts/api.js?v=9"></script>
   <script type="module" src="scripts/modal.js?v=11"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
-  <script type="module" src="scripts/portal.js?v=74"></script>
+  <script type="module" src="scripts/portal.js?v=80"></script>
 </body>
 </html>

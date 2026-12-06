@@ -5,7 +5,6 @@
 define('CLINIC_NAME', 'BR Dental Clinic');
 define('CLINIC_PHONE', '09066636112');
 define('CLINIC_ADDRESS', '73 Nyugan Road, Paliparan 1, Dasmariñas City, Cavite');
-define('CLINIC_EMAIL', 'admin@brdental.com');
 define('CLINIC_OPERATING_DAYS', 'Monday to Saturday');
 define('CLINIC_HOURS', '8:00 AM - 5:00 PM');
 
@@ -13,6 +12,16 @@ define('CLINIC_HOURS', '8:00 AM - 5:00 PM');
 // through the server environment; XAMPP development can use the ignored local file.
 $localSecretsPath = __DIR__ . '/secrets.local.php';
 $localSecrets = is_file($localSecretsPath) ? require $localSecretsPath : [];
+$clinicAlertEmail = getenv('CLINIC_ALERT_EMAIL');
+if ($clinicAlertEmail === false || trim($clinicAlertEmail) === '') {
+    $clinicAlertEmail = $localSecrets['clinic_alert_email'] ?? '';
+}
+$clinicAlertEmail = trim((string)$clinicAlertEmail);
+if ($clinicAlertEmail !== '' && filter_var($clinicAlertEmail, FILTER_VALIDATE_EMAIL) === false) {
+    error_log('CLINIC_ALERT_EMAIL is invalid; clinic appointment alert messages will be skipped.');
+    $clinicAlertEmail = '';
+}
+define('CLINIC_EMAIL', $clinicAlertEmail);
 $appEnvironment = getenv('APP_ENV') ?: 'development';
 $appBaseUrlEnv = getenv('APP_BASE_URL');
 $appBaseUrl = ($appBaseUrlEnv !== false && trim($appBaseUrlEnv) !== '')

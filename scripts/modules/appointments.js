@@ -10,6 +10,7 @@ import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-c
  */
 export function createAppointments({ el, getRole, refreshNotifications }) {
   let adminApptPage = 1;
+  let patientAppointmentsRefreshInFlight = false;
 
   function renderPaginationNav(nav, pagination, onPage) {
     if (!nav) return;
@@ -40,10 +41,13 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
     };
   }
 
-  async function renderPatientAppointments() {
+  async function renderPatientAppointments(seedAppointment = null) {
     const res = await api.get('appointments/mine.php');
     if (!res.success) { showToast('Failed to load appointments.', 'error'); return; }
     const appts = res.data || [];
+    if (seedAppointment?.id && !appts.some((appointment) => Number(appointment.id) === Number(seedAppointment.id))) {
+      appts.unshift(seedAppointment);
+    }
     if (el.patientAppointmentsTbody) {
       if (appts.length === 0) {
         el.patientAppointmentsTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No appointments found.</td></tr>';
@@ -64,6 +68,23 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
     }
   }
 
+  function startPatientAppointmentPolling() {
+    const refreshWhenVisible = async () => {
+      if (getRole() !== 'patient' || document.visibilityState !== 'visible'
+          || !document.getElementById('view-patient-appointments')?.classList.contains('active')
+          || patientAppointmentsRefreshInFlight) return;
+      patientAppointmentsRefreshInFlight = true;
+      try {
+        await renderPatientAppointments();
+      } finally {
+        patientAppointmentsRefreshInFlight = false;
+      }
+    };
+    window.setInterval(refreshWhenVisible, 30000);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    window.addEventListener('focus', refreshWhenVisible);
+  }
+
   async function renderAdminAppointments() {
     const res = await api.get('appointments/all.php?page=' + adminApptPage + '&limit=50');
     if (!res.success) { showToast('Failed to load appointments.', 'error'); return; }
@@ -82,6 +103,7 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
         const iconButton = (a, action, label, icon, variant) =>
           '<button type="button" class="icon-action-button ' + variant + '" data-id="' + Number(a.id) + '" data-action="' + action + '" aria-label="' + label + ' appointment" title="' + label + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + icon + '</svg></button>';
         const checkIcon = '<path d="m5 12 4 4L19 6"></path>';
+        const completeIcon = '<rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="m8 12 2.5 2.5L16 9"></path>';
         const cancelIcon = '<path d="m6 6 12 12M18 6 6 18"></path>';
         const trashIcon = '<path d="M3 6h18M8 6V4h8v2m3 0-.9 14H5.9L5 6m4 4v6m6-6v6"></path>';
         const noShowIcon = '<circle cx="12" cy="8" r="4"></circle><path d="M4 21v-1a8 8 0 0 1 13.3-6"></path><path d="m16 19 5-5M21 19l-5-5"></path>';
@@ -92,7 +114,7 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
             actions = iconButton(a, 'approve', 'Approve', checkIcon, 'icon-action-success') +
                       iconButton(a, 'cancel', 'Cancel', cancelIcon, 'icon-action-neutral');
           } else if (a.status === 'Approved') {
-            actions = iconButton(a, 'complete', 'Complete', checkIcon, 'icon-action-success') +
+            actions = iconButton(a, 'complete', 'Complete visit', completeIcon, 'icon-action-success') +
                       iconButton(a, 'no-show', 'Mark as no-show', noShowIcon, 'icon-action-neutral') +
                       iconButton(a, 'cancel', 'Cancel', cancelIcon, 'icon-action-neutral');
           } else if (a.status === 'Rescheduled') {
@@ -269,6 +291,7 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
   return {
     renderPaginationNav,
     renderPatientAppointments,
+    startPatientAppointmentPolling,
     renderAdminAppointments,
     renderAdminTodayAppointments,
     cancelApt,

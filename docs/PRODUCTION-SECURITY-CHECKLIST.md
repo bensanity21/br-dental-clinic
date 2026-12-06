@@ -78,9 +78,11 @@ SMTP_PORT=587
 SMTP_SECURE=starttls
 SMTP_USER=<clinic mailbox>
 SMTP_PASS=<mail provider secret or app password>
-SMTP_FROM=<clinic mailbox>
 SMTP_FROM_NAME=BR Dental Clinic
+CLINIC_ALERT_EMAIL=<verified clinic staff inbox>
 ```
+
+The authenticated `SMTP_USER` mailbox is used as `From` and `Reply-To`.
 
 Generate a new 32-byte encryption key for a new installation:
 

@@ -17,16 +17,16 @@ import {
   renderPatientProfile, renderPatientSettings, initProfile,
   profileFormIsDirty, resetProfileEdit,
 } from './modules/profile.js?v=4';
-import { createNotifications } from './modules/notifications.js?v=1';
+import { createNotifications } from './modules/notifications.js?v=2';
 import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=1';
 import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=3';
-import { createAppointments } from './modules/appointments.js?v=1';
-import { createBooking } from './modules/booking.js?v=2';
+import { createAppointments } from './modules/appointments.js?v=3';
+import { createBooking } from './modules/booking.js?v=3';
 import { createServices } from './modules/services.js?v=4';
-import { createDentists } from './modules/dentists.js?v=2';
+import { createDentists } from './modules/dentists.js?v=3';
 import { createDashboard } from './modules/dashboard.js?v=2';
 import { renderFollowUps, initFollowUps } from './modules/followups.js?v=2';
-import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=2';
+import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=3';
 import { applyAppearance } from './appearance.js?v=1';
 
 let currentUser = null;
@@ -96,7 +96,9 @@ const appointmentsApi = createAppointments({
 
 const bookingApi = createBooking({
   getServiceCatalog: () => (servicesApi ? servicesApi.getCatalog() : []),
-  onBooked: async () => { await switchView('patient-appointments'); },
+  onBooked: async (bookingResult) => {
+    await switchView('patient-appointments', { appointmentSeed: bookingResult?.appointment });
+  },
   getSelectedDentistWeekdays: () => {
     try {
       return typeof dentistsApi?.getSelectedDentistWeekdays === 'function'
@@ -139,6 +141,7 @@ async function renderNotifications() {
 
 function startNotificationPolling() {
   notificationsApi.startNotificationPolling();
+  appointmentsApi.startPatientAppointmentPolling();
 }
 
 async function initApp() {
@@ -218,6 +221,7 @@ function renderNavigation() {
     clipboardList: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1"></rect><path d="M8 12h8M8 16h5"></path>',
     stethoscope: '<path d="M6 4v6a4 4 0 0 0 8 0V4"></path><path d="M4 4h4M12 4h4"></path><path d="M10 14v2a5 5 0 0 0 10 0v-1"></path><circle cx="20" cy="12" r="2"></circle>',
     usersCog: '<circle cx="9" cy="7" r="4"></circle><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"></path><circle cx="18.5" cy="16.5" r="2.5"></circle><path d="M18.5 13v1M18.5 19v1M15.5 16.5h1M20.5 16.5h1"></path>',
+    settings: '<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.7.35l-.06.05h-3.4l-.04-.08a1.7 1.7 0 0 0-1.45-1.03l-.08-.01-1.7-2.94.05-.07a1.7 1.7 0 0 0-.18-1.76L9.4 14v-4l.06-.05a1.7 1.7 0 0 0 .18-1.76l-.05-.07 1.7-2.94.08-.01a1.7 1.7 0 0 0 1.45-1.03l.04-.08h3.4l.06.05a1.7 1.7 0 0 0 1.7.35l.08-.02 1.7 2.94-.06.06A1.7 1.7 0 0 0 19.4 9l.06.05v4z"></path>',
   };
 
   const navItem = (view, label, iconPath, { active = false, badge = '', accent = false } = {}) => `
@@ -242,12 +246,7 @@ ${navItem('patient-book', 'Book Appointment', ICONS.calendarPlus, { accent: true
 ${navItem('patient-appointments', 'My Visits &amp; Records', ICONS.clipboardList)}
 ${navItem('patient-services', 'Services', ICONS.briefcase)}
 ${navItem('patient-dentists', 'Dentists', ICONS.stethoscope)}
-          </ul>
-        </div>
-        <div class="nav-group">
-          <p class="nav-section-label" id="nav-section-account">Account</p>
-          <ul aria-labelledby="nav-section-account">
-${navItem('patient-profile', 'My Profile', ICONS.userCircle)}
+${navItem('patient-settings', 'Settings', ICONS.settings)}
           </ul>
         </div>
       </nav>
@@ -371,9 +370,7 @@ ${navItem('admin-activity', 'Activity Log', ICONS.activity)}
               <span class="profile-dropdown-identity"><strong>${escapeHtml(fullName)}</strong><span>${isAdmin ? 'Super Admin' : 'Patient'}</span></span>
             </div>
             <a href="#" class="profile-dropdown-item" data-view-target="profile"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c.5-4.2 3.2-6.5 8-6.5s7.5 2.3 8 6.5"></path></svg><span>View Profile</span></a>
-            ${isAdmin
-              ? '<a href="#" class="profile-dropdown-item" data-view-target="settings"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.7.35l-.06.05h-3.4l-.04-.08a1.7 1.7 0 0 0-1.45-1.03l-.08-.01-1.7-2.94.05-.07a1.7 1.7 0 0 0-.18-1.76L9.4 14v-4l.06-.05a1.7 1.7 0 0 0 .18-1.76l-.05-.07 1.7-2.94.08-.01a1.7 1.7 0 0 0 1.45-1.03l.04-.08h3.4l.06.05a1.7 1.7 0 0 0 1.7.35l.08-.02 1.7 2.94-.06.06A1.7 1.7 0 0 0 19.4 9l.06.05v4z"></path></svg><span>Settings</span></a>'
-              : '<a href="#" class="profile-dropdown-item" data-view-target="settings"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.7.35l-.06.05h-3.4l-.04-.08a1.7 1.7 0 0 0-1.45-1.03l-.08-.01-1.7-2.94.05-.07a1.7 1.7 0 0 0-.18-1.76L9.4 14v-4l.06-.05a1.7 1.7 0 0 0 .18-1.76l-.05-.07 1.7-2.94.08-.01a1.7 1.7 0 0 0 1.45-1.03l.04-.08h3.4l.06.05a1.7 1.7 0 0 0 1.7.35l.08-.02 1.7 2.94-.06.06A1.7 1.7 0 0 0 19.4 9l.06.05v4z"></path></svg><span>Settings</span></a>'}
+            ${isAdmin ? '<a href="#" class="profile-dropdown-item" data-view-target="settings"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.7.35l-.06.05h-3.4l-.04-.08a1.7 1.7 0 0 0-1.45-1.03l-.08-.01-1.7-2.94.05-.07a1.7 1.7 0 0 0-.18-1.76L9.4 14v-4l.06-.05a1.7 1.7 0 0 0 .18-1.76l-.05-.07 1.7-2.94.08-.01a1.7 1.7 0 0 1 1.45-1.03l.04-.08h3.4l.06.05a1.7 1.7 0 0 0 1.7.35l.08-.02 1.7 2.94-.06.06A1.7 1.7 0 0 0 19.4 9l.06.05v4z"></path></svg><span>Settings</span></a>' : ''}
                         <button type="button" class="profile-dropdown-item" data-guides-toggle aria-pressed="true">
               <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 8h.01"></path><path d="M11 12h1v4h1"></path></svg>
               <span data-guides-toggle-label>Show page guides</span>
@@ -457,7 +454,7 @@ async function refreshSidebarBadges() {
   } catch { /* badges are non-critical */ }
 }
 
-async function switchView(targetViewId, { push = true } = {}) {
+async function switchView(targetViewId, { push = true, appointmentSeed = null } = {}) {
   const targetView = document.getElementById('view-' + targetViewId);
   if (!targetView) { showToast('This page is not available yet.', 'error'); return; }
   if ((role === 'patient' && !targetViewId.startsWith('patient-')) || (role !== 'patient' && !targetViewId.startsWith('admin-'))) {
@@ -477,18 +474,11 @@ async function switchView(targetViewId, { push = true } = {}) {
   });
   targetView.classList.add('active');
   if (location.hash !== '#view-' + targetViewId) history[push ? 'pushState' : 'replaceState'](null, '', '#view-' + targetViewId);
-  // Book Appointment and My Profile now have dedicated sidebar entries;
-  // Settings still falls back to the account section (My Profile).
-  const patientNavParent = {
-    'patient-settings': 'patient-profile',
-  };
-  const activeNavTarget = role === 'patient' ? (patientNavParent[targetViewId] || targetViewId) : targetViewId;
-  const navLink = document.querySelector('.nav-link[data-view="' + activeNavTarget + '"]');
+  // Patient: Settings lives in the sidebar; Profile stays in the account dropdown only.
+  const navLink = document.querySelector('.nav-link[data-view="' + targetViewId + '"]');
   if (navLink) {
     navLink.classList.add('active');
-    const isContextFallback = targetViewId !== activeNavTarget;
-    if (isContextFallback) navLink.classList.add('nav-link-context');
-    navLink.setAttribute('aria-current', isContextFallback ? 'location' : 'page');
+    navLink.setAttribute('aria-current', 'page');
   }
   closeDropdowns();
   setSidebarOpen(false);
@@ -505,7 +495,10 @@ async function switchView(targetViewId, { push = true } = {}) {
       break;
     case 'patient-services': await renderServices(); break;
     case 'patient-book': await renderServices(); await populateBookingDentist(); break;
-    case 'patient-appointments': await renderPatientAppointments(); break;
+    case 'patient-appointments':
+      await renderPatientAppointments(appointmentSeed);
+      await renderNotifications();
+      break;
     case 'patient-profile': await renderPatientProfile(); break;
     case 'patient-settings': await renderPatientSettings(); break;
     case 'patient-dentists': await renderDentists(); break;
@@ -861,6 +854,12 @@ function bindEvents() {
   document.querySelectorAll('[data-navigate]').forEach((button) => {
     button.addEventListener('click', () => switchView(button.getAttribute('data-navigate')));
   });
+  document.addEventListener('click', (event) => {
+    const routeLink = event.target.closest('[data-portal-route]');
+    if (!routeLink) return;
+    event.preventDefault();
+    switchView(routeLink.getAttribute('data-portal-route'));
+  });
   document.querySelectorAll('.btn-logout-action').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const confirmed = await confirmModal({ title: 'Log Out', message: 'Are you sure you want to log out?', danger: true });
@@ -885,6 +884,7 @@ function bindEvents() {
     notifDropdownPanel.classList.toggle('hidden', !willOpen);
     notifDropdownPanel.setAttribute('aria-hidden', String(!willOpen));
     btnNotifToggle.setAttribute('aria-expanded', String(willOpen));
+    if (willOpen) renderNotifications();
     profileDropdownPanel.classList.add('hidden');
     profileDropdownPanel.setAttribute('aria-hidden', 'true');
     btnProfileToggle.setAttribute('aria-expanded', 'false');
@@ -1033,17 +1033,18 @@ function bindEvents() {
 
     notificationButton.disabled = false;
     const item = notificationButton.closest('.notification-item');
+    const wasUnread = Boolean(item?.classList.contains('is-unread'));
     item?.classList.remove('is-unread');
     item?.querySelector('.notification-unread-indicator')?.remove();
     const unreadBadge = el.notifCountBadge;
-    if (unreadBadge) {
+    if (wasUnread && unreadBadge) {
       const remaining = Math.max(0, (Number(unreadBadge.textContent) || 0) - 1);
       unreadBadge.textContent = String(remaining);
       unreadBadge.classList.toggle('hidden', remaining === 0);
       btnNotifToggle?.setAttribute('aria-label', remaining ? 'Notifications, ' + remaining + ' unread' : 'Notifications');
     }
     // Snapshot state lives in modules/notifications.js; re-fetch updates the list.
-    renderNotifications();
+    await renderNotifications();
     await switchView(targetView);
   });
   document.addEventListener('click', closeDropdowns);
@@ -1089,22 +1090,29 @@ function bindEvents() {
         danger: action === 'cancel',
       });
       if (!confirmed) return;
-      const res = await api.patch('appointments/status.php', { id: parseInt(id), status: newStatus });
-      if (res.success) {
-        showToast(newStatus === 'No-show' ? 'Appointment marked as no-show.' : 'Appointment ' + newStatus.toLowerCase() + '.');
-        await renderPatientAppointments();
-        await renderAdminAppointments();
-        await renderAdminTodayAppointments();
-        if (newStatus === 'Completed') {
-          // The status endpoint creates the linked record in the same transaction.
-          // Refresh both record views so it appears without reopening the section.
-          await renderAdminRecords();
-          await renderPatientRecords();
+      btn.disabled = true;
+      try {
+        const res = await api.patch('appointments/status.php', { id: parseInt(id), status: newStatus });
+        if (!res.success) {
+          showToast(res.message || 'Failed to update.', 'error');
+          return;
         }
-        await renderDashboardIfRoleAdminOrDoctor();
-        await renderNotifications();
+        showToast(newStatus === 'No-show' ? 'Appointment marked as no-show.' : 'Appointment ' + newStatus.toLowerCase() + '.');
+        // The status is already saved. Refresh only the visible appointment
+        // list and notification badge in the background; a later view entry
+        // refreshes dashboards and records on demand.
+        Promise.allSettled([renderAdminAppointments(), renderNotifications()]).then((results) => {
+          results.filter((result) => result.status === 'rejected').forEach((result) => {
+            console.error('Appointment saved, but a portal refresh failed:', result.reason);
+          });
+        });
         refreshSidebarBadges();
-      } else { showToast(res.message || 'Failed to update.', 'error'); }
+      } catch (error) {
+        console.error('Appointment status action failed:', error);
+        showToast('Could not update appointment status. Please try again.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
     });
   }
   if (el.adminRecordsTbody) el.adminRecordsTbody.addEventListener('click', async (event) => {

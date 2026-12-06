@@ -583,6 +583,65 @@ html[data-theme="dark"] .services-toolbar__size select {
   #view-patient-services .service-card { max-width: none; }
 }
 
+/* Patient dentist directory and appointment form refinements. */
+#patient-dentists-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+#patient-dentists-list > .text-sub { grid-column: 1 / -1; }
+.dentist-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+.dentist-card__content { min-width: 0; }
+.dentist-card__detail { display: grid; gap: 0.12rem; margin: 0 0 0.65rem; }
+.dentist-card__detail strong { color: var(--text-main); font-size: 0.8rem; }
+.dentist-card__detail span { color: var(--text-muted); font-size: 0.88rem; }
+.dentist-card__action { justify-self: end; margin-top: 0.25rem; }
+.patient-booking-form-card select {
+  min-height: var(--control-height);
+  padding: 0.55rem 0.75rem;
+  background-color: var(--white);
+  color: var(--text-main);
+}
+.patient-booking-form-card select:disabled {
+  background-color: #f1f5f3;
+  color: #73817b;
+  cursor: not-allowed;
+  opacity: 1;
+}
+.patient-booking-form-card select option[value=""] { color: #64748b; }
+html[data-theme="dark"] .patient-booking-form-card select:disabled { background-color: #182220; color: #93a49d; }
+#view-patient-book .patient-booking-layout {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 1.25rem;
+}
+#view-patient-book .patient-booking-form-card,
+#view-patient-book .booking-summary-card { min-width: 0; padding: clamp(1.15rem, 2vw, 1.65rem); }
+#view-patient-book .patient-booking-form-card { display: flex; }
+#view-patient-book .patient-booking-form-card form { display: flex; flex: 1 1 auto; flex-direction: column; }
+.booking-form-intro { margin-bottom: 1.1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border-color); }
+.booking-form-intro .section-kicker { margin-bottom: 0.35rem; }
+.booking-form-intro h2 { margin-bottom: 0.3rem; font-size: 1.15rem; }
+.booking-form-intro p:last-child { margin-bottom: 0; }
+.booking-submit { width: 100%; min-height: 46px; margin-top: 0.2rem; font-weight: 700; }
+#view-patient-book .booking-summary-card { display: flex; }
+#view-patient-book .booking-summary-sticky { display: flex; width: 100%; flex: 1 1 auto; flex-direction: column; position: static; }
+#view-patient-book .booking-summary-list { flex: 1 1 auto; }
+.booking-summary-note { margin-top: 1.1rem; padding: 0.9rem 1rem; border: 1px solid #d5e5de; border-radius: 10px; background: var(--teal-light); }
+.booking-summary-note strong { color: var(--teal-dark); font-size: 0.88rem; }
+.booking-summary-note p { margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.84rem; line-height: 1.5; }
+@media (max-width: 900px) {
+  #view-patient-book .patient-booking-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  #patient-dentists-list { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* MFA authenticator setup key panel */
 .mfa-totp-secret-value {
   display: inline-block;

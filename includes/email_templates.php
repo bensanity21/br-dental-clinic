@@ -7,13 +7,17 @@
  */
 
 /** Shared chrome: outer gray background + white card + clinic footer. */
-function brEmailShell(string $innerHtml, string $preheader = ''): string
+function brEmailShell(string $innerHtml, string $preheader = '', string $footerNote = ''): string
 {
     $clinic = defined('CLINIC_NAME') ? CLINIC_NAME : 'BR Dental Clinic';
     $address = defined('CLINIC_ADDRESS') ? CLINIC_ADDRESS : '73 Nyugan Road, Paliparan 1, Dasmariñas City, Cavite';
+    if ($footerNote === '') {
+        $footerNote = 'You received this message because a patient account was created for this address.';
+    }
     $preheaderEsc = htmlspecialchars($preheader, ENT_QUOTES, 'UTF-8');
     $clinicEsc = htmlspecialchars($clinic, ENT_QUOTES, 'UTF-8');
     $addressEsc = htmlspecialchars($address, ENT_QUOTES, 'UTF-8');
+    $footerEsc = htmlspecialchars($footerNote, ENT_QUOTES, 'UTF-8');
 
     return <<<HTML
 <!DOCTYPE html>
@@ -44,7 +48,7 @@ function brEmailShell(string $innerHtml, string $preheader = ''): string
             <td style="padding:20px 32px 28px 32px;border-top:1px solid #EEF2F6;margin-top:12px;">
               <p style="margin:0;font-size:12px;line-height:1.6;color:#6B7A86;">
                 {$clinicEsc} &bull; {$addressEsc}<br>
-                You received this message because a patient account was created for this address.
+                {$footerEsc}
               </p>
             </td>
           </tr>

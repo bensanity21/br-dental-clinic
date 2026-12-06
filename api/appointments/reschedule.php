@@ -7,6 +7,7 @@ require_once '../../includes/db.php';
 require_once '../../includes/booking.php';
 require_once '../../includes/activity.php';
 require_once '../../includes/notifications.php';
+require_once '../../includes/appointment_email.php';
 
 requireLogin();
 requireRole(['patient']);
@@ -140,6 +141,9 @@ try {
     respondError('Reschedule failed. Please try again.', null, 500);
 }
 
+$oldDate = (string)($apt['appointment_date'] ?? '');
+$oldTime = (string)($apt['time_slot'] ?? '');
+
 try {
     createInAppNotification($pdo, (int)$user['id'], "Your appointment has been rescheduled to $dateString at $timeSlot and is pending approval.");
     $admin = $pdo->query("SELECT id FROM users WHERE role = 'super-admin' LIMIT 1")->fetch();
@@ -148,6 +152,52 @@ try {
     }
 } catch (Throwable $e) {
     error_log('Reschedule notification failed: ' . $e->getMessage());
+}
+
+// Email the patient about the new pending time (and alert the clinic).
+try {
+    $meta = $pdo->prepare("SELECT u.email, u.full_name, s.service_name, d.full_name AS dentist_name
+        FROM appointments a
+        LEFT JOIN users u ON u.id = a.patient_id
+        LEFT JOIN services s ON s.id = a.service_id
+        LEFT JOIN dentists d ON d.id = a.dentist_id
+        WHERE a.id = ?");
+    $meta->execute([$appointmentId]);
+    $row = $meta->fetch() ?: [];
+    $patientEmail = (string)($row['email'] ?? '');
+    if ($patientEmail !== '') {
+        trySendAppointmentEmail($patientEmail, [
+            'event' => 'rescheduled_pending',
+            'patient_name' => (string)($row['full_name'] ?? $user['full_name'] ?? ''),
+            'appointment_id' => $appointmentId,
+            'date' => $dateString,
+            'time' => $timeSlot,
+            'service' => (string)($row['service_name'] ?? ''),
+            'dentist' => (string)($row['dentist_name'] ?? ''),
+            'old_date' => $oldDate,
+            'old_time' => $oldTime,
+        ], 'patient-reschedule');
+    }
+
+    $clinicTo = brClinicAlertEmail();
+    if ($clinicTo !== '') {
+        $whenNew = brFormatAppointmentDate($dateString) . ' at ' . $timeSlot;
+        $whenOld = ($oldDate !== '') ? (brFormatAppointmentDate($oldDate) . ' at ' . $oldTime) : 'previous time';
+        trySendAppointmentEmail($clinicTo, [
+            'event' => 'rescheduled_pending',
+            'patient_name' => (string)($row['full_name'] ?? $user['full_name'] ?? ''),
+            'appointment_id' => $appointmentId,
+            'date' => $dateString,
+            'time' => $timeSlot,
+            'service' => (string)($row['service_name'] ?? ''),
+            'dentist' => (string)($row['dentist_name'] ?? ''),
+            'old_date' => $oldDate,
+            'old_time' => $oldTime,
+        ], 'clinic-reschedule-alert');
+        error_log("Appointment #{$appointmentId} rescheduled: {$whenOld} → {$whenNew}");
+    }
+} catch (Throwable $e) {
+    error_log('Reschedule email failed: ' . $e->getMessage());
 }
 
 logActivity(

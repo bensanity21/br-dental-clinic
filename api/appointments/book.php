@@ -8,6 +8,7 @@ require_once '../../includes/encrypt.php';
 require_once '../../includes/notifications.php';
 require_once '../../includes/booking.php';
 require_once '../../includes/activity.php';
+require_once '../../includes/appointment_email.php';
 
 requireLogin();
 requireRole(['patient']);
@@ -166,6 +167,35 @@ try {
     );
 } catch (Throwable $e) {
     error_log('Booking side-effect failed after commit: ' . $e->getMessage());
+}
+
+// Email confirmation to the patient + alert the clinic inbox.
+try {
+    $meta = $pdo->prepare("SELECT s.service_name, d.full_name AS dentist_name
+        FROM appointments a
+        LEFT JOIN services s ON s.id = a.service_id
+        LEFT JOIN dentists d ON d.id = a.dentist_id
+        WHERE a.id = ?");
+    $meta->execute([$appointmentId]);
+    $row = $meta->fetch() ?: [];
+    $ctx = [
+        'event' => 'booked',
+        'patient_name' => (string)($user['full_name'] ?? ''),
+        'appointment_id' => $appointmentId,
+        'date' => $date,
+        'time' => $timeSlot,
+        'service' => (string)($row['service_name'] ?? ''),
+        'dentist' => (string)($row['dentist_name'] ?? ''),
+    ];
+    if (!empty($user['email'])) {
+        trySendAppointmentEmail((string)$user['email'], $ctx, 'booking-confirmation');
+    }
+    $clinicTo = brClinicAlertEmail();
+    if ($clinicTo !== '') {
+        trySendAppointmentEmail($clinicTo, $ctx, 'clinic-new-booking');
+    }
+} catch (Throwable $e) {
+    error_log('Booking email failed: ' . $e->getMessage());
 }
 
 respondSuccess('Appointment booked successfully', ['id' => $appointmentId, 'status' => 'Pending'], 201);

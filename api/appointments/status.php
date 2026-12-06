@@ -6,6 +6,7 @@ require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 require_once '../../includes/notifications.php';
 require_once '../../includes/activity.php';
+require_once '../../includes/appointment_email.php';
 
 requireRole(['patient', 'super-admin']);
 $user = currentUser();
@@ -25,7 +26,8 @@ if ((!is_int($appointmentId) && !(is_string($appointmentId) && ctype_digit($appo
 }
 $appointmentId = (int)$appointmentId;
 
-$snapshot = $pdo->prepare('SELECT a.status, a.patient_id, a.service_id, a.dentist_id
+$snapshot = $pdo->prepare('SELECT a.status, a.patient_id, a.service_id, a.dentist_id,
+        a.appointment_date, a.time_slot
     FROM appointments a
     WHERE a.id = ?');
 $snapshot->execute([$appointmentId]);
@@ -63,7 +65,13 @@ try {
         respondError('Appointment not found.', null, 404);
     }
 
-    $stmt = $pdo->prepare("SELECT u.full_name AS patient_name, u.email AS patient_email, d.full_name AS dentist_name FROM appointments a LEFT JOIN users u ON a.patient_id = u.id LEFT JOIN dentists d ON a.dentist_id = d.id WHERE a.id = ?");
+    $stmt = $pdo->prepare("SELECT u.full_name AS patient_name, u.email AS patient_email,
+            d.full_name AS dentist_name, s.service_name
+        FROM appointments a
+        LEFT JOIN users u ON a.patient_id = u.id
+        LEFT JOIN dentists d ON a.dentist_id = d.id
+        LEFT JOIN services s ON a.service_id = s.id
+        WHERE a.id = ?");
     $stmt->execute([$appointmentId]);
     $names = $stmt->fetch() ?: [];
     $apt = array_merge($lockedAppointment, $names);
@@ -187,6 +195,33 @@ try {
     }
 } catch (Throwable $e) {
     error_log('Appointment status notification failed: ' . $e->getMessage());
+}
+
+// Gmail / SMTP alerts for the patient (post-commit, non-blocking for the API).
+$emailEventMap = [
+    'Approved'    => 'approved',
+    'Cancelled'   => 'cancelled',
+    'No-show'     => 'no_show',
+    'Rescheduled' => 'rescheduled',
+    'Completed'   => 'completed',
+    'Pending'     => 'rescheduled_pending',
+];
+if (isset($emailEventMap[$newStatus]) && !empty($apt['patient_email'])) {
+    $oldDate = (string)($initial['appointment_date'] ?? '');
+    $oldTime = (string)($initial['time_slot'] ?? '');
+    $moved = ($oldDate !== '' && $oldDate !== (string)$apt['appointment_date'])
+        || ($oldTime !== '' && $oldTime !== (string)$apt['time_slot']);
+    trySendAppointmentEmail((string)$apt['patient_email'], [
+        'event' => $emailEventMap[$newStatus],
+        'patient_name' => (string)($apt['patient_name'] ?? ''),
+        'appointment_id' => $appointmentId,
+        'date' => (string)$apt['appointment_date'],
+        'time' => (string)$apt['time_slot'],
+        'service' => (string)($apt['service_name'] ?? ''),
+        'dentist' => (string)($apt['dentist_name'] ?? ''),
+        'old_date' => $moved ? $oldDate : '',
+        'old_time' => $moved ? $oldTime : '',
+    ], "status:{$newStatus}");
 }
 
 respondSuccess("Appointment status updated to $newStatus");

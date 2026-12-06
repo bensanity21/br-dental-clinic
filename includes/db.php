@@ -46,7 +46,11 @@ if (!function_exists('brInstallErrorHandler')) {
     }
 }
 
-brInstallErrorHandler();
+// Web requests get the shared JSON error shape. CLI tools (set-password,
+// backups, verify-clone) must show the real error on stderr instead.
+if (PHP_SAPI !== 'cli') {
+    brInstallErrorHandler();
+}
 
 $host = getenv('DB_HOST') ?: ($localSecrets['db_host'] ?? 'localhost');
 $dbname = getenv('DB_NAME') ?: ($localSecrets['db_name'] ?? 'clinic');
@@ -61,10 +65,15 @@ if ($username === false || $username === '') $username = $localSecrets['db_user'
 if ($password === false || $password === '') $password = $localSecrets['db_password'] ?? '';
 
 if ($username === '' || $password === '') {
+    $msg = 'Database credentials are not configured. Run: php tools/create-db-user.php';
+    if (PHP_SAPI === 'cli') {
+        fwrite(STDERR, $msg . PHP_EOL);
+        exit(1);
+    }
     http_response_code(500);
     echo json_encode([
         'success' => false,
-        'message' => 'Database credentials are not configured. Run: php tools/create-db-user.php',
+        'message' => $msg,
         'data' => null,
     ]);
     exit;
@@ -82,6 +91,10 @@ try {
         ]
     );
 } catch (PDOException $e) {
+    if (PHP_SAPI === 'cli') {
+        fwrite(STDERR, 'Database connection failed: ' . $e->getMessage() . PHP_EOL);
+        exit(1);
+    }
     http_response_code(500);
     echo json_encode(['success' => false, 'message' => 'Database connection failed']);
     exit;

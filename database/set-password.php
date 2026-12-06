@@ -51,6 +51,7 @@ $user = $stmt->fetch();
 
 if (!$user) {
     fwrite(STDERR, "No account with that email address.\n");
+    fwrite(STDERR, "Tip: check the email, or re-import clinic.sql / your DB backup.\n");
     exit(1);
 }
 
@@ -114,12 +115,17 @@ if (strlen($password) > 72) {
     exit(1);
 }
 
-$pdo->prepare("UPDATE users SET password_hash = ? WHERE id = ?")
-    ->execute([password_hash($password, PASSWORD_BCRYPT), $user['id']]);
+try {
+    $pdo->prepare("UPDATE users SET password_hash = ? WHERE id = ?")
+        ->execute([password_hash($password, PASSWORD_BCRYPT), $user['id']]);
 
-// Any session opened before the change is no longer trustworthy.
-$pdo->prepare("DELETE FROM sessions WHERE data LIKE ?")
-    ->execute(['%user_id|i:' . (int)$user['id'] . ';%']);
+    // Any session opened before the change is no longer trustworthy.
+    $pdo->prepare("DELETE FROM sessions WHERE data LIKE ?")
+        ->execute(['%user_id|i:' . (int)$user['id'] . ';%']);
+} catch (Throwable $e) {
+    fwrite(STDERR, "Failed to save password: " . $e->getMessage() . "\n");
+    exit(1);
+}
 
 fwrite(STDOUT, "\nPassword updated.\n");
 fwrite(STDOUT, "  Account: {$user['full_name']} <{$email}>\n");

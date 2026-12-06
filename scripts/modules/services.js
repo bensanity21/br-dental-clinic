@@ -28,15 +28,19 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
 
   function serviceIllustration(name) {
     const normalized = String(name || '').toLowerCase();
-    if (normalized.includes('clean') || normalized.includes('prophy')) return 'assets/services/cleaning.svg';
-    if (normalized.includes('extract') || normalized.includes('molar')) return 'assets/services/extraction.svg';
-    if (normalized.includes('fill') || normalized.includes('composite')) return 'assets/services/filling.svg';
+    // Order matters: partial/complete before generic "denture"; impacted molar before "extract".
+    if (normalized.includes('partial') && normalized.includes('denture')) return 'assets/services/partial-dentures.jpg';
+    if (normalized.includes('complete') && normalized.includes('denture')) return 'assets/services/complete-dentures.jpg';
+    if (normalized.includes('denture')) return 'assets/services/complete-dentures.jpg';
+    if (normalized.includes('impacted') || normalized.includes('molar')) return 'assets/services/removal-of-impacted-molar.webp';
+    if (normalized.includes('extract')) return 'assets/services/tooth-extraction.jpg';
+    if (normalized.includes('clean') || normalized.includes('prophy')) return 'assets/services/dental-cleaning.jpg';
+    if (normalized.includes('fill') || normalized.includes('composite')) return 'assets/services/composite-filling.jpg';
+    if (normalized.includes('crown')) return 'assets/services/dental-crowns.jpg';
+    if (normalized.includes('fluoride')) return 'assets/services/fluoride-application.jpg';
+    if (normalized.includes('ortho') || normalized.includes('brace')) return 'assets/services/orthodontic-treatment.jpg';
     if (normalized.includes('whiten')) return 'assets/services/whitening.svg';
     if (normalized.includes('root canal')) return 'assets/services/root-canal.svg';
-    if (normalized.includes('denture')) return 'assets/services/dentures.svg';
-    if (normalized.includes('crown')) return 'assets/services/crown.svg';
-    if (normalized.includes('fluoride')) return 'assets/services/fluoride.svg';
-    if (normalized.includes('ortho') || normalized.includes('brace')) return 'assets/services/braces.svg';
     return 'assets/services/general-care.svg';
   }
 

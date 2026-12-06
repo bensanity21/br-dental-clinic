@@ -82,16 +82,20 @@ export async function loadClinicInfo() {
   return d;
 }
 
-/** Illustration for a service, reusing the portal's artwork. */
+/** Image for a service, matching the patient/admin portal artwork. */
 export function serviceImage(name) {
   const n = String(name || '').toLowerCase();
-  if (n.includes('clean') || n.includes('prophy')) return 'assets/services/cleaning.svg';
-  if (n.includes('fluoride')) return 'assets/services/fluoride.svg';
-  if (n.includes('fill')) return 'assets/services/filling.svg';
-  if (n.includes('extract') || n.includes('molar')) return 'assets/services/extraction.svg';
-  if (n.includes('denture')) return 'assets/services/dentures.svg';
-  if (n.includes('crown')) return 'assets/services/crown.svg';
-  if (n.includes('ortho') || n.includes('brace')) return 'assets/services/braces.svg';
+  // Order matters: partial/complete before generic "denture"; impacted molar before "extract".
+  if (n.includes('partial') && n.includes('denture')) return 'assets/services/partial-dentures.jpg';
+  if (n.includes('complete') && n.includes('denture')) return 'assets/services/complete-dentures.jpg';
+  if (n.includes('denture')) return 'assets/services/complete-dentures.jpg';
+  if (n.includes('impacted') || n.includes('molar')) return 'assets/services/removal-of-impacted-molar.webp';
+  if (n.includes('extract')) return 'assets/services/tooth-extraction.jpg';
+  if (n.includes('clean') || n.includes('prophy')) return 'assets/services/dental-cleaning.jpg';
+  if (n.includes('fill') || n.includes('composite')) return 'assets/services/composite-filling.jpg';
+  if (n.includes('crown')) return 'assets/services/dental-crowns.jpg';
+  if (n.includes('fluoride')) return 'assets/services/fluoride-application.jpg';
+  if (n.includes('ortho') || n.includes('brace')) return 'assets/services/orthodontic-treatment.jpg';
   if (n.includes('whiten')) return 'assets/services/whitening.svg';
   if (n.includes('canal')) return 'assets/services/root-canal.svg';
   return 'assets/services/general-care.svg';

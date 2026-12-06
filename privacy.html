@@ -16,7 +16,7 @@
   <meta property="og:title" content="Privacy Policy - BR Dental Clinic">
   <meta property="og:description" content="How BR Dental Clinic handles your personal and health information online.">
   <meta property="og:image" content="https://YOUR-DOMAIN.example/icon-512.png">
-  <link rel="stylesheet" href="style.css?v=44">
+  <link rel="stylesheet" href="style.css?v=48">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -30,117 +30,309 @@
   <header class="site-nav" id="site-header-slot"></header>
 
   <main id="main" class="site-main">
-    <!-- Page header -->
-    <section class="site-section privacy-hero" aria-labelledby="privacy-title">
-      <div class="site-section-head">
-        <p class="site-eyebrow">Your information</p>
-        <h1 id="privacy-title">Privacy Policy</h1>
-        <p class="privacy-updated">Last updated: 1 December 2026</p>
-        <p class="privacy-lead">
-          How we collect, use, and protect your details when you book visits
-          and use the patient portal at BR Dental Clinic.
-        </p>
+    <!-- Hero: title + live policy meta strip (fills horizontal space) -->
+    <section class="privacy-hero" aria-labelledby="privacy-title">
+      <div class="privacy-hero-inner">
+        <div class="privacy-hero-copy">
+          <p class="privacy-updated-pill" role="note">
+            <span class="privacy-pill-dot" aria-hidden="true"></span>
+            Last updated: 1 December 2026
+          </p>
+          <h1 id="privacy-title">Privacy Policy</h1>
+          <p class="privacy-lead">
+            How we collect, use, and protect your details when you book visits
+            and use the patient portal at BR Dental Clinic.
+          </p>
+        </div>
+        <aside class="privacy-hero-meta" aria-label="Policy details">
+          <div class="privacy-meta-row">
+            <span class="privacy-meta-label">Effective</span>
+            <span class="privacy-meta-value">1 December 2026</span>
+          </div>
+          <div class="privacy-meta-row">
+            <span class="privacy-meta-label">Applies to</span>
+            <span class="privacy-meta-value">Website &amp; patient portal</span>
+          </div>
+          <div class="privacy-meta-row">
+            <span class="privacy-meta-label">Controller</span>
+            <span class="privacy-meta-value" data-clinic="name">BR Dental Clinic</span>
+          </div>
+          <div class="privacy-meta-row">
+            <span class="privacy-meta-label">Region</span>
+            <span class="privacy-meta-value">Dasmari&ntilde;as City, Cavite</span>
+          </div>
+        </aside>
       </div>
     </section>
 
-    <!-- Body: TOC + content -->
-    <div class="site-section--tint">
-      <section class="site-section privacy-body" aria-label="Privacy policy content">
-        <div class="privacy-layout">
-          <nav class="privacy-toc card" aria-labelledby="toc-title">
-            <h2 id="toc-title" class="privacy-toc-title">On this page</h2>
-            <ol class="privacy-toc-list">
-              <li><a href="#who-we-are">Who we are</a></li>
-              <li><a href="#information-we-collect">Information we collect</a></li>
-              <li><a href="#how-we-use-it">How we use it</a></li>
-              <li><a href="#who-can-see-it">Who can see it</a></li>
-              <li><a href="#how-we-protect-it">How we protect it</a></li>
-              <li><a href="#your-choices">Your choices</a></li>
-              <li><a href="#cookies-and-tracking">Cookies and tracking</a></li>
-              <li><a href="#changes">Changes</a></li>
-              <li><a href="#contact">Contact</a></li>
-            </ol>
-          </nav>
+    <!-- Privacy at a glance -->
+    <section class="privacy-glance" aria-labelledby="glance-title">
+      <div class="privacy-glance-inner">
+        <div class="privacy-glance-head">
+          <h2 id="glance-title">Privacy at a Glance</h2>
+          <p>Our core commitments to keeping your information safe and private.</p>
+        </div>
+        <div class="privacy-glance-grid">
+          <article class="privacy-glance-card">
+            <div class="privacy-glance-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </div>
+            <h3>Zero Data Selling</h3>
+            <p>We never sell, rent, or share your personal or clinical information with advertisers or third-party brokers.</p>
+          </article>
+          <article class="privacy-glance-card">
+            <div class="privacy-glance-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <h3>Secure by Design</h3>
+            <p>Passwords are stored only as secure hashes. Sensitive fields are encrypted where implemented, and production requires HTTPS.</p>
+          </article>
+          <article class="privacy-glance-card">
+            <div class="privacy-glance-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <h3>Limited Access</h3>
+            <p>Only you and authorized clinic staff can see what they need to treat you and run the clinic—nothing more.</p>
+          </article>
+          <article class="privacy-glance-card">
+            <div class="privacy-glance-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </div>
+            <h3>Your Controls</h3>
+            <p>Update your profile, change your password, and contact us for questions or correction requests.</p>
+          </article>
+        </div>
+      </div>
+    </section>
 
-          <article class="privacy-content">
-            <section class="privacy-block card" id="who-we-are" aria-labelledby="h-who">
-              <h2 id="h-who">Who we are</h2>
-              <p>
+    <!-- Body: sidebar widgets + TOC + document (fills side space) -->
+    <div class="privacy-body-band">
+      <section class="privacy-body" aria-label="Privacy policy content">
+        <div class="privacy-layout">
+          <!-- Left rail: TOC + clinic widgets -->
+          <div class="privacy-rail">
+            <nav class="privacy-toc" aria-labelledby="toc-title">
+              <div class="privacy-toc-card">
+                <h2 id="toc-title" class="privacy-toc-title">Table of Contents</h2>
+                <ol class="privacy-toc-list">
+                  <li><a href="#who-we-are" data-toc-link><span class="toc-num">1.</span><span class="toc-text">Who We Are</span></a></li>
+                  <li><a href="#information-we-collect" data-toc-link><span class="toc-num">2.</span><span class="toc-text">Information We Collect</span></a></li>
+                  <li><a href="#how-we-use-it" data-toc-link><span class="toc-num">3.</span><span class="toc-text">How We Use It</span></a></li>
+                  <li><a href="#who-can-see-it" data-toc-link><span class="toc-num">4.</span><span class="toc-text">Who Can See It</span></a></li>
+                  <li><a href="#how-we-protect-it" data-toc-link><span class="toc-num">5.</span><span class="toc-text">How We Protect It</span></a></li>
+                  <li><a href="#your-choices" data-toc-link><span class="toc-num">6.</span><span class="toc-text">Your Choices</span></a></li>
+                  <li><a href="#cookies-and-tracking" data-toc-link><span class="toc-num">7.</span><span class="toc-text">Cookies and Tracking</span></a></li>
+                  <li><a href="#changes" data-toc-link><span class="toc-num">8.</span><span class="toc-text">Changes</span></a></li>
+                  <li><a href="#contact" data-toc-link><span class="toc-num">9.</span><span class="toc-text">Contact</span></a></li>
+                </ol>
+                <div class="privacy-toc-footer">
+                  <span>Need a copy?</span>
+                  <button type="button" class="privacy-print-btn" id="privacy-print-btn">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                    Print / PDF
+                  </button>
+                </div>
+              </div>
+            </nav>
+
+            <!-- Widget: clinic contact (live) -->
+            <aside class="privacy-widget" aria-labelledby="widget-contact-title">
+              <h2 id="widget-contact-title" class="privacy-widget-title">Clinic contact</h2>
+              <ul class="privacy-widget-list">
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 6-9 12-9 12s-9-6-9-12a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                  <span data-clinic="address">73 Nyugan Road, Paliparan 1, Dasmari&ntilde;as City, Cavite</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 16.9v2a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 1.1 3.2 2 2 0 0 1 3.1 1h2a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.6a2 2 0 0 1-.5 2.1L6.1 8.5a16 16 0 0 0 6 6l1.1-1.1a2 2 0 0 1 2.1-.5c.8.3 1.7.5 2.6.6a2 2 0 0 1 1.7 2z"></path></svg>
+                  <a data-clinic="phone-link" href="tel:09066636112">09066636112</a>
+                </li>
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+                  <span><span data-clinic="hours-days">Monday to Saturday</span><br><span data-clinic="hours">8:00 AM - 5:00 PM</span></span>
+                </li>
+              </ul>
+              <div class="privacy-widget-actions">
+                <a class="btn btn-primary btn-sm" href="tel:09066636112" data-clinic="phone-link">Call clinic</a>
+                <a class="btn btn-outline btn-sm" href="about.html">Directions</a>
+              </div>
+            </aside>
+
+            <!-- Widget: your rights (from this policy) -->
+            <aside class="privacy-widget" aria-labelledby="widget-rights-title">
+              <h2 id="widget-rights-title" class="privacy-widget-title">Your rights</h2>
+              <ul class="privacy-rights-list">
+                <li>View your own appointments and records after sign-in</li>
+                <li>Update profile details in portal settings</li>
+                <li>Change your password at any time</li>
+                <li>Ask for corrections or deletion where the law allows</li>
+                <li>Reach a person at the clinic—not a bot</li>
+              </ul>
+            </aside>
+
+            <!-- Widget: quick links -->
+            <aside class="privacy-widget" aria-labelledby="widget-links-title">
+              <h2 id="widget-links-title" class="privacy-widget-title">Quick links</h2>
+              <ul class="privacy-quick-links">
+                <li><a href="login.html?intent=booking" data-booking-link>Book an appointment</a></li>
+                <li><a href="login.html">Patient portal</a></li>
+                <li><a href="services.html">Services &amp; prices</a></li>
+                <li><a href="about.html">About &amp; contact</a></li>
+                <li><a href="dentists.html">Our dentists</a></li>
+              </ul>
+            </aside>
+          </div>
+
+          <!-- Document -->
+          <article class="privacy-document">
+            <section class="privacy-block" id="who-we-are" aria-labelledby="h-who">
+              <p class="privacy-section-label">Section 01</p>
+              <h2 id="h-who">Who We Are</h2>
+              <p class="privacy-intro">
                 BR Dental Clinic operates this website and patient portal to help you book visits,
                 view appointments, and access your dental records online.
                 Clinic contact details are on the <a href="about.html">About &amp; Contact</a> page.
               </p>
             </section>
 
-            <section class="privacy-block card" id="information-we-collect" aria-labelledby="h-collect">
-              <h2 id="h-collect">Information we collect</h2>
-              <ul class="privacy-list">
-                <li><strong>Account data</strong> — name, email address, and password (stored only as a secure hash).</li>
-                <li><strong>Contact details</strong> — phone number and optional emergency contact, address, and date of birth.</li>
-                <li><strong>Appointment data</strong> — dates, times, services, notes you or staff enter.</li>
-                <li><strong>Clinical records</strong> — treatment information created by your dentist (sensitive health data).</li>
-                <li><strong>Technical logs</strong> — limited server logs for security (failed sign-ins, rate limits). We do not log your password.</li>
-              </ul>
+            <section class="privacy-block" id="information-we-collect" aria-labelledby="h-collect">
+              <p class="privacy-section-label">Section 02</p>
+              <h2 id="h-collect">Information We Collect</h2>
+              <p class="privacy-intro">We only collect what we need to care for you and run the clinic:</p>
+              <div class="privacy-item-cards">
+                <div class="privacy-item-card">
+                  <h3>Account data</h3>
+                  <p>Name, email address, and password (stored only as a secure hash).</p>
+                </div>
+                <div class="privacy-item-card">
+                  <h3>Contact details</h3>
+                  <p>Phone number and optional emergency contact, address, and date of birth.</p>
+                </div>
+                <div class="privacy-item-card">
+                  <h3>Appointment data</h3>
+                  <p>Dates, times, services, and notes you or staff enter.</p>
+                </div>
+                <div class="privacy-item-card">
+                  <h3>Clinical records</h3>
+                  <p>Treatment information created by your dentist (sensitive health data).</p>
+                </div>
+                <div class="privacy-item-card">
+                  <h3>Technical logs</h3>
+                  <p>Limited server logs for security (failed sign-ins, rate limits). We do not log your password.</p>
+                </div>
+              </div>
             </section>
 
-            <section class="privacy-block card" id="how-we-use-it" aria-labelledby="h-use">
-              <h2 id="h-use">How we use it</h2>
-              <ul class="privacy-list">
-                <li>Provide sign-in, booking, and access to your own records.</li>
-                <li>Send appointment-related notifications and (if configured) password-reset emails.</li>
-                <li>Protect the service against abuse (rate limiting, admin IP allowlists).</li>
-                <li>Meet clinical and legal record-keeping duties.</li>
-              </ul>
+            <section class="privacy-block" id="how-we-use-it" aria-labelledby="h-use">
+              <p class="privacy-section-label">Section 03</p>
+              <h2 id="h-use">How We Use It</h2>
+              <p class="privacy-intro">Every piece of information has a clear purpose tied to serving you:</p>
+              <div class="privacy-item-cards">
+                <div class="privacy-item-card">
+                  <h3>Care &amp; booking</h3>
+                  <p>Provide sign-in, booking, and access to your own records.</p>
+                </div>
+                <div class="privacy-item-card">
+                  <h3>Notifications</h3>
+                  <p>Send appointment-related messages and (if configured) password-reset emails.</p>
+                </div>
+                <div class="privacy-item-card">
+                  <h3>Security</h3>
+                  <p>Protect the service against abuse (rate limiting, admin IP allowlists).</p>
+                </div>
+                <div class="privacy-item-card">
+                  <h3>Legal duties</h3>
+                  <p>Meet clinical and legal record-keeping requirements.</p>
+                </div>
+              </div>
             </section>
 
-            <section class="privacy-block card" id="who-can-see-it" aria-labelledby="h-see">
-              <h2 id="h-see">Who can see it</h2>
-              <ul class="privacy-list">
-                <li><strong>You</strong> — your own profile, appointments, and records after sign-in.</li>
-                <li><strong>Clinic staff</strong> — dentists and administrators only as needed to treat you and run the clinic.</li>
-                <li>We do <strong>not</strong> sell your personal or health information.</li>
-              </ul>
+            <section class="privacy-block" id="who-can-see-it" aria-labelledby="h-see">
+              <p class="privacy-section-label">Section 04</p>
+              <h2 id="h-see">Who Can See It</h2>
+              <div class="privacy-item-cards">
+                <div class="privacy-item-card">
+                  <h3>You</h3>
+                  <p>Your own profile, appointments, and records after sign-in.</p>
+                </div>
+                <div class="privacy-item-card">
+                  <h3>Clinic staff</h3>
+                  <p>Dentists and administrators only as needed to treat you and run the clinic.</p>
+                </div>
+                <div class="privacy-item-card">
+                  <h3>Never sold</h3>
+                  <p>We do <strong>not</strong> sell your personal or health information.</p>
+                </div>
+              </div>
             </section>
 
-            <section class="privacy-block card" id="how-we-protect-it" aria-labelledby="h-protect">
-              <h2 id="h-protect">How we protect it</h2>
-              <ul class="privacy-list">
-                <li>Passwords are hashed; sensitive fields are encrypted at rest where implemented.</li>
-                <li>Sessions expire quickly; HTTPS is required in production.</li>
-                <li>Access is limited by role (patient / dentist / administrator).</li>
-                <li>Database backups are stored outside public web access.</li>
-              </ul>
+            <section class="privacy-block" id="how-we-protect-it" aria-labelledby="h-protect">
+              <p class="privacy-section-label">Section 05</p>
+              <h2 id="h-protect">How We Protect It</h2>
+              <div class="privacy-item-cards">
+                <div class="privacy-item-card">
+                  <h3>Encryption &amp; hashing</h3>
+                  <p>Passwords are hashed; sensitive fields are encrypted at rest where implemented.</p>
+                </div>
+                <div class="privacy-item-card">
+                  <h3>Sessions &amp; HTTPS</h3>
+                  <p>Sessions expire quickly; HTTPS is required in production.</p>
+                </div>
+                <div class="privacy-item-card">
+                  <h3>Role-based access</h3>
+                  <p>Access is limited by role (patient / dentist / administrator).</p>
+                </div>
+                <div class="privacy-item-card">
+                  <h3>Secure backups</h3>
+                  <p>Database backups are stored outside public web access.</p>
+                </div>
+              </div>
             </section>
 
-            <section class="privacy-block card" id="your-choices" aria-labelledby="h-choices">
-              <h2 id="h-choices">Your choices</h2>
-              <ul class="privacy-list">
-                <li>You can review and update profile details in the patient portal settings.</li>
-                <li>You can change your password from settings.</li>
-                <li>For questions, corrections, or deletion requests allowed by law, contact the clinic using the details below.</li>
-              </ul>
+            <section class="privacy-block" id="your-choices" aria-labelledby="h-choices">
+              <p class="privacy-section-label">Section 06</p>
+              <h2 id="h-choices">Your Choices</h2>
+              <div class="privacy-item-cards">
+                <div class="privacy-item-card">
+                  <h3>Update your profile</h3>
+                  <p>Review and update profile details in the patient portal settings.</p>
+                </div>
+                <div class="privacy-item-card">
+                  <h3>Change your password</h3>
+                  <p>You can change your password from settings at any time.</p>
+                </div>
+                <div class="privacy-item-card">
+                  <h3>Questions &amp; requests</h3>
+                  <p>For questions, corrections, or deletion requests allowed by law, contact the clinic using the details in the sidebar or below.</p>
+                </div>
+              </div>
             </section>
 
-            <section class="privacy-block card" id="cookies-and-tracking" aria-labelledby="h-cookies">
-              <h2 id="h-cookies">Cookies and tracking</h2>
-              <p>
+            <section class="privacy-block" id="cookies-and-tracking" aria-labelledby="h-cookies">
+              <p class="privacy-section-label">Section 07</p>
+              <h2 id="h-cookies">Cookies and Tracking</h2>
+              <p class="privacy-intro">
                 This site uses a necessary session cookie to keep you signed in.
                 We do not use third-party advertising or analytics cookies today.
                 If that changes, we will update this page and obtain consent where required.
               </p>
             </section>
 
-            <section class="privacy-block card" id="changes" aria-labelledby="h-changes">
+            <section class="privacy-block" id="changes" aria-labelledby="h-changes">
+              <p class="privacy-section-label">Section 08</p>
               <h2 id="h-changes">Changes</h2>
-              <p>We may update this policy when the website or legal requirements change. The date at the top of this page will be revised.</p>
+              <p class="privacy-intro">We may update this policy when the website or legal requirements change. The date at the top of this page will be revised.</p>
             </section>
 
-            <section class="privacy-block card privacy-contact" id="contact" aria-labelledby="h-contact">
+            <section class="privacy-block privacy-contact" id="contact" aria-labelledby="h-contact">
+              <p class="privacy-section-label">Section 09</p>
               <h2 id="h-contact">Contact</h2>
-              <p class="privacy-contact-name">BR Dental Clinic</p>
-              <p>
-                73 Nyugan Road, Paliparan 1, Dasmari&ntilde;as City, Cavite<br>
-                Phone: <a href="tel:09066636112">09066636112</a>
+              <p class="privacy-contact-name" data-clinic="name">BR Dental Clinic</p>
+              <p class="privacy-intro">
+                <span data-clinic="address">73 Nyugan Road, Paliparan 1, Dasmari&ntilde;as City, Cavite</span><br>
+                Phone: <a data-clinic="phone-link" href="tel:09066636112">09066636112</a><br>
+                Hours: <span data-clinic="hours-days">Monday to Saturday</span>,
+                <span data-clinic="hours">8:00 AM - 5:00 PM</span>
               </p>
               <p class="privacy-contact-actions">
                 <a class="btn btn-outline btn-sm" href="about.html">About &amp; Contact</a>
@@ -153,6 +345,6 @@
     </div>
   </main>
   <footer class="site-footer" id="site-footer-slot"></footer>
-  <script type="module" src="scripts/privacy-page.js?v=1"></script>
+  <script type="module" src="scripts/privacy-page.js?v=3"></script>
 </body>
 </html>

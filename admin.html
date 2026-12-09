@@ -31,10 +31,19 @@
       <input type="text" id="admin-profile-name" readonly class="input-readonly">
     </div>
     <div class="form-group">
+      <label for="admin-profile-email">Email Address</label>
+      <input type="email" id="admin-profile-email" readonly class="input-readonly">
+    </div>
+    <div class="form-group">
       <label for="admin-profile-role">Role</label>
       <input type="text" id="admin-profile-role" readonly class="input-readonly">
     </div>
   </div>
+  <section class="card form-card-narrow mt-4" aria-labelledby="admin-profile-security-heading">
+    <h2 id="admin-profile-security-heading">Account Security</h2>
+    <p class="text-sub">Two-factor authentication is required for Super Admin sign-in. Manage recovery codes and authenticator settings from Settings.</p>
+    <button type="button" class="btn btn-outline" data-navigate="admin-settings">Open security settings</button>
+  </section>
   <div class="card form-card-narrow mt-4">
     <h2>Change Password</h2>
     <form id="admin-pass-change-form" class="mt-3">
@@ -341,7 +350,7 @@
                     <th>Treatment Provided</th>
                     <th>Contact Number</th>
                     <th>Attending Doctor</th>
-                    <th>Actions</th>
+                    <th>Status &amp; Actions</th>
                   </tr>
                 </thead>
                 <tbody id="admin-records-tbody">
@@ -680,6 +689,6 @@
   <script type="module" src="scripts/api.js?v=9"></script>
   <script type="module" src="scripts/modal.js?v=11"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
-  <script type="module" src="scripts/portal.js?v=80"></script>
+  <script type="module" src="scripts/portal.js?v=81"></script>
 </body>
 </html>

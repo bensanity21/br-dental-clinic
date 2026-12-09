@@ -129,8 +129,8 @@ export async function renderAdminRecords() {
         '<td>' + escapeHtml(r.dentist_name || '') + '</td>' +
         '<td class="record-actions-cell">' +
           (r.status === 'Completed'
-            ? '<span class="record-completed" role="status" aria-label="Completed" title="Completed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg></span>'
-            : '<button type="button" class="icon-action-button icon-action-success" data-record-action="complete" data-record-id="' + Number(r.id) + '" aria-label="Mark record complete" title="Mark complete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg></button>') +
+            ? '<span class="status-tag status-completed" role="status">Completed</span>'
+            : '<button type="button" class="icon-action-button icon-action-success" data-record-action="complete" data-record-id="' + Number(r.id) + '" aria-label="Mark record #' + Number(r.id) + ' complete" title="Mark complete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg></button>') +
           '<button type="button" class="icon-action-button icon-action-danger" data-record-action="archive" data-record-id="' + Number(r.id) + '" aria-label="Archive dental record" title="Move to archive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-.9 14H5.9L5 6m4 4v6m6-6v6"></path></svg></button>' +
         '</td>' +
         '</tr>';
@@ -401,5 +401,55 @@ export function initRecords(context) {
     if (id > 0 && typeof recordsHost.showPatientProfile === 'function') {
       recordsHost.showPatientProfile(id);
     }
+  });
+  tbody?.addEventListener('click', async (event) => {
+    const button = event.target.closest('button[data-record-action][data-record-id]');
+    if (!button) return;
+    const id = Number(button.getAttribute('data-record-id'));
+    const action = button.getAttribute('data-record-action');
+    if (!id || !['complete', 'archive'].includes(action)) return;
+
+    if (action === 'complete') {
+      const confirmed = await confirmModal({ title: 'Complete Clinical Record', message: 'Mark this clinical record as complete?' });
+      if (!confirmed) return;
+      button.disabled = true;
+      let result;
+      try {
+        result = await api.patch('records/status.php', { id, status: 'Completed' });
+      } catch (error) {
+        console.error('Clinical record completion failed:', error);
+        showToast('Could not complete this record. Please try again.', 'error');
+        button.disabled = false;
+        return;
+      }
+      if (!result.success) {
+        showToast(result.message || 'Could not complete this record.', 'error');
+        button.disabled = false;
+        return;
+      }
+      showToast('Clinical record marked complete.');
+      renderAdminRecords().catch((error) => console.error('Clinical record list refresh failed:', error));
+      return;
+    }
+
+    const confirmed = await confirmModal({ title: 'Archive Dental Record', message: 'Move this clinical record to the archive? You can restore it later.', danger: true });
+    if (!confirmed) return;
+    button.disabled = true;
+    let result;
+    try {
+      result = await api.del('users/delete.php', { id, table: 'dental_records' });
+    } catch (error) {
+      console.error('Clinical record archive failed:', error);
+      showToast('Could not archive this record. Please try again.', 'error');
+      button.disabled = false;
+      return;
+    }
+    if (!result.success) {
+      showToast(result.message || 'Could not archive this record.', 'error');
+      button.disabled = false;
+      return;
+    }
+    showToast('Clinical record moved to archive.');
+    renderAdminRecords().catch((error) => console.error('Clinical record list refresh failed:', error));
   });
 }

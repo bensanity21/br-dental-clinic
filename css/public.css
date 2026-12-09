@@ -67,6 +67,7 @@
 .site-card:hover { border-color: var(--teal); box-shadow: var(--shadow-sm); }
 .site-card h3 { margin: 0 0 0.4rem; font-size: 1rem; }
 .site-card p { margin: 0; color: var(--text-muted); line-height: 1.55; font-size: 0.92rem; }
+.site-card .about-booking-action { margin-top: 1.25rem; }
 .site-card-icon {
   display: grid;
   place-items: center;

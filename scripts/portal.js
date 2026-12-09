@@ -11,7 +11,7 @@ import { escapeHtml } from './escape.js';
 import { renderReport, initReports } from './modules/reports.js?v=2';
 import { renderActivityLog, initActivityLog } from './modules/activity.js?v=2';
 import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=4';
-import { renderAdminRecords, initRecords } from './modules/records.js?v=7';
+import { renderAdminRecords, initRecords } from './modules/records.js?v=8';
 import { renderAdminDentists, initAvailability } from './modules/availability.js?v=4';
 import {
   renderPatientProfile, renderPatientSettings, initProfile,
@@ -413,9 +413,13 @@ function renderRoleBasedNav() {
   const fullName = currentUser.full_name || '';
   const pName = document.getElementById('profile-fullname');
   const aName = document.getElementById('admin-profile-name');
+  const aEmail = document.getElementById('admin-profile-email');
+  const aRole = document.getElementById('admin-profile-role');
   const pEmail = document.getElementById('profile-email');
   if (pName) pName.value = fullName;
   if (aName) aName.value = fullName;
+  if (aEmail) aEmail.value = currentUser.email || '';
+  if (aRole) aRole.value = currentUser.role === 'super-admin' ? 'Super Admin' : (currentUser.role || '');
   if (pEmail) pEmail.value = currentUser.email || '';
 }
 
@@ -1115,27 +1119,6 @@ function bindEvents() {
       }
     });
   }
-  if (el.adminRecordsTbody) el.adminRecordsTbody.addEventListener('click', async (event) => {
-    const button = event.target.closest('button[data-record-action][data-record-id]');
-    if (!button) return;
-    const id = Number(button.getAttribute('data-record-id'));
-    const action = button.getAttribute('data-record-action');
-    if (action === 'complete') {
-      const confirmed = await confirmModal({ title: 'Complete Clinical Record', message: 'Mark this clinical record as complete?' });
-      if (!confirmed) return;
-      const result = await api.patch('records/status.php', { id, status: 'Completed' });
-      if (!result.success) { showToast(result.message || 'Could not complete this record.', 'error'); return; }
-      showToast('Clinical record marked complete.');
-      await renderAdminRecords();
-    } else if (action === 'archive') {
-      const confirmed = await confirmModal({ title: 'Archive Clinical Record', message: 'Move this clinical record to the archive? You can restore it later.', danger: true });
-      if (!confirmed) return;
-      const result = await api.del('users/delete.php', { id, table: 'dental_records' });
-      if (!result.success) { showToast(result.message || 'Could not archive this record.', 'error'); return; }
-      showToast('Clinical record moved to archive.');
-      await renderAdminRecords();
-    }
-  });
   // Archive buttons are wired by modules/users.js.
   initUsers({
     onRestored: async () => {

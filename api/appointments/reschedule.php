@@ -10,7 +10,7 @@ require_once '../../includes/notifications.php';
 require_once '../../includes/appointment_email.php';
 
 requireLogin();
-requireRole(['patient']);
+requireRole(['patient', 'super-admin', 'secretary']);
 $user = currentUser();
 
 $data = json_decode(file_get_contents('php://input'), true);
@@ -39,7 +39,7 @@ $stmt = $pdo->prepare('SELECT patient_id, service_id, dentist_id FROM appointmen
 $stmt->execute([$appointmentId]);
 $initial = $stmt->fetch();
 if (!$initial) respondError('Appointment not found.', null, 404);
-if ((int)$initial['patient_id'] !== (int)$user['id']) {
+if ($user['role'] === 'patient' && (int)$initial['patient_id'] !== (int)$user['id']) {
     respondError('Appointment not found.', null, 404);
 }
 
@@ -68,7 +68,7 @@ try {
 
     // Schedule/day-off updates use this dentist-row lock too, so the checks
     // below see the committed availability that governs this reschedule.
-    $stmt = $pdo->prepare('SELECT id, patient_id, service_id, dentist_id, appointment_date, time_slot, status
+    $stmt = $pdo->prepare('SELECT id, patient_id, service_id, dentist_id, appointment_date, time_slot, visit_type, status
         FROM appointments WHERE id = ? FOR UPDATE');
     $stmt->execute([$appointmentId]);
     $apt = $stmt->fetch();
@@ -76,7 +76,7 @@ try {
         $pdo->rollBack();
         respondError('Appointment not found.', null, 404);
     }
-    if ((int)$apt['patient_id'] !== (int)$user['id']) {
+    if ($user['role'] === 'patient' && (int)$apt['patient_id'] !== (int)$user['id']) {
         $pdo->rollBack();
         respondError('Appointment not found.', null, 404);
     }
@@ -123,10 +123,16 @@ try {
         respondError('This time overlaps another appointment. Please choose another time.', null, 409);
     }
 
-    $stmt = $pdo->prepare("UPDATE appointments
-        SET appointment_date = ?, time_slot = ?, status = 'Pending'
-        WHERE id = ? AND patient_id = ? AND status IN ('Pending','Approved')");
-    $stmt->execute([$dateString, $timeSlot, $appointmentId, (int)$user['id']]);
+    $newStatus = $user['role'] === 'patient' ? 'Pending' : 'Approved';
+    if ($user['role'] === 'patient') {
+        $stmt = $pdo->prepare("UPDATE appointments SET appointment_date = ?, time_slot = ?, status = 'Pending'
+            WHERE id = ? AND patient_id = ? AND status IN ('Pending','Approved')");
+        $stmt->execute([$dateString, $timeSlot, $appointmentId, (int)$user['id']]);
+    } else {
+        $stmt = $pdo->prepare("UPDATE appointments SET appointment_date = ?, time_slot = ?, status = 'Approved'
+            WHERE id = ? AND status IN ('Pending','Approved')");
+        $stmt->execute([$dateString, $timeSlot, $appointmentId]);
+    }
     if ($stmt->rowCount() !== 1) {
         $pdo->rollBack();
         respondError('This appointment was updated by another request. Refresh and try again.', null, 409);
@@ -156,7 +162,7 @@ try {
 
 // Email the patient about the new pending time (and alert the clinic).
 try {
-    $meta = $pdo->prepare("SELECT u.email, u.full_name, s.service_name, d.full_name AS dentist_name
+    $meta = $pdo->prepare("SELECT u.email, u.full_name, s.service_name, d.full_name AS dentist_name, a.visit_type
         FROM appointments a
         LEFT JOIN users u ON u.id = a.patient_id
         LEFT JOIN services s ON s.id = a.service_id
@@ -165,18 +171,32 @@ try {
     $meta->execute([$appointmentId]);
     $row = $meta->fetch() ?: [];
     $patientEmail = (string)($row['email'] ?? '');
+    $followupMail = $pdo->prepare('SELECT id FROM appointment_followup_notifications WHERE appointment_id = ?');
+    $followupMail->execute([$appointmentId]);
+    $isFollowup = (bool)$followupMail->fetchColumn();
     if ($patientEmail !== '') {
-        trySendAppointmentEmail($patientEmail, [
-            'event' => 'rescheduled_pending',
+        $mailContext = [
+            'event' => $newStatus === 'Pending' ? 'rescheduled_pending' : 'rescheduled',
             'patient_name' => (string)($row['full_name'] ?? $user['full_name'] ?? ''),
             'appointment_id' => $appointmentId,
             'date' => $dateString,
             'time' => $timeSlot,
             'service' => (string)($row['service_name'] ?? ''),
             'dentist' => (string)($row['dentist_name'] ?? ''),
+            'visit_type' => (string)($row['visit_type'] ?? ''),
             'old_date' => $oldDate,
             'old_time' => $oldTime,
-        ], 'patient-reschedule');
+        ];
+        if ($isFollowup) {
+            $delivery = sendAppointmentEmail($patientEmail, $mailContext);
+            $pdo->prepare('UPDATE appointment_followup_notifications SET email_status = ?, attempted_at = NOW(), delivered_at = ? WHERE appointment_id = ?')
+                ->execute([$delivery, $delivery === 'sent' ? date('Y-m-d H:i:s') : null, $appointmentId]);
+        } else {
+            trySendAppointmentEmail($patientEmail, $mailContext, 'patient-reschedule');
+        }
+    } elseif ($isFollowup) {
+        $pdo->prepare("UPDATE appointment_followup_notifications SET email_status = 'skipped', attempted_at = NOW(), delivered_at = NULL WHERE appointment_id = ?")
+            ->execute([$appointmentId]);
     }
 
     $clinicTo = brClinicAlertEmail();
@@ -191,6 +211,7 @@ try {
             'time' => $timeSlot,
             'service' => (string)($row['service_name'] ?? ''),
             'dentist' => (string)($row['dentist_name'] ?? ''),
+            'visit_type' => (string)($row['visit_type'] ?? ''),
             'old_date' => $oldDate,
             'old_time' => $oldTime,
         ], 'clinic-reschedule-alert');
@@ -206,7 +227,7 @@ logActivity(
     'appointments',
     $appointmentId,
     "Appointment #$appointmentId was rescheduled.",
-    ['status' => 'Pending']
+    ['status' => $newStatus]
 );
 
-respondSuccess('Appointment rescheduled', ['id' => $appointmentId, 'appointment_date' => $dateString, 'time_slot' => $timeSlot, 'status' => 'Pending']);
+respondSuccess('Appointment rescheduled', ['id' => $appointmentId, 'appointment_date' => $dateString, 'time_slot' => $timeSlot, 'status' => $newStatus]);

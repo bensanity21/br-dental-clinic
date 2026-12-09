@@ -34,7 +34,7 @@ function runEmailVerifyUxTests(TestRunner $t): void
     if (defined('APP_BASE_URL') && APP_BASE_URL !== '') {
         require_once testProjectRoot() . '/includes/email_verification.php';
         $link = emailVerificationLink(str_repeat('a', 64));
-        $t->ok(str_contains($link, '/verify-email.html#token='), 'verification link uses token fragment');
+        $t->ok(str_contains($link, '/verify-email#token='), 'verification link uses the clean route and token fragment');
         $t->ok(str_starts_with($link, APP_BASE_URL), 'verification link starts with APP_BASE_URL');
     } else {
         // CLI without HTTP host: derivation path is still unit-tested above.

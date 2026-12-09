@@ -7,7 +7,7 @@ require_once '../../includes/reports.php';
 require_once '../../includes/simple_pdf.php';
 
 requireLogin();
-requireRole(['super-admin']);
+requireRole(['super-admin', 'secretary']);
 $from = $_GET['from'] ?? date('Y-m-01');
 $to = $_GET['to'] ?? date('Y-m-d');
 $type = $_GET['type'] ?? 'appointments';

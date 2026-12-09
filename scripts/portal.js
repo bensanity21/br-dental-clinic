@@ -2,35 +2,46 @@
 // Replaces localStorage demo state with real backend database calls.
 // All mutations require confirmModal + go through API endpoints (PDO, prepared statements).
 
-import { api, setCsrfToken } from './api.js?v=9';
-import { confirmModal, openModal, closeModal } from './modal.js?v=11';
+import { api, setCsrfToken } from './api.js?v=12';
+import { confirmModal, openModal, closeModal } from './modal.js?v=12';
 import { bindPatientAppointmentActions } from './patient-appointment-actions.js?v=1';
 import { showToast } from './toast.js';
 import { setLanguage, t } from './i18n.js?v=6';
 import { escapeHtml } from './escape.js';
 import { renderReport, initReports } from './modules/reports.js?v=2';
 import { renderActivityLog, initActivityLog } from './modules/activity.js?v=2';
-import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=4';
-import { renderAdminRecords, initRecords } from './modules/records.js?v=8';
+import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=5';
+import { renderAdminRecords, initRecords } from './modules/records.js?v=12';
 import { renderAdminDentists, initAvailability } from './modules/availability.js?v=4';
 import {
   renderPatientProfile, renderPatientSettings, initProfile,
   profileFormIsDirty, resetProfileEdit,
-} from './modules/profile.js?v=4';
+} from './modules/profile.js?v=5';
 import { createNotifications } from './modules/notifications.js?v=2';
 import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=1';
 import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=3';
-import { createAppointments } from './modules/appointments.js?v=3';
-import { createBooking } from './modules/booking.js?v=3';
-import { createServices } from './modules/services.js?v=4';
-import { createDentists } from './modules/dentists.js?v=3';
-import { createDashboard } from './modules/dashboard.js?v=2';
-import { renderFollowUps, initFollowUps } from './modules/followups.js?v=2';
+import { createAppointments } from './modules/appointments.js?v=8';
+import { createBooking } from './modules/booking.js?v=7';
+import { createServices } from './modules/services.js?v=6';
+import { createDentists } from './modules/dentists.js?v=4';
+import { createDashboard } from './modules/dashboard.js?v=4';
+import { renderFollowUps, initFollowUps } from './modules/followups.js?v=4';
+import { renderTransactions, initTransactions } from './modules/transactions.js?v=3';
 import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=3';
 import { applyAppearance } from './appearance.js?v=1';
 
 let currentUser = null;
 let role = '';
+
+function paintNoShowWarning(strikeValue) {
+  const count = Number(strikeValue) || 0;
+  const warning = document.getElementById('patient-no-show-warning');
+  warning?.classList.toggle('hidden', role !== 'patient' || count < 1);
+  const copy = warning?.querySelector('[data-no-show-warning-copy]');
+  if (copy) copy.textContent = count === 1
+    ? 'Your account has one active no-show warning. If this is incorrect or you need help, contact the clinic.'
+    : 'Your account has ' + count + ' active no-show strikes. Contact the clinic if you need a review or appeal.';
+}
 
 // Login roles are only patient and super-admin. Clinic dentists are directory
 // rows managed from the admin Availability page — there is no doctor portal.
@@ -44,6 +55,7 @@ async function loadSession() {
   setCsrfToken(res.data.csrf_token);
   currentUser = res.data.user;
   role = currentUser.role;
+  paintNoShowWarning(currentUser.active_no_show_strikes);
   dentistInfo = res.data.dentist || null;
   if (role === 'patient') {
     const [languageRes, appearanceRes] = await Promise.all([
@@ -144,17 +156,25 @@ function startNotificationPolling() {
   appointmentsApi.startPatientAppointmentPolling();
 }
 
+document.addEventListener('brdentalclinic:notifications-updated', async () => {
+  if (role !== 'patient') return;
+  const response = await api.get('auth/me.php');
+  if (!response.success) return;
+  currentUser = response.data.user;
+  paintNoShowWarning(currentUser.active_no_show_strikes);
+});
+
 async function initApp() {
   try {
     const ok = await loadSession();
        if (!ok) {
       // Session invalid or expired -> redirect to login
-      window.location.replace(new URL('./login.html', document.baseURI).href);
+      window.location.replace(new URL('./login', document.baseURI).href);
       return;
     }
     const onPatientPage = Boolean(document.getElementById('view-patient-home'));
     if (onPatientPage !== (role === 'patient')) {
-      window.location.replace(new URL(role === 'patient' ? './user.html' : './admin.html', document.baseURI).href);
+      window.location.replace(new URL(role === 'patient' ? './patient' : './admin', document.baseURI).href);
       return;
     }
 
@@ -168,11 +188,20 @@ async function initApp() {
     await renderDashboardIfRoleAdminOrDoctor();
     refreshSidebarBadges();
     const activeView = document.querySelector('.page-view.active');
-    const requestedView = location.hash.startsWith('#view-') ? location.hash.slice(6) : '';
+    const completePendingBooking = new URLSearchParams(location.search).get('complete_booking') === '1';
+    const requestedView = requestedPortalView();
     const requestedElement = requestedView ? document.getElementById('view-' + requestedView) : null;
-    if (requestedElement && ((role === 'patient' && requestedView.startsWith('patient-')) || (role !== 'patient' && requestedView.startsWith('admin-')))) {
-          await switchView(requestedView, { push: false });
-    } else if (activeView) await switchView(activeView.id.replace('view-', ''), { push: false });
+    const secretaryAllowedViews = ['admin-appointments', 'admin-patients', 'admin-records', 'admin-followups', 'admin-activity', 'admin-transactions', 'admin-reports', 'admin-profile', 'admin-settings'];
+    const allowedRequestedView = requestedElement && (role === 'patient'
+      ? requestedView.startsWith('patient-')
+      : role === 'secretary' ? secretaryAllowedViews.includes(requestedView) : requestedView.startsWith('admin-'));
+    if (allowedRequestedView) {
+      await switchView(requestedView, { push: false });
+    } else if (role === 'secretary') await switchView('admin-appointments', { push: false });
+    else if (activeView) await switchView(activeView.id.replace('view-', ''), { push: false });
+    if (role === 'patient' && completePendingBooking && requestedView === 'patient-book') {
+      await bookingApi.completePendingGuestBooking();
+    }
   } catch (err) {
     console.error('Init error:', err);
     showToast('Application failed to load. Please refresh and try again.', 'error');
@@ -189,10 +218,12 @@ function renderNavigation() {
   const navbarSlot = document.getElementById('navbar-slot');
   if (!sidebarSlot || !navbarSlot) return;
 
-  const isAdmin = role === 'super-admin';
-  // Patients get the patient shell; Super Admin gets the staff shell.
+  const isSuperAdmin = role === 'super-admin';
+  const isSecretary = role === 'secretary';
+  const isAdmin = isSuperAdmin || isSecretary;
+  // Patients get the patient shell; clinic staff share the staff shell.
   const isStaffShell = isAdmin;
-  const canManageAvailability = isAdmin;
+  const canManageAvailability = isSuperAdmin;
   const searchPlaceholder = isAdmin
     ? 'Search appointments, patients, services…'
     : 'Search my appointments, services, dentists…';
@@ -272,16 +303,18 @@ ${navItem('admin-appointments', 'Appointments', ICONS.calendar, { badge: badgeSp
 ${navItem('admin-patients', 'Patients', ICONS.patients)}
 ${navItem('admin-records', 'Clinical Records', ICONS.clipboardPulse)}
 ${navItem('admin-followups', 'Follow-ups', ICONS.checkCircle, { badge: badgeSpan('nav-badge-followups-due', 'Follow-ups due today') })}
+${navItem('admin-transactions', 'Transactions', ICONS.briefcase)}
+${isSecretary ? navItem('admin-activity', 'Activity Log', ICONS.activity) : ''}
           </ul>
         </div>
-        <div class="nav-group">
+        ${isSuperAdmin ? `<div class="nav-group">
           <p class="nav-section-label" id="nav-section-setup">Clinic Setup</p>
           <ul aria-labelledby="nav-section-setup">
 ${navItem('admin-services', 'Services', ICONS.briefcase)}
 ${canManageAvailability ? navItem('admin-dentists', 'Dentist Schedules', ICONS.clockCalendar) : ''}
           </ul>
-        </div>
-        ${isAdmin ? `
+        </div>` : ''}
+        ${isSuperAdmin ? `
         <div class="nav-group">
           <p class="nav-section-label" id="nav-section-system">System &amp; Audit</p>
           <ul aria-labelledby="nav-section-system">
@@ -302,7 +335,7 @@ ${navItem('admin-activity', 'Activity Log', ICONS.activity)}
   sidebarSlot.innerHTML = `
     <aside class="sidebar" id="app-sidebar" aria-label="Clinic navigation">
       <div class="sidebar-header">
-        <a class="clinic-brand" href="index.html" aria-label="BR Dental Clinic home">
+        <a class="clinic-brand" href="./" aria-label="BR Dental Clinic home">
           <img class="brand-mark" src="brand-icon.png" alt="" width="32" height="32">
           <span class="brand-name">BR Dental Clinic</span>
         </a>
@@ -367,7 +400,7 @@ ${navItem('admin-activity', 'Activity Log', ICONS.activity)}
           <div id="profile-dropdown-panel" class="dropdown-panel dropdown-right profile-dropdown-card hidden" role="region" aria-label="Account options" aria-hidden="true">
             <div class="profile-dropdown-heading">
               <span class="profile-dropdown-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20c.4-3.5 2.7-5.5 7-5.5s6.6 2 7 5.5"></path></svg></span>
-              <span class="profile-dropdown-identity"><strong>${escapeHtml(fullName)}</strong><span>${isAdmin ? 'Super Admin' : 'Patient'}</span></span>
+              <span class="profile-dropdown-identity"><strong>${escapeHtml(fullName)}</strong><span>${role === 'super-admin' ? 'Super Admin' : role === 'secretary' ? 'Secretary' : 'Patient'}</span></span>
             </div>
             <a href="#" class="profile-dropdown-item" data-view-target="profile"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c.5-4.2 3.2-6.5 8-6.5s7.5 2.3 8 6.5"></path></svg><span>View Profile</span></a>
             ${isAdmin ? '<a href="#" class="profile-dropdown-item" data-view-target="settings"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.7.35l-.06.05h-3.4l-.04-.08a1.7 1.7 0 0 0-1.45-1.03l-.08-.01-1.7-2.94.05-.07a1.7 1.7 0 0 0-.18-1.76L9.4 14v-4l.06-.05a1.7 1.7 0 0 0 .18-1.76l-.05-.07 1.7-2.94.08-.01a1.7 1.7 0 0 1 1.45-1.03l.04-.08h3.4l.06.05a1.7 1.7 0 0 0 1.7.35l.08-.02 1.7 2.94-.06.06A1.7 1.7 0 0 0 19.4 9l.06.05v4z"></path></svg><span>Settings</span></a>' : ''}
@@ -394,16 +427,30 @@ ${navItem('admin-activity', 'Activity Log', ICONS.activity)}
 }
 
 function renderRoleBasedNav() {
-  const isAdmin = role === 'super-admin';
+  const isAdmin = role === 'super-admin' || role === 'secretary';
+  const secretaryAllowed = ['admin-appointments', 'admin-patients', 'admin-records', 'admin-followups', 'admin-activity', 'admin-transactions', 'admin-reports', 'admin-profile', 'admin-settings'];
   document.querySelectorAll('.nav-link').forEach((link) => {
     const view = link.getAttribute('data-view') || '';
     const li = link.closest('li');
     if (!li) return;
     const isAdminOnly = view.startsWith('admin-');
     if (isAdminOnly && !isAdmin) li.style.display = 'none';
+    else if (role === 'secretary' && !secretaryAllowed.includes(view)) li.style.display = 'none';
     else if (!isAdminOnly && isAdmin && view.startsWith('patient-')) li.style.display = 'none';
     else li.style.display = '';
   });
+  if (role === 'patient') document.querySelector('[data-view-target="settings"]')?.remove();
+  const profileDescription = document.querySelector('#view-admin-profile .page-header p');
+  if (profileDescription && role === 'secretary') profileDescription.textContent = 'Your Secretary account details.';
+  const profileSecurityCopy = document.querySelector('#view-admin-profile [aria-labelledby="admin-profile-security-heading"] .text-sub');
+  if (profileSecurityCopy && role === 'secretary') profileSecurityCopy.textContent = 'Two-factor authentication is required for your Secretary sign-in. Manage your recovery codes and authenticator settings from Settings.';
+  const settingsDescription = document.querySelector('#view-admin-settings .page-header p');
+  if (settingsDescription && role === 'secretary') settingsDescription.textContent = 'Manage your account security settings.';
+  document.querySelectorAll('#view-admin-settings .secretary-hidden-setting').forEach((section) => {
+    section.hidden = role === 'secretary';
+  });
+  const adminRecoveryHelp = document.getElementById('mfa-admin-recovery-help');
+  if (adminRecoveryHelp) adminRecoveryHelp.hidden = role === 'secretary';
   // Hide a section header when every item inside its group is hidden.
   document.querySelectorAll('.nav-group').forEach((group) => {
     const items = group.querySelectorAll('li');
@@ -419,7 +466,7 @@ function renderRoleBasedNav() {
   if (pName) pName.value = fullName;
   if (aName) aName.value = fullName;
   if (aEmail) aEmail.value = currentUser.email || '';
-  if (aRole) aRole.value = currentUser.role === 'super-admin' ? 'Super Admin' : (currentUser.role || '');
+  if (aRole) aRole.value = currentUser.role === 'super-admin' ? 'Super Admin' : currentUser.role === 'secretary' ? 'Secretary' : (currentUser.role || '');
   if (pEmail) pEmail.value = currentUser.email || '';
 }
 
@@ -458,10 +505,34 @@ async function refreshSidebarBadges() {
   } catch { /* badges are non-critical */ }
 }
 
+function requestedPortalView() {
+  const prefix = role === 'patient' ? 'patient-' : 'admin-';
+  const queryView = new URLSearchParams(location.search).get('view') || '';
+  const legacyHash = location.hash.startsWith('#view-') ? location.hash.slice(6) : '';
+  const value = queryView || legacyHash;
+  if (!value) return '';
+  return value.startsWith(prefix) ? value : prefix + value;
+}
+
+function portalViewUrl(viewId) {
+  const prefix = role === 'patient' ? 'patient-' : 'admin-';
+  const defaultView = role === 'patient' ? 'patient-home' : 'admin-dashboard';
+  const url = new URL(location.href);
+  url.hash = '';
+  url.search = '';
+  if (viewId !== defaultView && viewId.startsWith(prefix)) {
+    url.searchParams.set('view', viewId.slice(prefix.length));
+  }
+  return url.pathname + url.search;
+}
+
 async function switchView(targetViewId, { push = true, appointmentSeed = null } = {}) {
   const targetView = document.getElementById('view-' + targetViewId);
   if (!targetView) { showToast('This page is not available yet.', 'error'); return; }
-  if ((role === 'patient' && !targetViewId.startsWith('patient-')) || (role !== 'patient' && !targetViewId.startsWith('admin-'))) {
+  const secretaryAllowed = ['admin-appointments', 'admin-patients', 'admin-records', 'admin-followups', 'admin-activity', 'admin-transactions', 'admin-reports', 'admin-profile', 'admin-settings'];
+  if ((role === 'patient' && !targetViewId.startsWith('patient-'))
+      || (role !== 'patient' && !targetViewId.startsWith('admin-'))
+      || (role === 'secretary' && !secretaryAllowed.includes(targetViewId))) {
     showToast('This page is not available for your account.', 'error');
     return;
   }
@@ -477,7 +548,10 @@ async function switchView(targetViewId, { push = true, appointmentSeed = null } 
     l.removeAttribute('aria-current');
   });
   targetView.classList.add('active');
-  if (location.hash !== '#view-' + targetViewId) history[push ? 'pushState' : 'replaceState'](null, '', '#view-' + targetViewId);
+  const nextUrl = portalViewUrl(targetViewId);
+  if (location.pathname + location.search + location.hash !== nextUrl) {
+    history[push ? 'pushState' : 'replaceState'](null, '', nextUrl);
+  }
   // Patient: Settings lives in the sidebar; Profile stays in the account dropdown only.
   const navLink = document.querySelector('.nav-link[data-view="' + targetViewId + '"]');
   if (navLink) {
@@ -518,6 +592,7 @@ async function switchView(targetViewId, { push = true, appointmentSeed = null } 
     case 'admin-users': await renderAdminUsers(); break;
     case 'admin-reports': await renderAdminReports(); break;
     case 'admin-activity': await renderActivityLog(); break;
+    case 'admin-transactions': await renderTransactions(); break;
   }
 
   // Contextual page guide for the active view (admin or patient).
@@ -559,6 +634,10 @@ async function renderAdminReports() {
 }
 
 async function renderAdminSettings() {
+  if (role === 'secretary') {
+    await loadMfaRecoveryStatus();
+    return;
+  }
   const [clinicRes, scheduleRes] = await Promise.all([
     api.get('settings/clinic.php'),
     api.get('schedules/clinic.php'),
@@ -581,7 +660,7 @@ async function renderAdminSettings() {
   await loadMfaRecoveryStatus();
 }
 
-/** Super-admin: show remaining MFA recovery codes and wire regenerate. */
+/** Staff: show remaining MFA recovery codes and wire regenerate. */
 async function loadMfaRecoveryStatus({ keepCodes = false } = {}) {
   const statusEl = document.getElementById('mfa-recovery-status');
   const panel = document.getElementById('mfa-recovery-codes-panel');
@@ -722,6 +801,7 @@ function bindEvents() {
   // Reports buttons are wired by modules/reports.js.
   initReports();
   initFollowUps();
+  initTransactions({ getRole: () => role });
   initPageGuides();
   // Live sidebar pills (Pending / due-today follow-ups) after CRM mutations.
   document.addEventListener('nav-badges-refresh', () => { refreshSidebarBadges(); });
@@ -858,18 +938,22 @@ function bindEvents() {
   document.querySelectorAll('[data-navigate]').forEach((button) => {
     button.addEventListener('click', () => switchView(button.getAttribute('data-navigate')));
   });
-  document.addEventListener('click', (event) => {
+  document.addEventListener('click', async (event) => {
     const routeLink = event.target.closest('[data-portal-route]');
     if (!routeLink) return;
     event.preventDefault();
-    switchView(routeLink.getAttribute('data-portal-route'));
+    await switchView(routeLink.getAttribute('data-portal-route'));
+    const dentistId = routeLink.getAttribute('data-book-dentist-id');
+    if (dentistId && !dentistsApi.selectDentistForBooking(dentistId)) {
+      showToast('That dentist is no longer available. Please choose another dentist.', 'error');
+    }
   });
   document.querySelectorAll('.btn-logout-action').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const confirmed = await confirmModal({ title: 'Log Out', message: 'Are you sure you want to log out?', danger: true });
       if (!confirmed) return;
       await api.post('auth/logout.php');
-      window.location.replace(new URL('./login.html', document.baseURI).href);
+      window.location.replace(new URL('./login', document.baseURI).href);
     });
   });
   if (btnProfileToggle) btnProfileToggle.addEventListener('click', (e) => {
@@ -1101,7 +1185,11 @@ function bindEvents() {
           showToast(res.message || 'Failed to update.', 'error');
           return;
         }
-        showToast(newStatus === 'No-show' ? 'Appointment marked as no-show.' : 'Appointment ' + newStatus.toLowerCase() + '.');
+        const statusMessage = newStatus === 'No-show' ? 'Appointment marked as no-show.' : 'Appointment ' + newStatus.toLowerCase() + '.';
+        showToast(newStatus === 'Approved'
+          ? statusMessage + (res.data?.email_status === 'queued' ? ' Patient Gmail notification queued; delivery is not yet confirmed.' : res.data?.email_status === 'no-address' ? ' No patient email address is available for notification.' : ' Patient email notification is not configured, so no email was sent.')
+          : statusMessage,
+          newStatus === 'Approved' && res.data?.email_status === 'not-configured' ? 'error' : 'success');
         // The status is already saved. Refresh only the visible appointment
         // list and notification badge in the background; a later view entry
         // refreshes dashboards and records on demand.
@@ -1206,12 +1294,12 @@ initApp();
 
 // Back/Forward between portal views
 window.addEventListener('popstate', async () => {
-  const id = location.hash.startsWith('#view-') ? location.hash.slice(6) : '';
+  const id = requestedPortalView() || (role === 'patient' ? 'patient-home' : role === 'secretary' ? 'admin-appointments' : 'admin-dashboard');
   const current = document.querySelector('.page-view.active')?.id.replace('view-', '');
   if (!id || id === current || !document.getElementById('view-' + id)) return;
   await switchView(id, { push: false });
   const now = document.querySelector('.page-view.active')?.id.replace('view-', '');
-  if (now && now !== id) history.replaceState(null, '', '#view-' + now);
+  if (now && now !== id) history.replaceState(null, '', portalViewUrl(now));
 });
 
 // Page restored from the back/forward cache: hide stale data and re-check the session
@@ -1223,10 +1311,10 @@ window.addEventListener('pageshow', async (event) => {
     setCsrfToken(res.data.csrf_token);
     document.documentElement.style.visibility = '';
   } else {
-    window.location.replace(new URL('./login.html', document.baseURI).href);
+    window.location.replace(new URL('./login', document.baseURI).href);
   }
 });
 
 // Load clinic details for the public-facing blocks on the patient pages.
-import { loadClinicInfo } from './clinic-info.js?v=2';
+import { loadClinicInfo } from './clinic-info.js?v=3';
 loadClinicInfo();

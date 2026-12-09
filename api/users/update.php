@@ -54,12 +54,29 @@ try {
     }
 
     // There is exactly one Super Admin (created by the seed SQL); this endpoint never touches it.
-    $stmt = $pdo->prepare('SELECT role FROM users WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT role, suspended_at FROM users WHERE id = ?');
     $stmt->execute([$id]);
     $target = $stmt->fetch();
     if (!$target) { respondError('User not found.', null, 404); }
     if ($target['role'] === 'super-admin') {
         respondError('The Super Admin account cannot be modified from this page.', null, 403);
+    }
+
+    if (($data['restore_access'] ?? false) === true) {
+        $pdo->beginTransaction();
+        $lock = $pdo->prepare("SELECT id, role FROM users WHERE id = ? FOR UPDATE");
+        $lock->execute([$id]);
+        $locked = $lock->fetch();
+        if (!$locked || $locked['role'] !== 'patient') {
+            $pdo->rollBack();
+            respondError('Patient account not found.', null, 404);
+        }
+        $pdo->prepare('UPDATE users SET suspended_at = NULL, suspension_reason = NULL WHERE id = ?')
+            ->execute([$id]);
+        logActivity($pdo, 'user.access_restored', 'users', $id,
+            'Patient access was restored after clinic review.');
+        $pdo->commit();
+        respondSuccess('Patient access restored.');
     }
 
     // Build dynamic update. phone_number is handled separately below because it is

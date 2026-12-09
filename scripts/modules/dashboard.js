@@ -1,5 +1,5 @@
 // scripts/modules/dashboard.js - admin KPI dashboard, patient table, profile modal.
-import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=3';
+import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=5';
 
 /**
  * @param {{
@@ -26,7 +26,7 @@ export function createDashboard({ el, getRole }) {
   }
 
   async function renderAdminPatients() {
-    const res = await api.get('users/list.php?role=patient');
+    let res = await api.get('users/list.php?role=patient&page=1&limit=200');
     if (!res.success) {
       if (el.adminPatientsTbody) {
         el.adminPatientsTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">' +
@@ -35,7 +35,16 @@ export function createDashboard({ el, getRole }) {
       showToast(res.message || 'Failed to load patients.', 'error');
       return;
     }
-    const patients = res.data || [];
+    const patients = [...(res.data || [])];
+    const totalPages = Math.max(1, Number(res.pagination?.total_pages || res.meta?.pagination?.total_pages) || 1);
+    for (let page = 2; page <= totalPages; page += 1) {
+      res = await api.get('users/list.php?role=patient&page=' + page + '&limit=200');
+      if (!res.success) {
+        showToast(res.message || 'Could not load all patients.', 'error');
+        return;
+      }
+      patients.push(...(res.data || []));
+    }
     if (el.adminPatientsTbody) {
       const q = el.adminPatientsSearch ? el.adminPatientsSearch.value.toLowerCase() : '';
       const filtered = patients.filter((p) => p.full_name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q));
@@ -63,7 +72,7 @@ export function createDashboard({ el, getRole }) {
     const display = (value) => value === null || value === undefined || String(value).trim() === '' ? 'Not provided' : String(value);
     const fields = [
       ['Patient ID', profile.id], ['Full name', profile.full_name], ['Email', profile.email], ['Phone', profile.phone_number],
-      ['Emergency contact', profile.emergency_contact], ['Address', profile.home_address],
+      ['Emergency contact person', profile.emergency_contact], ['Emergency contact phone', profile.emergency_contact_phone], ['Address', profile.home_address],
       ['Date of birth', profile.date_of_birth], ['Registered', profile.created_at],
     ];
     const next = profile.next_appointment;
@@ -72,13 +81,25 @@ export function createDashboard({ el, getRole }) {
       ['Completed appointments', Number(profile.completed_appointments) || 0],
       ['Next appointment', next ? [next.appointment_date, next.time_slot, next.service_name, next.status].filter(Boolean).join(' · ') : 'No upcoming appointment'],
       ['Most recent treatment', latest ? [latest.record_date, latest.treatment_procedure].filter(Boolean).join(' · ') : 'No dental record yet'],
+      ['Active no-show strikes', Number(profile.active_no_show_strikes) || 0],
+      ['Account access', profile.suspended_at ? 'Suspended pending clinic review' : 'Active'],
+      ...(profile.suspension_reason ? [['Suspension reason', profile.suspension_reason]] : []),
     ];
     const list = (items) => '<dl class="patient-profile-modal-list">' + items.map(([label, value]) =>
       '<div><dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(display(value)) + '</dd></div>'
     ).join('') + '</dl>';
     const body = '<div class="patient-profile-modal-layout"><section class="patient-profile-modal-section"><h3>Profile details</h3>' + list(fields) + '</section>' +
       '<section class="patient-profile-modal-section"><h3>Visit summary</h3>' + list(summary) + '</section></div>';
-    openModal('Patient Profile', body, [{ text: 'Close', class: 'btn-primary', value: true }]);
+    const buttons = [{ text: 'Close', class: 'btn-outline', value: false }];
+    if (profile.suspended_at && getRole() === 'super-admin') buttons.push({ text: 'Restore patient access', class: 'btn-primary', value: 'restore-access' });
+    const action = await openModal('Patient Profile', body, buttons);
+    if (action === 'restore-access') {
+      const result = await api.patch('users/update.php', { id: Number(patientId), restore_access: true });
+      if (!result.success) { showToast(result.message || 'Could not restore patient access.', 'error'); return; }
+      showToast('Patient access restored.');
+      await renderAdminPatients();
+      await showPatientProfileModal(patientId);
+    }
   }
 
   function bindDashboard() {

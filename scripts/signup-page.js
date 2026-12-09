@@ -1,6 +1,6 @@
 // scripts/signup-page.js - Registration + post-signup "Check Your Email" flow
 import { bindPasswordToggles, clearFieldErrors, setAuthAlert, showFieldError, validateEmail } from "./helpers.js";
-import { api, redirectIfSignedIn } from "./api.js?v=9";
+import { api, redirectIfSignedIn } from "./api.js?v=12";
 import { showToast } from "./toast.js";
 
 bindPasswordToggles();
@@ -10,7 +10,9 @@ window.addEventListener('pageshow', (e) => { if (e.persisted) redirectIfSignedIn
 
 const signupIntent = new URLSearchParams(window.location.search).get('intent') === 'booking' ? 'booking' : '';
 const signInLink = document.querySelector('#signup-panel .auth-switch-text a.btn-link');
-if (signInLink) signInLink.href = signupIntent ? './login.html?intent=booking' : './login.html';
+if (signInLink) signInLink.href = signupIntent ? './login?intent=booking' : './login';
+const verificationSignInLink = document.querySelector('#check-email-panel .auth-switch-text a.btn-link');
+if (verificationSignInLink) verificationSignInLink.href = signupIntent ? './login?intent=booking' : './login';
 
 const form = document.getElementById("signup-form");
 const signupPanel = document.getElementById('signup-panel');
@@ -102,12 +104,41 @@ if (form) {
 
     const fullname = document.getElementById("signup-fullname").value.trim();
     const email = document.getElementById("signup-email").value.trim();
+    const phone = document.getElementById("signup-phone").value.trim();
+    const emergencyContact = document.getElementById("signup-emergency-person").value.trim();
+    const emergencyPhone = document.getElementById("signup-emergency-phone").value.trim();
+    const address = document.getElementById("signup-address").value.trim();
+    const dateOfBirth = document.getElementById("signup-dob").value.trim();
+    const privacyConsent = document.getElementById('signup-privacy-consent');
     const password = document.getElementById("signup-password").value.trim();
     const confirmPassword = document.getElementById("signup-confirm-password").value.trim();
 
     let valid = true;
+    const validPhone = (value) => /^\+?[0-9 ()\-\.]{7,20}$/.test(value)
+      && value.replace(/\D/g, '').length >= 7 && value.replace(/\D/g, '').length <= 15;
     if (!fullname) { showFieldError("signup-fullname", "Full name is required."); valid = false; }
     if (!validateEmail(email)) { showFieldError("signup-email", "Valid email address is required."); valid = false; }
+    if (!validPhone(phone)) { showFieldError("signup-phone", "Enter a valid phone number."); valid = false; }
+    if (emergencyContact.length < 2 || emergencyContact.length > 150 || /[\x00-\x1F\x7F]/.test(emergencyContact)) {
+      showFieldError("signup-emergency-person", "Enter an emergency contact name (2 to 150 characters)."); valid = false;
+    }
+    if (!validPhone(emergencyPhone)) { showFieldError("signup-emergency-phone", "Enter a valid emergency contact phone number."); valid = false; }
+    if (address.length < 5 || address.length > 255 || /[\x00-\x1F\x7F]/.test(address)) {
+      showFieldError("signup-address", "Enter a complete address (5 to 255 characters)."); valid = false;
+    }
+    const today = new Date();
+    const todayText = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
+    const parsedDob = /^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth) ? new Date(dateOfBirth + 'T00:00:00') : null;
+    const normalizedDob = parsedDob && !Number.isNaN(parsedDob.getTime())
+      ? [parsedDob.getFullYear(), String(parsedDob.getMonth() + 1).padStart(2, '0'), String(parsedDob.getDate()).padStart(2, '0')].join('-')
+      : '';
+    if (!normalizedDob || normalizedDob !== dateOfBirth || dateOfBirth > todayText) {
+      showFieldError("signup-dob", "Enter a valid date of birth that is not in the future."); valid = false;
+    }
+    if (!privacyConsent?.checked) {
+      showFieldError('signup-privacy-consent', 'You must agree to the Privacy Policy to create an account.');
+      valid = false;
+    }
     const passwordBytes = new TextEncoder().encode(password).length;
     if (passwordBytes < 12) { showFieldError("signup-password", "Use at least 12 characters."); valid = false; }
     if (passwordBytes > 72) { showFieldError("signup-password", "Password must not exceed 72 characters."); valid = false; }
@@ -119,7 +150,17 @@ if (form) {
     if (!valid) { setAuthAlert("Please fix the highlighted fields.", "danger"); return; }
 
     try {
-      const res = await api.post("signup.php", { fullName: fullname, email, password });
+      const res = await api.post("signup.php", {
+        fullName: fullname,
+        email,
+        password,
+        phone_number: phone,
+        emergency_contact: emergencyContact,
+        emergency_contact_phone: emergencyPhone,
+        home_address: address,
+        date_of_birth: dateOfBirth,
+        privacy_policy_accepted: Boolean(privacyConsent.checked),
+      });
 
       if (res.success) {
         // Stay on this page: show Check Your Email (do not bounce to login).
@@ -136,5 +177,5 @@ if (form) {
   });
 }
 
-import { loadClinicInfo } from './clinic-info.js?v=2';
+import { loadClinicInfo } from './clinic-info.js?v=3';
 loadClinicInfo();

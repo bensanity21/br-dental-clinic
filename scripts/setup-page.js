@@ -4,7 +4,7 @@
 // the server enforces that too, this is only for the message.
 
 import { bindPasswordToggles, clearFieldErrors, setAuthAlert, showFieldError } from './helpers.js';
-import { api } from './api.js?v=9';
+import { api } from './api.js?v=12';
 
 bindPasswordToggles();
 
@@ -74,7 +74,7 @@ if (form) {
         setAuthAlert(res.message, 'success');
         form.classList.add('hidden');
         window.setTimeout(() => {
-          window.location.replace(new URL('./login.html', document.baseURI).href);
+          window.location.replace(new URL('./login', document.baseURI).href);
         }, 2000);
       } else {
         setAuthAlert(res && res.message ? res.message : 'Setup could not be completed.', 'danger');

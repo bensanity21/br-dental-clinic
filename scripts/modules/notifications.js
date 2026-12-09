@@ -1,5 +1,5 @@
 // scripts/modules/notifications.js - notification badge, list, and polling.
-import { api, showToast, escapeHtml } from '../portal-context.js?v=3';
+import { api, showToast, escapeHtml } from '../portal-context.js?v=5';
 
 /**
  * @param {{ el: Record<string, HTMLElement|null> }} deps

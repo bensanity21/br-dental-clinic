@@ -1,6 +1,6 @@
 // scripts/modules/services.js - service catalog, cards, admin CRUD forms.
 // UX: search + page-size + top/bottom pagination, compact cards, scroll-to-top.
-import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=3';
+import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=5';
 
 const DEFAULT_PAGE_SIZE = 8;
 const PAGE_SIZE_OPTIONS = [8, 12, 'all'];
@@ -267,6 +267,7 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
       '<div class="form-group"><label for="m-service-duration">Estimated duration (minutes)</label>' +
       '<input id="m-service-duration" type="number" min="15" max="480" step="15" value="60" required>' +
       '<span class="field-hint">Used to plan how long the appointment needs.</span></div>' +
+      '<div class="form-group"><label for="m-service-image">Service image</label><input id="m-service-image" type="file" accept="image/jpeg,image/png,image/webp"><span class="field-hint">Optional JPEG, PNG, or WebP image up to 5 MB. Selecting a file replaces the current image.</span></div>' +
       '<div class="form-group"><label for="m-service-active">Status</label>' +
       '<select id="m-service-active"><option value="1">Active — shown to patients</option>' +
       '<option value="0">Inactive — hidden from patients</option></select></div>' +
@@ -278,6 +279,7 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
           price: document.getElementById('m-service-price').value,
           duration_minutes: document.getElementById('m-service-duration').value,
           is_active: Number(document.getElementById('m-service-active').value),
+          image_file: document.getElementById('m-service-image')?.files?.[0] || null,
         }) },
       ]);
     document.getElementById('m-service-name').value = service?.service_name || '';
@@ -302,6 +304,7 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
       duration_minutes: duration,
       is_active: Number(values.is_active) === 0 ? 0 : 1,
     };
+    delete payload.image_file;
     const response = isEdit
       ? await api.patch('services/manage.php', { id: Number(service.id), ...payload })
       : await api.post('services/manage.php', payload);
@@ -309,7 +312,20 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
       showToast(response.message || (isEdit ? 'Could not update service.' : 'Could not add service.'), 'error');
       return;
     }
-    showToast(isEdit ? 'Service updated successfully.' : 'Service added successfully.');
+    const imageFile = values.image_file;
+    let imageFailure = '';
+    if (imageFile) {
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(imageFile.type) || imageFile.size > 5 * 1024 * 1024) {
+        imageFailure = ' The service was saved, but its image was not uploaded: choose a JPEG, PNG, or WebP image up to 5 MB.';
+      } else {
+        const imageForm = new FormData();
+        imageForm.append('service_id', String(response.data?.id || service?.id || ''));
+        imageForm.append('image', imageFile);
+        const imageResponse = await api.upload('services/image.php', imageForm);
+        if (!imageResponse.success) imageFailure = ' The service was saved, but its image upload failed: ' + (imageResponse.message || 'please retry from Edit Service.');
+      }
+    }
+    showToast((isEdit ? 'Service updated successfully.' : 'Service added successfully.') + imageFailure, imageFailure ? 'error' : 'success');
     if (el.adminServiceCards) getState(el.adminServiceCards).page = 1;
     if (el.patientServiceCards) getState(el.patientServiceCards).page = 1;
     await renderServices();

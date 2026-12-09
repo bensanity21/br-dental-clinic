@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
-  <link rel="stylesheet" href="style.css?v=62">
+  <link rel="stylesheet" href="style.css?v=64">
 </head>
 <body>
   <a class="skip-link" href="#views-viewport">Skip to main content</a>
@@ -23,6 +23,11 @@
 
 <!-- PATIENT: HOME -->
         <section id="view-patient-home" class="page-view active">
+          <div id="patient-no-show-warning" class="notice notice-warning hidden" role="alert" aria-live="polite">
+            <strong>Missed-appointment notice</strong>
+            <span data-no-show-warning-copy>Your account has one active no-show warning. If this is incorrect or you need help, contact the clinic.</span>
+            <button type="button" class="btn btn-sm btn-outline" data-navigate="patient-contact">Contact clinic</button>
+          </div>
           <div class="welcome-banner">
             <div class="welcome-copy">
               <p class="section-kicker">YOUR CARE SPACE</p>
@@ -208,6 +213,38 @@
                 <textarea id="book-notes" rows="3" placeholder="Describe any dental pain or notes for the clinic..."></textarea>
               </div>
 
+              <div class="form-group">
+                <label for="book-payment-method">Preferred payment method <span class="req">*</span></label>
+                <select id="book-payment-method" required>
+                  <option value="Cash">Cash at the clinic</option>
+                  <option value="Card">Card at the clinic</option>
+                  <option value="E-Wallet">E-wallet</option>
+                  <option value="Bank Transfer">Bank transfer</option>
+                </select>
+                <span class="field-hint">Online checkout is not configured. This records your preference only; no charge is taken or marked paid. The clinic confirms payment after it is received.</span>
+              </div>
+              <div class="form-group"><label class="signup-consent-label"><input id="book-payment-ack" type="checkbox" required> I understand this is only a payment preference. No online payment has been collected or confirmed.</label></div>
+              <div id="book-ecash-fields" class="grid-2col hidden">
+                <div class="form-group">
+                  <label for="book-payment-country">Country code</label>
+                  <select id="book-payment-country" disabled>
+                    <option value="+63">Philippines (+63)</option>
+                    <option value="+1">United States / Canada (+1)</option>
+                    <option value="+44">United Kingdom (+44)</option>
+                    <option value="+61">Australia (+61)</option>
+                    <option value="+65">Singapore (+65)</option>
+                    <option value="+60">Malaysia (+60)</option>
+                    <option value="+81">Japan (+81)</option>
+                    <option value="+971">United Arab Emirates (+971)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="book-payment-mobile">Mobile number</label>
+                  <input id="book-payment-mobile" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="12" disabled placeholder="e.g. 9XXXXXXXXX">
+                </div>
+                <p class="field-hint">This is a preference only. Payment is recorded after clinic staff confirms receipt.</p>
+              </div>
+
               <button type="submit" class="btn btn-primary booking-submit">Submit Booking Request</button>
               </form>
             </div>
@@ -222,6 +259,7 @@
                   <div><dt>Dentist</dt><dd id="booking-summary-dentist">Select in the form</dd></div>
                   <div><dt>Date</dt><dd id="booking-summary-date">Select in the form</dd></div>
                   <div><dt>Time</dt><dd id="booking-summary-time">Select in the form</dd></div>
+                  <div><dt>Payment</dt><dd id="booking-summary-payment">Cash at the clinic</dd></div>
                 </dl>
                 <div class="booking-summary-note">
                   <strong>What happens next?</strong>
@@ -261,10 +299,11 @@
                   <form id="patient-profile-form" class="hidden mt-3" novalidate>
                     <div class="form-group"><label for="profile-fullname">Full Name <span class="required-mark">*</span></label><input type="text" id="profile-fullname" maxlength="100" autocomplete="name" required aria-describedby="profile-name-error"><span class="field-error" id="profile-name-error"></span></div>
                     <div class="form-group"><label for="profile-email">Email Address</label><input type="email" id="profile-email" readonly class="input-readonly" aria-describedby="profile-email-hint"><span class="field-hint" id="profile-email-hint">Email changes are unavailable until email verification is supported.</span></div>
-                    <div class="form-group"><label for="profile-phone">Contact Phone Number</label><input type="tel" id="profile-phone" maxlength="20" autocomplete="tel" placeholder="e.g. 09XXXXXXXXX" aria-describedby="profile-phone-error"><span class="field-error" id="profile-phone-error"></span></div>
-                    <div class="form-group"><label for="profile-emergency">Emergency Contact Person</label><input type="text" id="profile-emergency" maxlength="150" placeholder="Name and contact number" aria-describedby="profile-emergency-error"><span class="field-error" id="profile-emergency-error"></span></div>
-                    <div class="form-group"><label for="profile-address">Complete Address</label><input type="text" id="profile-address" maxlength="255" autocomplete="street-address" placeholder="House number, street, barangay, city" aria-describedby="profile-address-error"><span class="field-error" id="profile-address-error"></span></div>
-                    <div class="form-group"><label for="profile-dob">Date of Birth</label><input type="date" id="profile-dob" aria-describedby="profile-dob-error"><span class="field-error" id="profile-dob-error"></span></div>
+                    <div class="form-group"><label for="profile-phone">Phone Number <span class="required-mark">*</span></label><input type="tel" id="profile-phone" maxlength="20" autocomplete="tel" required placeholder="e.g. 09XXXXXXXXX" aria-describedby="profile-phone-error"><span class="field-error" id="profile-phone-error"></span></div>
+                    <div class="form-group"><label for="profile-emergency">Emergency Contact Person <span class="required-mark">*</span></label><input type="text" id="profile-emergency" maxlength="150" autocomplete="off" required placeholder="Contact person's full name" aria-describedby="profile-emergency-error"><span class="field-error" id="profile-emergency-error"></span></div>
+                    <div class="form-group"><label for="profile-emergency-phone">Emergency Contact Phone <span class="required-mark">*</span></label><input type="tel" id="profile-emergency-phone" maxlength="20" autocomplete="off" inputmode="tel" required placeholder="e.g. 09XXXXXXXXX" aria-describedby="profile-emergency-phone-error"><span class="field-error" id="profile-emergency-phone-error"></span></div>
+                    <div class="form-group"><label for="profile-address">Complete Address <span class="required-mark">*</span></label><input type="text" id="profile-address" maxlength="255" autocomplete="street-address" required placeholder="House number, street, barangay, city" aria-describedby="profile-address-error"><span class="field-error" id="profile-address-error"></span></div>
+                    <div class="form-group"><label for="profile-dob">Date of Birth <span class="required-mark">*</span></label><input type="date" id="profile-dob" autocomplete="bday" required aria-describedby="profile-dob-error"><span class="field-error" id="profile-dob-error"></span></div>
                     <div class="profile-form-actions"><button type="button" class="btn btn-outline" id="profile-cancel-button">Cancel</button><button type="submit" class="btn btn-primary" id="profile-save-button">Save Changes</button></div>
                   </form>
                 </section>
@@ -331,7 +370,7 @@
                 <span class="settings-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"></path><path d="m9 12 2 2 4-4"></path></svg></span>
                 <div><h2 id="settings-privacy-heading">Privacy &amp; Security</h2><p class="text-sub">Your profile and settings are limited to your signed-in account. Password changes require your current password. Sign out when using a shared device.</p></div>
               </div>
-              <p class="field-hint">Read the <a href="privacy.html" target="_blank" rel="noopener">privacy policy</a>. Active-session management is not available in this website yet.</p>
+              <p class="field-hint">Read the <a href="privacy" target="_blank" rel="noopener">privacy policy</a>. Active-session management is not available in this website yet.</p>
               <div class="settings-card-actions"><button type="button" class="btn btn-outline btn-logout-action" data-settings-logout>Log Out</button></div>
             </section>
 
@@ -395,6 +434,26 @@
             <h1>My Appointments</h1>
             <p>Track your scheduled, pending, and past clinic visits.</p>
           </div>
+          <section class="card patient-followups-card" aria-labelledby="patient-followups-heading">
+            <h2 id="patient-followups-heading">Follow-Up Checkups</h2>
+            <p class="text-sub">Upcoming treatment reviews and adjustment visits are listed here separately for easy reference.</p>
+            <h3 class="patient-followups-subheading">Upcoming</h3>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead><tr><th>Date &amp; Time</th><th>Dentist</th><th>Visit type</th><th>Status</th></tr></thead>
+                <tbody id="patient-followups-upcoming"><tr><td colspan="4" class="empty-cell">Loading follow-up checkups…</td></tr></tbody>
+              </table>
+            </div>
+            <details class="patient-followups-past">
+              <summary>Past checkups</summary>
+              <div class="table-scroll mt-2">
+                <table class="data-table">
+                  <thead><tr><th>Date &amp; Time</th><th>Dentist</th><th>Visit type</th><th>Status</th></tr></thead>
+                  <tbody id="patient-followups-past"><tr><td colspan="4" class="empty-cell">Loading past visits…</td></tr></tbody>
+                </table>
+              </div>
+            </details>
+          </section>
           <div class="card">
             <div class="table-scroll">
               <table class="data-table">
@@ -404,12 +463,25 @@
                     <th>Service Requested</th>
                     <th>Dentist</th>
                     <th>Status</th>
+                    <th>Payment</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody id="patient-appointments-tbody">
                   <!-- Dynamic content or empty state -->
                 </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="page-header mt-4">
+            <h2>Clinical History</h2>
+            <p>Visit information and images recorded by the clinic.</p>
+          </div>
+          <div class="card">
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead><tr><th>Date</th><th>Visit</th><th>Clinical summary</th><th>Follow-up</th><th>Images</th></tr></thead>
+                <tbody id="patient-records-tbody"><tr><td colspan="5" class="empty-cell">Loading clinical history…</td></tr></tbody>
               </table>
             </div>
           </div>
@@ -430,9 +502,9 @@
       </div>
     </div>
   </div>
-  <script type="module" src="scripts/api.js?v=9"></script>
-  <script type="module" src="scripts/modal.js?v=11"></script>
+  <script type="module" src="scripts/api.js?v=12"></script>
+  <script type="module" src="scripts/modal.js?v=12"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
-  <script type="module" src="scripts/portal.js?v=80"></script>
+  <script type="module" src="scripts/portal.js?v=90"></script>
 </body>
 </html>

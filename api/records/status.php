@@ -6,7 +6,7 @@ require_once '../../includes/db.php';
 require_once '../../includes/activity.php';
 
 requireLogin();
-requireRole(['super-admin']);
+requireRole(['super-admin', 'secretary']);
 try {
 
 $data = json_decode(file_get_contents('php://input'), true) ?: [];

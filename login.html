@@ -30,7 +30,7 @@
   <main id="auth-screen" class="auth-wrapper">
     <section class="auth-visual" aria-label="BR Dental Clinic patient portal">
       <div class="auth-visual-inner">
-        <a class="auth-brand-lockup" href="index.html" aria-label="BR Dental Clinic home" title="Go to BR Dental Clinic home">
+        <a class="auth-brand-lockup" href="./" aria-label="BR Dental Clinic home" title="Go to BR Dental Clinic home">
           <img class="auth-brand-mark" src="brand-icon.png" alt="">
           <span>BR Dental Clinic</span>
         </a>
@@ -93,18 +93,18 @@
 
         <div class="form-row-between">
           <span></span>
-          <a class="btn-link" href="forgot-password.html">Forgot password?</a>
+          <a class="btn-link" href="forgot-password">Forgot password?</a>
         </div>
 
         <button type="submit" class="btn btn-primary btn-block">Sign In</button>
 
         <p class="auth-switch-text">
-          Don't have an account? <a class="btn-link" href="signup.html">Sign Up</a>
+          Don't have an account? <a class="btn-link" href="signup">Sign Up</a>
         </p>
       </form>
 
       <section id="mfa-panel" class="auth-form hidden" aria-labelledby="mfa-title">
-        <h2 id="mfa-title" class="auth-heading">Administrator verification</h2>
+        <h2 id="mfa-title" class="auth-heading">Staff sign-in verification</h2>
         <div id="mfa-enrollment" class="hidden">
           <p>In your authenticator app, add an account using this setup key. Enter the current six-digit code below to enable MFA.</p>
           <p><strong>Account:</strong> <span id="mfa-account"></span></p>
@@ -114,7 +114,7 @@
         <form id="mfa-code-form" novalidate>
           <div class="form-group">
             <label for="mfa-code">Authenticator or recovery code <span class="req">*</span></label>
-            <input type="text" id="mfa-code" inputmode="numeric" autocomplete="one-time-code" required maxlength="24" placeholder="Enter your code">
+            <input type="text" id="mfa-code" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required maxlength="19" placeholder="XXXX-XXXX-XXXX-XXXX">
           </div>
           <button type="submit" class="btn btn-primary btn-block">Verify and continue</button>
         </form>
@@ -127,8 +127,8 @@
     </section>
   </main>
   <div id="toast-container"></div>
-  <script type="module" src="scripts/api.js?v=9"></script>
+  <script type="module" src="scripts/api.js?v=11"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
-  <script type="module" src="scripts/login-page.js?v=9"></script>
+  <script type="module" src="scripts/login-page.js?v=14"></script>
 </body>
 </html>

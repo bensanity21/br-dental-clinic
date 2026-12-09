@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://YOUR-DOMAIN.example/icon-512.png">
   <meta property="og:locale" content="en_PH">
   <meta name="twitter:card" content="summary">
-  <link rel="stylesheet" href="style.css?v=49">
+  <link rel="stylesheet" href="style.css?v=51">
 </head>
 <body>
   <a class="skip-link" href="#auth-screen">Skip to main content</a>
@@ -30,7 +30,7 @@
   <main id="auth-screen" class="auth-wrapper">
     <section class="auth-visual" aria-label="BR Dental Clinic patient portal">
       <div class="auth-visual-inner">
-        <a class="auth-brand-lockup" href="index.html" aria-label="BR Dental Clinic home" title="Go to BR Dental Clinic home">
+        <a class="auth-brand-lockup" href="./" aria-label="BR Dental Clinic home" title="Go to BR Dental Clinic home">
           <img class="auth-brand-mark" src="brand-icon.png" alt="">
           <span>BR Dental Clinic</span>
         </a>
@@ -53,7 +53,7 @@
         </header>
 
         <div id="auth-alert" class="alert hidden" role="alert" aria-live="polite"></div>
-        <form id="signup-form" class="auth-form" novalidate>
+        <form id="signup-form" class="auth-form auth-form--signup" novalidate>
           <div class="form-group">
             <label for="signup-fullname">Full Name <span class="req">*</span></label>
             <input type="text" id="signup-fullname" name="fullname" required placeholder="Enter your full name">
@@ -64,6 +64,36 @@
             <label for="signup-email">Email Address <span class="req">*</span></label>
             <input type="email" id="signup-email" name="email" autocomplete="email" required placeholder="name@example.com">
             <span class="field-error" id="signup-email-error"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="signup-phone">Phone Number <span class="req">*</span></label>
+            <input type="tel" id="signup-phone" name="phone_number" autocomplete="tel" inputmode="tel" maxlength="20" required placeholder="e.g. 0917 123 4567" aria-describedby="signup-phone-error">
+            <span class="field-error" id="signup-phone-error"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="signup-emergency-person">Emergency Contact Person <span class="req">*</span></label>
+            <input type="text" id="signup-emergency-person" name="emergency_contact" autocomplete="off" maxlength="150" required placeholder="Contact person's full name" aria-describedby="signup-emergency-person-error">
+            <span class="field-error" id="signup-emergency-person-error"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="signup-emergency-phone">Emergency Contact Phone <span class="req">*</span></label>
+            <input type="tel" id="signup-emergency-phone" name="emergency_contact_phone" autocomplete="off" inputmode="tel" maxlength="20" required placeholder="e.g. 0917 123 4567" aria-describedby="signup-emergency-phone-error">
+            <span class="field-error" id="signup-emergency-phone-error"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="signup-address">Complete Address <span class="req">*</span></label>
+            <input type="text" id="signup-address" name="home_address" autocomplete="street-address" maxlength="255" required placeholder="House no., street, barangay, city, province" aria-describedby="signup-address-error">
+            <span class="field-error" id="signup-address-error"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="signup-dob">Date of Birth <span class="req">*</span></label>
+            <input type="date" id="signup-dob" name="date_of_birth" autocomplete="bday" required aria-describedby="signup-dob-error">
+            <span class="field-error" id="signup-dob-error"></span>
           </div>
 
           <div class="form-group">
@@ -85,10 +115,18 @@
             <span class="field-error" id="signup-confirm-password-error"></span>
           </div>
 
+          <div class="form-group signup-consent-group">
+            <label class="signup-consent-label" for="signup-privacy-consent">
+              <input type="checkbox" id="signup-privacy-consent" name="privacy_policy_accepted" required aria-describedby="signup-privacy-consent-error">
+              <span>I agree to the <a href="privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span>
+            </label>
+            <span class="field-error" id="signup-privacy-consent-error"></span>
+          </div>
+
           <button type="submit" class="btn btn-primary btn-block">Create Patient Account</button>
 
           <p class="auth-switch-text">
-            Already have an account? <a class="btn-link" href="login.html">Sign In</a>
+            Already have an account? <a class="btn-link" href="login">Sign In</a>
           </p>
         </form>
       </div>
@@ -120,15 +158,15 @@
             Resend available in 60s
           </button>
           <p class="auth-switch-text">
-            <a class="btn-link" href="login.html">Back to Sign In</a>
+            <a class="btn-link" href="login">Back to Sign In</a>
           </p>
         </div>
       </div>
     </section>
   </main>
   <div id="toast-container"></div>
-  <script type="module" src="scripts/api.js?v=9"></script>
+  <script type="module" src="scripts/api.js?v=11"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
-  <script type="module" src="scripts/signup-page.js?v=5"></script>
+  <script type="module" src="scripts/signup-page.js?v=7"></script>
 </body>
 </html>

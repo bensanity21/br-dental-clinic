@@ -106,6 +106,21 @@ try {
         $t->eq(true, $r['success'] ?? null, 'logout succeeds');
         [$s, $r] = $admin->get('api/auth/me.php');
         $t->eq(false, $r['success'] ?? null, 'session is dead after logout');
+
+        testClearRateLimits();
+        $secretary = new TestClient('secretary');
+        [$s, $r] = $secretary->login('secretary@test.com', 'TestPass123!');
+        $t->eq(true, $r['success'] ?? null, 'Secretary must enroll in MFA before signing in');
+        [$s, $r] = $secretary->get('api/auth/me.php');
+        $t->eq('secretary', $r['data']['user']['role'] ?? null, 'Secretary MFA enrollment creates the staff session');
+        [$s, $r] = $secretary->get('api/followups.php?status=open');
+        $t->eq(true, $r['success'] ?? null, 'Secretary session can access Follow-Ups');
+        $secretary->post('api/auth/logout.php');
+        [$s, $r] = $secretary->login('secretary@test.com', 'TestPass123!');
+        $t->eq(true, $r['success'] ?? null, 'subsequent Secretary sign-in requires and completes MFA');
+        [$s, $r] = $secretary->get('api/auth/me.php');
+        $t->eq('secretary', $r['data']['user']['role'] ?? null, 'Secretary MFA challenge restores the staff session');
+        $secretary->post('api/auth/logout.php');
     }
 
     // ------------------------------------------------------------- authz
@@ -161,6 +176,34 @@ try {
         $dentistId = (int)$pdo->query("SELECT id FROM dentists ORDER BY id LIMIT 1")->fetchColumn();
         $t->ok($serviceId > 0, 'test fixture: an active service exists');
         $t->ok($dentistId > 0, 'test fixture: a dentist exists');
+
+        // Guest appointment choices survive when browser storage is unavailable:
+        // the same PHP session carries the encrypted selection through login.
+        $guestChoice = new TestClient('guestBookingChoice');
+        $choice = [
+            'service_id' => $serviceId,
+            'dentist_id' => $dentistId,
+            'appointment_date' => (new DateTimeImmutable('+60 days', new DateTimeZone('Asia/Manila')))->format('Y-m-d'),
+            'time_slot' => '09:00 AM',
+            'payment_method' => 'E-Wallet',
+            'payment_country_code' => '+63',
+            'payment_mobile_number' => '9123456789',
+        ];
+        [$s, $r] = $guestChoice->post('api/booking-intent.php', $choice);
+        $t->eq(true, $r['success'] ?? null, 'guest booking choice can be saved in the server session', (string)($r['message'] ?? 'HTTP ' . $s));
+        [$s, $r] = $guestChoice->login('jane@test.com', 'TestPass123!');
+        $t->eq(true, $r['success'] ?? null, 'patient can sign in after saving a guest booking choice');
+        [$s, $r] = $guestChoice->get('api/booking-intent.php');
+        $savedChoice = $r['data']['booking'] ?? [];
+        $t->eq($choice['service_id'], $savedChoice['service_id'] ?? null, 'saved service survives login');
+        $t->eq($choice['dentist_id'], $savedChoice['dentist_id'] ?? null, 'saved dentist survives login');
+        $t->eq($choice['appointment_date'], $savedChoice['appointment_date'] ?? null, 'saved appointment date survives login');
+        $t->eq($choice['time_slot'], $savedChoice['time_slot'] ?? null, 'saved appointment time survives login');
+        $t->eq($choice['payment_method'], $savedChoice['payment_method'] ?? null, 'saved payment method survives login');
+        $t->eq($choice['payment_mobile_number'], $savedChoice['payment_mobile_number'] ?? null, 'saved payment preference survives login');
+        [$s, $r] = $guestChoice->delete('api/booking-intent.php');
+        $t->eq(true, $r['success'] ?? null, 'patient can clear a saved booking choice with CSRF protection');
+        $guestChoice->post('api/auth/logout.php');
 
         testClearRateLimits();
         $patient = new TestClient('patient');
@@ -340,13 +383,21 @@ try {
         [$s, $r] = $admin->patch('api/appointments/status.php', ['id' => $bookedId, 'status' => 'Nonsense']);
         $t->ok(($r['success'] ?? true) === false, 'an invalid status is rejected');
 
-        // Slots endpoint is date-scoped and authenticated.
+        // No-show handling may suspend Jane after the second missed visit.
+        // Keep that production behavior, but restore the shared test fixture
+        // before later suites exercise ordinary patient access.
+        $pdo->prepare('UPDATE users SET suspended_at = NULL, suspension_reason = NULL WHERE email = ?')
+            ->execute(['jane@test.com']);
+
+        // Slots are public read-only availability data so guests can choose a time.
         [$s, $r] = $patient->get('api/appointments/slots.php?date=' . $date . '&dentist_id=' . $dentistId);
         $t->eq(true, $r['success'] ?? null, 'a patient can read available slots');
 
         $anon = new TestClient('anon');
-        [$s, $r] = $anon->get('api/appointments/slots.php?date=' . $date);
-        $t->eq(401, $s, 'anonymous slot lookup is rejected');
+        [$s, $r] = $anon->get('api/appointments/slots.php?date=' . $date . '&dentist_id=' . $dentistId . '&service_id=' . $serviceId);
+        $t->eq(200, $s, 'anonymous guest can read available slots');
+        $t->eq(true, $r['success'] ?? null, 'public availability returns a successful response');
+        $t->eq(false, isset($r['data']['appointments']) || isset($r['data']['patient']), 'public availability contains no patient or appointment records');
     }
 
     // --------------------------------------------------------------- users
@@ -447,17 +498,44 @@ try {
         ]);
         $t->eq(400, $s, 'public signup rejects a password over 72 characters');
         $t->ok(str_contains((string)($r['message'] ?? ''), '72 characters'), 'signup explains the character limit');
+
+        $consentEmail = 'consent-' . bin2hex(random_bytes(4)) . '@test.local';
+        [$s, $r] = $anon->post('api/signup.php', [
+            'fullName' => 'Consent Required',
+            'email' => $consentEmail,
+            'password' => 'TestPass123!',
+            'phone_number' => '+639171234567',
+            'emergency_contact' => 'Emergency Contact',
+            'emergency_contact_phone' => '+639181234567',
+            'home_address' => '12 Sample Road, Dasmarinas',
+            'date_of_birth' => '1990-06-15',
+            'privacy_policy_accepted' => false,
+        ]);
+        $t->eq(422, $s, 'signup refuses registration without privacy policy consent');
+        $consentLookup = testPdoFor(TEST_DB)->prepare('SELECT id FROM users WHERE email = ?');
+        $consentLookup->execute([$consentEmail]);
+        $t->eq(false, $consentLookup->fetchColumn(), 'signup without consent creates no account');
+
         $signupEmail = 'self' . time() . '@test.local';
         [$s, $r] = $anon->post('api/signup.php', [
             'fullName' => 'Self Signup',
             'email'    => $signupEmail,
             'password' => 'TestPass123!',
+            'phone_number' => '+639171234567',
+            'emergency_contact' => 'Emergency Contact',
+            'emergency_contact_phone' => '+639181234567',
+            'home_address' => '12 Sample Road, Dasmarinas',
+            'date_of_birth' => '1990-06-15',
+            'privacy_policy_accepted' => true,
             'role'     => 'super-admin', // ignored: the server hard-codes patient
         ]);
         $t->eq(true, $r['success'] ?? null, 'public signup succeeds');
-        $check = testPdoFor(TEST_DB)->prepare("SELECT role FROM users WHERE email = ?");
+        $check = testPdoFor(TEST_DB)->prepare("SELECT role, privacy_policy_version, privacy_consent_at FROM users WHERE email = ?");
         $check->execute([$signupEmail]);
-        $t->eq('patient', $check->fetchColumn(), 'public signup forces role=patient even when admin is requested');
+        $created = $check->fetch(PDO::FETCH_ASSOC);
+        $t->eq('patient', $created['role'] ?? null, 'public signup forces role=patient even when admin is requested');
+        $t->eq('2026-12-01', $created['privacy_policy_version'] ?? null, 'signup records the accepted policy version');
+        $t->ok(!empty($created['privacy_consent_at']), 'signup records a database consent timestamp');
     }
 
     // ------------------------------------------------------------- reports
@@ -931,12 +1009,9 @@ try {
         $port = 2533;
         $smtpEnvironmentBeforeMock = smtpTestEnvironment();
 
-        $cmd = sprintf(
-            '"C:\xampp\php\php.exe" %s %d %s',
-            escapeshellarg(str_replace('/', '\\', testProjectRoot() . '/tests/tools/mock-smtp.php')),
-            $port,
-            escapeshellarg(str_replace('/', '\\', $logPath))
-        );
+        // Use proc_open's argument-array form to avoid shell quoting
+        // differences for Windows paths.
+        $cmd = [PHP_BINARY, testProjectRoot() . '/tests/tools/mock-smtp.php', (string)$port, $logPath];
 
         $pipes = [];
         $proc = proc_open($cmd, [
@@ -977,7 +1052,9 @@ try {
                 usleep(400000);
                 $transcript = @file_get_contents($logPath) ?: '';
 
-                $t->ok(str_contains($transcript, 'MAIL FROM:<clinic@local.invalid>'), 'correct sender on the wire');
+                // The authenticated SMTP mailbox is the enforced sender;
+                // unverified SMTP_FROM aliases are intentionally ignored.
+                $t->ok(str_contains($transcript, 'MAIL FROM:<test@local.invalid>'), 'authenticated mailbox is the sender on the wire');
                 $t->ok(str_contains($transcript, 'RCPT TO:<patient@example.com>'), 'correct recipient on the wire');
                 $t->ok(str_contains($transcript, 'AUTH LOGIN'), 'AUTH LOGIN was issued');
                 $t->ok(
@@ -1018,15 +1095,15 @@ try {
         $root = testProjectRoot();
         $php  = 'C:\xampp\php\php.exe';
 
-        // Backups target the LIVE database, so this suite is opt-in and works
-        // on whatever DB the tool is pointed at. It only READS.
+        // Backup verification reads the configured database, but its generated
+        // snapshot is temporary and must never prune an operator's backups.
         $backupDir = $root . '/backups';
         $before = glob($backupDir . '/backup_*.sql') ?: [];
 
         exec(sprintf(
-            '"%s" %s --keep=1 2>&1',
+            '"%s" %s --no-prune 2>&1',
             $php,
-            escapeshellarg(str_replace('/', '\\', $root . '/tools/backup.php'))
+            testShellArg(str_replace('/', '\\', $root . '/tools/backup.php'))
         ), $out, $code);
 
         $t->eq(0, $code, 'backup.php exits successfully', implode(' | ', array_slice($out, 0, 3)));
@@ -1082,8 +1159,8 @@ try {
         exec(sprintf(
             '"%s" %s --file=%s --dry-run 2>&1',
             $php,
-            escapeshellarg(str_replace('/', '\\', $root . '/tools/restore.php')),
-            escapeshellarg(str_replace('/', '\\', $garbage))
+            testShellArg(str_replace('/', '\\', $root . '/tools/restore.php')),
+            testShellArg(str_replace('/', '\\', $garbage))
         ), $rOut, $rCode);
         @unlink($garbage);
         $t->ok($rCode !== 0, 'restore refuses a file that is not a real backup');
@@ -1095,13 +1172,19 @@ try {
             exec(sprintf(
                 '"%s" %s --file=%s --dry-run 2>&1',
                 $php,
-                escapeshellarg(str_replace('/', '\\', $root . '/tools/restore.php')),
-                escapeshellarg(str_replace('/', '\\', $newest))
+                testShellArg(str_replace('/', '\\', $root . '/tools/restore.php')),
+                testShellArg(str_replace('/', '\\', $newest))
             ), $dOut, $dCode);
             $usersAfter = (int)testPdoFor(getenv('DB_NAME') ?: 'clinic')
                 ->query("SELECT COUNT(*) FROM users")->fetchColumn();
             $t->eq(0, $dCode, 'dry run exits successfully');
             $t->eq($usersBefore, $usersAfter, 'dry run does not change the database');
+        }
+
+        // Remove only the plain SQL snapshot this test created. Preserve all
+        // pre-existing operator backups, and never let a test prune them.
+        if ($newest !== null && !in_array($newest, $before, true) && is_file($newest)) {
+            @unlink($newest);
         }
     }
 
@@ -1182,6 +1265,42 @@ try {
         $t->ok(!empty($savedRecord['patient_contact_index']),
             'the record contact has a blind index');
 
+        // Image metadata remains linked to the same patient record, and both
+        // the list and stream endpoints enforce patient ownership.
+        $testStorageName = bin2hex(random_bytes(32));
+        $imagePath = dirname(__DIR__) . '/private-storage/clinical-images/' . $testStorageName;
+        file_put_contents($imagePath, 'test image bytes');
+        $imageInsert = $pdo->prepare('INSERT INTO clinical_record_images (record_id, storage_name, mime_type, byte_size, image_date, uploaded_by) VALUES (?, ?, ?, ?, ?, ?)');
+        $imageInsert->execute([(int)$savedRecord['id'], $testStorageName, 'image/png', 16, date('Y-m-d'), (int)$admin->user['id']]);
+        $testImageId = (int)$pdo->lastInsertId();
+        $imageStoredRow = $pdo->prepare('SELECT storage_name, mime_type, record_id FROM clinical_record_images WHERE id = ?');
+        $imageStoredRow->execute([$testImageId]);
+        $imageStored = $imageStoredRow->fetch();
+        $t->eq($testStorageName, $imageStored['storage_name'] ?? null, 'image storage key is saved intact');
+        $t->eq(true, is_file($imagePath), 'private image file is present');
+        $otherPatient = new TestClient('imageOtherPatient');
+        $otherPatient->login('jane@test.com', 'TestPass123!');
+        [$s, $r] = $otherPatient->get('api/records/images.php?record_id=' . (int)$savedRecord['id']);
+        $t->eq(404, $s, 'another patient cannot list a visit image');
+        [$s] = $otherPatient->get('api/records/image.php?id=' . $testImageId);
+        $t->eq(404, $s, 'another patient cannot stream a visit image by ID');
+        $imageOwner = new TestClient('imageOwner');
+        $imageOwner->login($email, 'TestPass123!');
+        [$s, $ownerMe] = $imageOwner->get('api/auth/me.php');
+        $t->eq((int)$created['id'], (int)($ownerMe['data']['user']['id'] ?? 0), 'image viewer session belongs to the record patient');
+        [$s, $r] = $imageOwner->get('api/records/images.php?record_id=' . (int)$savedRecord['id']);
+        $t->eq(true, $r['success'] ?? null, 'the intended patient can list their visit image');
+        $t->eq($testImageId, (int)($r['data'][0]['id'] ?? 0), 'visit image is associated with the correct record');
+        [$s, $r, $raw] = $imageOwner->get('api/records/image.php?id=' . $testImageId);
+        $t->eq(200, $s, 'the intended patient can view their visit image', $raw);
+        $t->eq('test image bytes', $raw, 'the authorized image stream returns the stored file');
+        [$s, $r] = $admin->delete('api/records/images.php', ['image_id' => $testImageId]);
+        $t->eq(true, $r['success'] ?? null, 'staff can remove an image from the visit record');
+        clearstatcache(true, $imagePath);
+        $t->eq(false, is_file($imagePath), 'removing the image also cleans up its private stored file');
+        $imageOwner->post('api/auth/logout.php');
+        $otherPatient->post('api/auth/logout.php');
+
         $pdo->prepare("DELETE FROM dental_records WHERE id = ?")->execute([(int)($savedRecord['id'] ?? 0)]);
 
         // --- updating a number reindexes it -------------------------------
@@ -1189,8 +1308,12 @@ try {
         $patient = new TestClient('phonePatient');
         $patient->login($email, 'TestPass123!');
         [$s, $r] = $patient->patch('api/auth/profile.php', [
-            'full_name'    => 'Phone Probe',
+            'full_name' => 'Phone Probe',
             'phone_number' => '+63 917 555 0202',
+            'emergency_contact' => 'Test Contact',
+            'emergency_contact_phone' => '09175550199',
+            'home_address' => '1 Test Street, Dasmarinas',
+            'date_of_birth' => '1990-01-01',
         ]);
         $t->eq(true, $r['success'] ?? null, 'a patient can change their own phone number');
 
@@ -1205,15 +1328,24 @@ try {
         $old->execute([phoneBlindIndex('0917 555 0101')]);
         $t->eq(0, (int)$old->fetchColumn(), 'the previous number no longer matches');
 
-        // --- clearing the number clears the index -------------------------
-        [$s, $r] = $patient->patch('api/auth/profile.php', [
-            'full_name'    => 'Phone Probe',
-            'phone_number' => '',
-        ]);
+        // --- required phone numbers cannot be cleared ---------------------
         $row->execute([$email]);
-        $cleared = $row->fetch();
-        $t->ok($cleared['phone_number'] === null && $cleared['phone_number_hash'] === null,
-            'clearing the number clears both columns');
+        $beforeInvalidClear = $row->fetch();
+        [$s, $r] = $patient->patch('api/auth/profile.php', [
+            'full_name' => 'Phone Probe',
+            'phone_number' => '',
+            'emergency_contact' => 'Test Contact',
+            'emergency_contact_phone' => '09175550199',
+            'home_address' => '1 Test Street, Dasmarinas',
+            'date_of_birth' => '1990-01-01',
+        ]);
+        $t->eq(422, $s, 'a required profile phone number cannot be cleared');
+        $row->execute([$email]);
+        $afterInvalidClear = $row->fetch();
+        $t->eq(phoneForDisplay($beforeInvalidClear['phone_number']), phoneForDisplay($afterInvalidClear['phone_number']),
+            'rejected phone clearing leaves the saved number unchanged');
+        $t->eq($beforeInvalidClear['phone_number_hash'], $afterInvalidClear['phone_number_hash'],
+            'rejected phone clearing leaves the blind index unchanged');
 
         // --- cleanup (records reference the user, so remove them first) ----
         $pdo->prepare("DELETE FROM dental_records WHERE patient_id = ?")->execute([(int)$created['id']]);
@@ -1228,7 +1360,7 @@ try {
         $php  = 'C:\xampp\php\php.exe';
 
         // The configured key must decrypt the encrypted rows that exist.
-        exec(sprintf('"%s" %s 2>&1', $php, escapeshellarg(str_replace('/', '\\', $root . '/tools/check-key.php'))), $out, $code);
+        exec(sprintf('"%s" %s 2>&1', $php, testShellArg(str_replace('/', '\\', $root . '/tools/check-key.php'))), $out, $code);
         $output = implode("\n", $out);
         $t->eq(0, $code, 'check-key.php reports the key decrypts live data', trim(substr($output, -200)));
         $t->ok(str_contains($output, 'VERIFIED'), 'check-key.php prints VERIFIED');
@@ -1236,15 +1368,15 @@ try {
         // A key file containing the active key must verify.
         $keyFile = sys_get_temp_dir() . '/br_key_verify.txt';
         exec(sprintf('"%s" %s --to=%s 2>&1', $php,
-            escapeshellarg(str_replace('/', '\\', $root . '/tools/export-key.php')),
-            escapeshellarg(str_replace('/', '\\', $keyFile))
+            testShellArg(str_replace('/', '\\', $root . '/tools/export-key.php')),
+            testShellArg(str_replace('/', '\\', $keyFile))
         ), $exportOut, $exportCode);
         $t->eq(0, $exportCode, 'export-key.php writes a key file');
 
         if (is_file($keyFile)) {
             exec(sprintf('"%s" %s %s 2>&1', $php,
-                escapeshellarg(str_replace('/', '\\', $root . '/tools/verify-key-backup.php')),
-                escapeshellarg(str_replace('/', '\\', $keyFile))
+                testShellArg(str_replace('/', '\\', $root . '/tools/verify-key-backup.php')),
+                testShellArg(str_replace('/', '\\', $keyFile))
             ), $verifyOut, $verifyCode);
             $t->eq(0, $verifyCode, 'the exported key file verifies against the live key');
 
@@ -1255,8 +1387,8 @@ try {
             file_put_contents($wrongFile, $wrong);
 
             exec(sprintf('"%s" %s %s 2>&1', $php,
-                escapeshellarg(str_replace('/', '\\', $root . '/tools/verify-key-backup.php')),
-                escapeshellarg(str_replace('/', '\\', $wrongFile))
+                testShellArg(str_replace('/', '\\', $root . '/tools/verify-key-backup.php')),
+                testShellArg(str_replace('/', '\\', $wrongFile))
             ), $badOut, $badCode);
             $t->ok($badCode !== 0, 'a file with the wrong key is rejected');
 

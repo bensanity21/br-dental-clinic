@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
-  <link rel="stylesheet" href="style.css?v=59">
+  <link rel="stylesheet" href="style.css?v=61">
 </head>
 <body>
   <a class="skip-link" href="#views-viewport">Skip to main content</a>
@@ -41,7 +41,7 @@
   </div>
   <section class="card form-card-narrow mt-4" aria-labelledby="admin-profile-security-heading">
     <h2 id="admin-profile-security-heading">Account Security</h2>
-    <p class="text-sub">Two-factor authentication is required for Super Admin sign-in. Manage recovery codes and authenticator settings from Settings.</p>
+    <p class="text-sub">Two-factor authentication is required for Super Admin and Secretary sign-in. Manage recovery codes and authenticator settings from Settings.</p>
     <button type="button" class="btn btn-outline" data-navigate="admin-settings">Open security settings</button>
   </section>
   <div class="card form-card-narrow mt-4">
@@ -145,6 +145,7 @@
                     <th>Service</th>
                     <th>Assigned Doctor</th>
                     <th>Status</th>
+                    <th>Payment</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -377,7 +378,18 @@
                 <option value="cancelled">Cancelled</option>
                 <option value="">All</option>
               </select>
-              <button type="button" class="btn btn-primary" id="btn-followup-create">New Follow-up</button>
+              <button type="button" class="btn btn-outline" id="btn-followup-task-create">New follow-up task</button>
+              <button type="button" class="btn btn-primary" id="btn-followup-create">Schedule checkup</button>
+            </div>
+          </div>
+          <div class="card mb-3">
+            <h2>Scheduled follow-up checkups</h2>
+            <p class="text-sub">These are regular appointments visible to the patient and clinic. Email status reflects confirmed SMTP delivery.</p>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead><tr><th>Patient</th><th>Date &amp; Time</th><th>Treatment / Visit type</th><th>Dentist</th><th>Appointment status</th><th>Email status</th></tr></thead>
+                <tbody id="admin-followup-appointments-tbody"><tr><td colspan="6" class="empty-cell">Loading checkups…</td></tr></tbody>
+              </table>
             </div>
           </div>
           <div class="card">
@@ -398,6 +410,31 @@
                 </tbody>
               </table>
             </div>
+          </div>
+        </section>
+
+        <!-- ADMIN / SECRETARY: TRANSACTIONS -->
+        <section id="view-admin-transactions" class="page-view">
+          <div class="page-header flex-between">
+            <div>
+              <h1>Transactions</h1>
+              <p>Review treatment charges, optional add-ons, discounts, payments, and balances in PHP.</p>
+            </div>
+            <button type="button" class="btn btn-outline" id="btn-manage-transaction-addons">Manage add-ons</button>
+          </div>
+          <div class="card">
+            <div class="transaction-toolbar">
+              <label>Search<input type="search" id="transactions-search" aria-label="Search transactions" placeholder="Patient, service, or appointment"></label>
+              <label>Status<select id="transactions-status" aria-label="Filter transactions by status"><option value="">All statuses</option><option>Open</option><option>Partially paid</option><option>Paid</option><option>Cancelled</option></select></label>
+              <button type="button" class="btn btn-secondary" id="btn-refresh-transactions">Refresh</button>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead><tr><th>Patient / visit</th><th>Service</th><th>Base</th><th>Add-ons</th><th>Discount</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="transactions-tbody"><tr><td colspan="10" class="empty-cell">Open Transactions to load records.</td></tr></tbody>
+              </table>
+            </div>
+            <nav id="transactions-pagination" class="pagination mt-3" aria-label="Transaction pages"></nav>
           </div>
         </section>
 
@@ -501,7 +538,7 @@
             <p>Manage clinic information, operating days, and hours.</p>
           </div>
           <div class="admin-settings-grid">
-            <section class="card form-card-narrow" aria-labelledby="clinic-details-heading">
+            <section class="card form-card-narrow secretary-hidden-setting" aria-labelledby="clinic-details-heading">
               <h2 id="clinic-details-heading">Clinic Details</h2>
               <form id="admin-clinic-info-form">
                 <fieldset class="settings-fieldset"><legend class="sr-only">Clinic details</legend>
@@ -521,7 +558,7 @@
                 </fieldset>
               </form>
             </section>
-            <section class="card form-card-narrow" aria-labelledby="clinic-hours-heading">
+            <section class="card form-card-narrow secretary-hidden-setting" aria-labelledby="clinic-hours-heading">
               <h2 id="clinic-hours-heading">Operating Hours</h2>
               <p class="text-sub">Set the days and hours the clinic is open.</p>
               <form id="schedule-settings-form">
@@ -538,7 +575,7 @@
                 </fieldset>
               </form>
             </section>
-            <section class="card form-card-narrow" aria-labelledby="admin-ip-heading">
+            <section class="card form-card-narrow secretary-hidden-setting" aria-labelledby="admin-ip-heading">
               <h2 id="admin-ip-heading">Administrator Access</h2>
               <p class="text-sub">
                 Optionally restrict administrator sign-in to approved networks.
@@ -596,7 +633,7 @@
                 <ul id="mfa-regen-codes-list" class="mfa-recovery-list"></ul>
                 <p class="field-hint">Store them in a password manager or printed copy, not only in this browser.</p>
               </div>
-              <p class="field-hint mt-2">
+              <p class="field-hint mt-2" id="mfa-admin-recovery-help">
                 Locked out with no phone and no codes? On the server run:
                 <code>php tools/regenerate-mfa-recovery.php admin@brdental.com --reset-mfa</code>
               </p>
@@ -610,7 +647,7 @@
             <div>
               <p class="section-kicker">ACCESS MANAGEMENT</p>
               <h1>Users &amp; Roles</h1>
-              <p>Review user and Super Admin responsibilities and manage staff accounts.</p>
+              <p>Review the Patient, Secretary, and Super Admin roles and their responsibilities.</p>
             </div>
             <button type="button" class="btn btn-primary" id="btn-create-user">Create account</button>
           </div>
@@ -621,17 +658,12 @@
                 <p class="section-kicker">ACCOUNT SETUP</p>
                 <h2 id="account-flow-title">Who creates each account</h2>
               </div>
-              <p class="flow-note">Patients sign up publicly; dentists are created by the Super Admin.</p>
+              <p class="flow-note">Patients register publicly. The Super Admin provisions staff accounts.</p>
             </div>
             <ol class="account-flow-list">
-              <li>
-                <span class="flow-step-number">01</span>
-                <div><h3>Super Admin</h3><p>Creates dentist accounts and manages all clinic records.</p></div>
-              </li>
-              <li>
-                <span class="flow-step-number">02</span>
-                <div><h3>Patient</h3><p>Registers through public sign-up and books their own appointments.</p></div>
-              </li>
+              <li><span class="flow-step-number">01</span><div><h3>Super Admin</h3><p>Manages clinic setup, staff access and all clinic records. MFA is required.</p></div></li>
+              <li><span class="flow-step-number">02</span><div><h3>Secretary</h3><p>Signs in separately with MFA to manage appointments, follow-ups, clinical records, activity and transactions.</p></div></li>
+              <li><span class="flow-step-number">03</span><div><h3>Patient</h3><p>Registers through public sign-up and manages their own appointments and records.</p></div></li>
             </ol>
           </section>
 
@@ -642,14 +674,27 @@
                 <h2 id="role-permissions-title">Roles and permissions</h2>
               </div>
             </div>
-            <div id="role-permission-list" class="role-permission-list"></div>
+            <div id="role-permission-list" class="role-permission-list">
+              <article class="role-permission-card">
+                <div class="role-card-heading"><span class="role-mark" aria-hidden="true">SA</span><div><h3>Super Admin</h3><p>Full clinic administration · MFA required</p></div></div>
+                <ul class="permission-list"><li>Manage clinic setup, services, schedules, and staff access</li><li>Review all appointments, patients, records, and reports</li><li>Manage security settings and audit history</li></ul>
+              </article>
+              <article class="role-permission-card">
+                <div class="role-card-heading"><span class="role-mark" aria-hidden="true">SE</span><div><h3>Secretary</h3><p>Clinic operations · MFA required</p></div></div>
+                <ul class="permission-list"><li>Manage appointments and patient follow-ups</li><li>View and update clinical records and transactions</li><li>Review activity history; no clinic or staff security settings</li></ul>
+              </article>
+              <article class="role-permission-card">
+                <div class="role-card-heading"><span class="role-mark" aria-hidden="true">P</span><div><h3>Patient</h3><p>Personal care account</p></div></div>
+                <ul class="permission-list"><li>Manage their own profile and appointments</li><li>View their own records and clinic services</li><li>Cannot access staff or other patients’ information</li></ul>
+              </article>
+            </div>
           </section>
 
           <section class="card staff-user-panel" aria-labelledby="all-users-title">
             <div class="staff-user-heading">
               <div>
                 <h2 id="all-users-title">All accounts</h2>
-                <p class="text-sub">Patients register themselves. Dentist accounts are created here by the Super Admin.</p>
+                <p class="text-sub">Patients register themselves. Staff accounts are provisioned by the Super Admin.</p>
               </div>
             </div>
             <div class="table-scroll">
@@ -686,9 +731,9 @@
       </div>
     </div>
   </div>
-  <script type="module" src="scripts/api.js?v=9"></script>
-  <script type="module" src="scripts/modal.js?v=11"></script>
+  <script type="module" src="scripts/api.js?v=12"></script>
+  <script type="module" src="scripts/modal.js?v=12"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
-  <script type="module" src="scripts/portal.js?v=81"></script>
+  <script type="module" src="scripts/portal.js?v=95"></script>
 </body>
 </html>

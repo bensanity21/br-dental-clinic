@@ -3,7 +3,7 @@
 // Extracted from portal.js. Owns its own pagination and filter state, so the
 // host file no longer needs to know anything about it beyond initActivityLog().
 
-import { api, showToast, escapeHtml } from '../portal-context.js?v=3';
+import { api, showToast, escapeHtml } from '../portal-context.js?v=5';
 
 /** Readable labels for the dotted action names written by the API. */
 const ACTIVITY_LABELS = {

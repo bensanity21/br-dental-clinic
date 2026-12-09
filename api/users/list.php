@@ -1,5 +1,5 @@
 <?php
-// api/users/list.php - List users (super-admin only)
+// api/users/list.php - List users (super-admin); Secretaries may list patients only.
 // GET: ?role=patient|super-admin (optional), ?q=search, ?page=, ?limit=
 // The doctor login role has been removed; clinic dentists live in the
 // `dentists` directory table and are managed from the Availability page.
@@ -8,10 +8,14 @@ require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 
 requireLogin();
-requireRole(['super-admin']);
+requireRole(['super-admin', 'secretary']);
 $user = currentUser();
 
 $roleFilter = $_GET['role'] ?? '';
+if ($user['role'] === 'secretary') {
+    // A Secretary can read the patient directory, never other staff accounts.
+    $roleFilter = 'patient';
+}
 $qRaw = $_GET['q'] ?? '';
 $q = is_string($qRaw) ? trim($qRaw) : '';
 $pageRaw = $_GET['page'] ?? '1';

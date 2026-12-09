@@ -1,7 +1,8 @@
 // scripts/login-page.js - Sign-in + structured unverified-email warning UX
 import { bindPasswordToggles, clearFieldErrors, setAuthAlert, showFieldError, validateEmail } from "./helpers.js";
-import { api, redirectIfSignedIn, setCsrfToken } from "./api.js?v=9";
+import { api, redirectIfSignedIn, setCsrfToken } from "./api.js?v=12";
 import { showToast } from "./toast.js";
+import { readPendingBooking } from './booking-intent.js?v=3';
 
 bindPasswordToggles();
 
@@ -9,8 +10,8 @@ redirectIfSignedIn();
 window.addEventListener('pageshow', (e) => { if (e.persisted) redirectIfSignedIn(); });
 
 if (new URLSearchParams(window.location.search).get('intent') === 'booking') {
-  const signupLink = document.querySelector('a[href="signup.html"]');
-  if (signupLink) signupLink.href = 'signup.html?intent=booking';
+  const signupLink = document.querySelector('a[href="signup"]');
+  if (signupLink) signupLink.href = 'signup?intent=booking';
 }
 
 const form = document.getElementById("signin-form");
@@ -18,6 +19,7 @@ const mfaPanel = document.getElementById('mfa-panel');
 const mfaEnrollment = document.getElementById('mfa-enrollment');
 const mfaCodeForm = document.getElementById('mfa-code-form');
 const mfaRecoveryPanel = document.getElementById('mfa-recovery-panel');
+const mfaCodeInput = document.getElementById('mfa-code');
 const verifyWarning = document.getElementById('verify-warning');
 const verifySuccess = document.getElementById('verify-warning-success');
 const resendVerifyBtn = document.getElementById('btn-login-resend-verify');
@@ -35,7 +37,7 @@ function showVerifyWarning() {
   verifyWarning?.classList.remove('hidden');
   verifySuccess?.classList.add('hidden');
   // Keep the default login view minimal: hide the old bottom resend link.
-  document.querySelectorAll('.auth-switch-text a[href="verify-email.html"]').forEach((el) => {
+  document.querySelectorAll('.auth-switch-text a[href="verify-email"]').forEach((el) => {
     const p = el.closest('p');
     if (p) p.classList.add('hidden');
   });
@@ -43,10 +45,11 @@ function showVerifyWarning() {
 
 function redirectAfterLogin(data) {
   showToast("Welcome back, " + (data.name || 'there') + "!");
-  const wantsBooking = new URLSearchParams(window.location.search).get('intent') === 'booking';
-  const redirectUrl = data.role === "super-admin"
-    ? new URL("./admin.html", document.baseURI).href
-    : new URL(wantsBooking ? "./user.html#view-patient-book" : "./user.html", document.baseURI).href;
+  const wantsBooking = new URLSearchParams(window.location.search).get('intent') === 'booking'
+    || Boolean(readPendingBooking());
+  const redirectUrl = data.role !== "patient"
+    ? new URL("./admin", document.baseURI).href
+    : new URL(wantsBooking ? "./patient?view=book&complete_booking=1" : "./patient", document.baseURI).href;
   window.location.replace(redirectUrl);
 }
 
@@ -54,11 +57,17 @@ async function startMfaFlow(result) {
   setCsrfToken(result.data.csrf_token);
   form?.classList.add('hidden');
   mfaPanel?.classList.remove('hidden');
+  if (mfaCodeInput) {
+    mfaCodeInput.value = '';
+    mfaCodeInput.inputMode = 'text';
+    mfaCodeInput.maxLength = 19;
+    mfaCodeInput.placeholder = 'XXXX-XXXX-XXXX-XXXX';
+  }
 
   if (result.data.mfa_enrollment_required) {
     const setup = await api.post('auth/mfa.php', { action: 'begin-enrollment' });
     if (!setup?.success) {
-      setAuthAlert(setup?.message || 'Administrator setup is temporarily unavailable.', 'danger');
+      setAuthAlert(setup?.message || 'Staff account setup is temporarily unavailable.', 'danger');
       return;
     }
     document.getElementById('mfa-secret').textContent = setup.data.secret;
@@ -69,6 +78,12 @@ async function startMfaFlow(result) {
     setAuthAlert('Enter the current code from your authenticator app. A recovery code also works once.', 'info');
   }
 }
+
+mfaCodeInput?.addEventListener('input', () => {
+  const raw = mfaCodeInput.value.replace(/[^0-9a-f]/gi, '').toUpperCase().slice(0, 16);
+  const groups = raw.match(/.{1,4}/g) || [];
+  mfaCodeInput.value = groups.join('-');
+});
 
 document.getElementById('mfa-copy-secret')?.addEventListener('click', async () => {
   const secret = document.getElementById('mfa-secret')?.textContent || '';
@@ -81,16 +96,17 @@ document.getElementById('mfa-copy-secret')?.addEventListener('click', async () =
 });
 
 document.getElementById('mfa-finish')?.addEventListener('click', () => {
-  window.location.replace(new URL('./admin.html', document.baseURI).href);
+  window.location.replace(new URL('./admin', document.baseURI).href);
 });
 
 if (mfaCodeForm) {
   mfaCodeForm.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const input = document.getElementById('mfa-code');
-    const code = input?.value.trim() || '';
+    const input = mfaCodeInput;
+    const entered = input?.value.trim() || '';
+    const code = entered.replace(/-/g, '');
     if (!code) {
-      setAuthAlert('Enter an authenticator or recovery code.', 'danger');
+      setAuthAlert('Enter your authenticator or recovery code.', 'danger');
       input?.focus();
       return;
     }
@@ -113,7 +129,7 @@ if (mfaCodeForm) {
         }));
         mfaCodeForm.classList.add('hidden');
         mfaRecoveryPanel?.classList.remove('hidden');
-        setAuthAlert('Administrator MFA is enabled. Save each recovery code somewhere private.', 'success');
+        setAuthAlert('MFA is enabled. Save each recovery code somewhere private.', 'success');
         return;
       }
       if (result.data?.recovery_low || result.data?.recovery_used_this_sign_in) {
@@ -229,5 +245,5 @@ if (form) {
   });
 }
 
-import { loadClinicInfo } from './clinic-info.js?v=2';
+import { loadClinicInfo } from './clinic-info.js?v=3';
 loadClinicInfo();

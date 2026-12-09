@@ -207,7 +207,7 @@ if (Test-Path $autoload) {
 # ---------------------------------------------------------------- 8. Summary
 Write-Step 8 "Summary"
 
-$siteUrl = "http://localhost/$(Split-Path $ProjectRoot -Leaf)/login.html"
+$siteUrl = "http://localhost/$(Split-Path $ProjectRoot -Leaf)/login"
 Write-Host ""
 Write-Host "  Project folder : $ProjectRoot" -ForegroundColor White
 Write-Host "  Site URL       : $siteUrl" -ForegroundColor Green

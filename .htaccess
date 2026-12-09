@@ -42,6 +42,12 @@ Options -Indexes
 <Files "setup.html">
     Require local
 </Files>
+<Files "user.html">
+    Require all denied
+</Files>
+<Files "admin.html">
+    Require all denied
+</Files>
 <Files "first-admin.php">
     Require local
 </Files>
@@ -57,6 +63,7 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteRule ^(tools|database|backups|docs|tests)/ - [F,L]
+    RewriteRule ^private-storage/ - [F,L]
     RewriteRule ^scripts/tools/ - [F,L]
     RewriteRule ^scripts/.*\.php$ - [F,L]
 </IfModule>
@@ -65,6 +72,23 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteRule (^|/)\.git(/|$) - [F,L]
+
+    # Canonical, extension-free page routes. Redirect legacy URLs while keeping
+    # query parameters such as the booking intent intact.
+    RewriteRule ^index\.html$ ./ [R=302,L,NE]
+    RewriteRule ^dentist\.html$ dentists [R=302,L,NE]
+    RewriteRule ^(login|signup|services|dentists|about|privacy|forgot-password|reset-password|verify-email)\.html$ $1 [R=302,L,NE]
+    RewriteRule ^user\.html$ patient [R=302,L,NE]
+    RewriteRule ^admin\.html$ admin [R=302,L,NE]
+    RewriteRule ^dentist/?$ dentists [R=302,L,NE]
+    RewriteRule ^(login|signup|services|dentists|about|privacy|forgot-password|reset-password|verify-email|book|patient|admin)/$ $1 [R=302,L,NE]
+
+    # Public pages keep their existing HTML templates. The portal entry points
+    # go through PHP guards before their static shells are included.
+    RewriteRule ^$ index.html [END]
+    RewriteRule ^(login|signup|services|dentists|about|privacy|forgot-password|reset-password|verify-email|book)/?$ $1.html [END]
+    RewriteRule ^patient/?$ patient.php [END]
+    RewriteRule ^admin/?$ admin.php [END]
 
     # Missing API endpoints return JSON (not the HTML 404 page).
     # Matches any path segment named "api" so the app folder name does not matter.

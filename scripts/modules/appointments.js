@@ -1,5 +1,7 @@
 // scripts/modules/appointments.js - patient/admin appointment tables, cancel/reschedule.
-import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=3';
+import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=5';
+import { showClinicalRecordDetails } from './record-view.js?v=1';
+import { setButtonLoading } from '../loading.js?v=1';
 
 /**
  * @param {{
@@ -11,6 +13,70 @@ import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-c
 export function createAppointments({ el, getRole, refreshNotifications }) {
   let adminApptPage = 1;
   let patientAppointmentsRefreshInFlight = false;
+
+  function paymentSummary(appointment, allowUpdate = false) {
+    if (!appointment.payment_method) return 'Not recorded';
+    const amount = Number(appointment.payment_amount);
+    const amountText = Number.isFinite(amount) ? '₱' + amount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—';
+    const status = appointment.payment_status || 'Pending';
+    const action = allowUpdate && status === 'Pending' && appointment.status !== 'Cancelled'
+      ? '<button type="button" class="btn btn-sm btn-outline" data-payment-appointment="' + Number(appointment.id) + '">Confirm receipt</button>'
+      : allowUpdate && status === 'Paid'
+        ? '<button type="button" class="btn btn-sm btn-outline" data-payment-receipt="' + Number(appointment.id) + '">View / Print receipt</button>'
+        : '';
+    const created = appointment.payment_created_at ? '<div class="text-sub">Recorded ' + escapeHtml(appointment.payment_created_at) + '</div>' : '';
+    const paid = status === 'Paid' && appointment.payment_paid_at ? '<div class="text-sub">Received ' + escapeHtml(appointment.payment_paid_at) + '</div>' : '';
+    const state = status === 'Paid' ? 'received' : 'preference only';
+    return '<strong>' + amountText + '</strong><div>Preferred: ' + escapeHtml(appointment.payment_method) + ' · ' + state + '</div>' + created + paid + action;
+  }
+
+  async function showRecordImages(recordId) {
+    const detail = await api.get('records/detail.php?id=' + encodeURIComponent(recordId));
+    if (!detail.success) { showToast(detail.message || 'The visit record could not be loaded.', 'error'); return; }
+    const record = detail.data || {};
+    const result = await api.get('records/images.php?record_id=' + encodeURIComponent(recordId));
+    if (!result.success) { showToast(result.message || 'Could not load clinical images.', 'error'); return; }
+    const images = result.data || [];
+    const context = '<p class="field-hint"><strong>' + escapeHtml(record.patient_name || 'Patient') + '</strong> · ' +
+      escapeHtml(record.record_date || '') + ' · ' + escapeHtml(record.treatment_procedure || record.visit_type || 'Dental visit') + '</p>';
+    const body = context + (images.length ? '<div class="clinical-images-grid">' + images.map((image) => {
+      const src = new URL('./api/records/image.php?id=' + Number(image.id), document.baseURI).href;
+      return '<figure><img src="' + escapeHtml(src) + '" alt="' + escapeHtml(image.description || 'Clinical image') + '" loading="lazy">' +
+        '<figcaption><strong>' + escapeHtml(image.description || 'Clinical image') + '</strong><span>' + escapeHtml(image.image_date || '') + '</span></figcaption></figure>';
+    }).join('') + '</div>' : '<p class="text-sub">No images are attached to this record.</p>');
+    openModal('Clinical Images', body, [{ text: 'Close', class: 'btn-primary', value: false }]);
+  }
+
+  async function renderPatientRecords() {
+    const tbody = document.getElementById('patient-records-tbody');
+    if (!tbody) return;
+    const result = await api.get('records/mine.php?page=1&limit=50');
+    if (!result.success) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">Clinical history could not be loaded.</td></tr>';
+      return;
+    }
+    const records = result.data || [];
+    if (!records.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No clinical records are available yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = records.map((record) => {
+      const summary = [
+        record.chief_complaint && ('Concern: ' + record.chief_complaint),
+        record.diagnosis && ('Diagnosis: ' + record.diagnosis),
+        record.examination_findings && ('Exam: ' + record.examination_findings),
+        record.treatment_plan && ('Plan: ' + record.treatment_plan),
+        record.prescribed_medication && ('Medication: ' + record.prescribed_medication),
+        record.clinical_notes,
+      ].filter(Boolean).join(' · ');
+      return '<tr><td>' + escapeHtml(record.record_date || '') + '</td>' +
+        '<td>' + escapeHtml(record.treatment_procedure || 'Dental visit') + (record.visit_type ? '<div class="text-sub">' + escapeHtml(record.visit_type) + '</div>' : '') + '</td>' +
+        '<td>' + escapeHtml(summary || 'Visit details recorded by the clinic.') + '</td>' +
+        '<td>' + escapeHtml(record.follow_up_date || '—') + '</td>' +
+        '<td><button type="button" class="btn btn-sm btn-outline" data-patient-record-details="' + Number(record.id) + '">Details</button> ' +
+          (Number(record.image_count) > 0 ? '<button type="button" class="btn btn-sm btn-outline" data-patient-record-images="' + Number(record.id) + '">Images (' + Number(record.image_count) + ')</button>' : '') + '</td></tr>';
+    }).join('');
+  }
 
   function renderPaginationNav(nav, pagination, onPage) {
     if (!nav) return;
@@ -41,6 +107,60 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
     };
   }
 
+  function printPaymentReceipt(receipt) {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      showToast('Allow pop-ups to open the printable receipt.', 'error');
+      return false;
+    }
+    const safe = (value) => escapeHtml(String(value ?? '—'));
+    const amount = Number(receipt.amount);
+    const amountText = Number.isFinite(amount)
+      ? '₱' + amount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : '—';
+    printWindow.document.write('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Payment receipt</title>' +
+      '<style>body{font:15px/1.55 Arial,sans-serif;color:#17212b;word-spacing:.04em;margin:40px auto;max-width:720px;padding:0 24px}header{text-align:center;border-bottom:2px solid #167b69;padding-bottom:18px;margin-bottom:28px}h1{font-size:24px;margin:0 0 8px}p{margin:10px 0}.label{color:#58656d;display:inline-block;min-width:145px}.total{font-size:21px;font-weight:bold;border-top:1px solid #ccd5d2;margin-top:24px;padding-top:18px}@media print{body{margin:0 auto}}</style></head><body>' +
+      '<header><h1>' + safe(receipt.clinic_name || 'BR Dental Clinic') + '</h1><p>' + safe(receipt.clinic_address) + '</p><p>' + safe(receipt.clinic_phone) + '</p></header>' +
+      '<h2>Payment receipt</h2><p><span class="label">Receipt:</span> BR-' + Number(receipt.payment_id) + '</p>' +
+      '<p><span class="label">Date received:</span> ' + safe(receipt.paid_at) + '</p>' +
+      '<p><span class="label">Patient:</span> ' + safe(receipt.patient_name) + '</p>' +
+      '<p><span class="label">Appointment:</span> ' + safe(receipt.appointment_date) + ' · ' + safe(receipt.time_slot) + '</p>' +
+      '<p><span class="label">Service:</span> ' + safe(receipt.service_name) + '</p>' +
+      '<p><span class="label">Dentist:</span> ' + safe(receipt.dentist_name) + '</p>' +
+      '<p><span class="label">Payment method:</span> ' + safe(receipt.method) + '</p>' +
+      '<p><span class="label">Received by:</span> ' + safe(receipt.verified_by) + '</p>' +
+      '<p class="total">Amount received: ' + amountText + ' ' + safe(receipt.currency || 'PHP') + '</p>' +
+      '<script>window.addEventListener("load",function(){window.print()})<\/script></body></html>');
+    printWindow.opener = null;
+    printWindow.document.close();
+    return true;
+  }
+
+  async function openPaymentReceipt(appointmentId) {
+    const result = await api.get('payments/receipt.php?appointment_id=' + encodeURIComponent(appointmentId));
+    if (!result.success) {
+      showToast(result.message || 'Could not load the payment receipt.', 'error');
+      return;
+    }
+    const receipt = result.data || {};
+    const amount = Number(receipt.amount);
+    const amountText = Number.isFinite(amount)
+      ? '₱' + amount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : '—';
+    const safe = (value) => escapeHtml(String(value ?? '—'));
+    const body = '<section class="card receipt-preview"><p><strong>' + safe(receipt.clinic_name || 'BR Dental Clinic') + '</strong></p>' +
+      '<p>' + safe(receipt.clinic_address) + '</p><p>' + safe(receipt.clinic_phone) + '</p><hr>' +
+      '<p><strong>Receipt BR-' + Number(receipt.payment_id) + '</strong> · ' + safe(receipt.paid_at) + '</p>' +
+      '<p>Patient: ' + safe(receipt.patient_name) + '</p><p>Appointment: ' + safe(receipt.appointment_date) + ' · ' + safe(receipt.time_slot) + '</p>' +
+      '<p>Service: ' + safe(receipt.service_name) + '</p><p>Dentist: ' + safe(receipt.dentist_name) + '</p>' +
+      '<p>Payment method: ' + safe(receipt.method) + '</p><p>Received by: ' + safe(receipt.verified_by) + '</p>' +
+      '<p><strong>Amount received: ' + amountText + ' ' + safe(receipt.currency || 'PHP') + '</strong></p></section>';
+    await openModal('Payment receipt', body, [
+      { text: 'Close', class: 'btn-outline', value: false },
+      { text: 'Print receipt', class: 'btn-primary', value: () => printPaymentReceipt(receipt) },
+    ]);
+  }
+
   async function renderPatientAppointments(seedAppointment = null) {
     const res = await api.get('appointments/mine.php');
     if (!res.success) { showToast('Failed to load appointments.', 'error'); return; }
@@ -48,16 +168,38 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
     if (seedAppointment?.id && !appts.some((appointment) => Number(appointment.id) === Number(seedAppointment.id))) {
       appts.unshift(seedAppointment);
     }
+    const followupAppointments = appts.filter((appointment) =>
+      appointment.visit_type || appointment.source_record_id || appointment.source_appointment_id
+    );
+    const manilaToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date());
+    const upcomingFollowups = followupAppointments.filter((appointment) =>
+      String(appointment.appointment_date || '') >= manilaToday
+      && !['Completed', 'Cancelled', 'No-show'].includes(appointment.status)
+    );
+    const pastFollowups = followupAppointments.filter((appointment) => !upcomingFollowups.includes(appointment));
+    const renderFollowupRows = (items, emptyMessage) => items.length
+      ? items.map((appointment) => '<tr>' +
+        '<td>' + escapeHtml(appointment.appointment_date || '—') + ' · ' + escapeHtml(appointment.time_slot || '—') + '</td>' +
+        '<td>' + escapeHtml(appointment.dentist_name || '—') + '</td>' +
+        '<td>' + escapeHtml(appointment.visit_type || appointment.service_name || 'Follow-up visit') + '</td>' +
+        '<td><span class="status-tag status-' + escapeHtml(String(appointment.status || 'Pending').toLowerCase().replace(/[^a-z-]/g, '-')) + '">' + escapeHtml(appointment.status || 'Pending') + '</span></td>' +
+        '</tr>').join('')
+      : '<tr><td colspan="4" class="empty-cell">' + escapeHtml(emptyMessage) + '</td></tr>';
+    const upcomingFollowupsBody = document.getElementById('patient-followups-upcoming');
+    const pastFollowupsBody = document.getElementById('patient-followups-past');
+    if (upcomingFollowupsBody) upcomingFollowupsBody.innerHTML = renderFollowupRows(upcomingFollowups, 'No upcoming follow-up checkups.');
+    if (pastFollowupsBody) pastFollowupsBody.innerHTML = renderFollowupRows(pastFollowups, 'No past follow-up checkups.');
     if (el.patientAppointmentsTbody) {
       if (appts.length === 0) {
-        el.patientAppointmentsTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No appointments found.</td></tr>';
+        el.patientAppointmentsTbody.innerHTML = '<tr><td colspan="6" class="empty-cell">No appointments found.</td></tr>';
       } else {
         el.patientAppointmentsTbody.innerHTML = appts.map((a) => (
           '<tr>' +
           '<td>' + escapeHtml(a.appointment_date) + ' at ' + escapeHtml(a.time_slot) + '</td>' +
-          '<td>' + escapeHtml(a.service_name || '') + '</td>' +
+          '<td>' + escapeHtml(a.service_name || '') + (a.visit_type ? '<div class="text-sub">' + escapeHtml(a.visit_type) + '</div>' : '') + '</td>' +
           '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
           '<td><span class="status-tag status-' + escapeHtml((a.status || 'Pending').toLowerCase().replace(/[^a-z-]/g, '')) + '">' + escapeHtml(a.status || '') + '</span></td>' +
+          '<td>' + paymentSummary(a) + '</td>' +
           '<td>' + (a.status === 'Pending' || a.status === 'Approved'
             ? '<button type="button" class="btn btn-sm btn-outline" data-patient-appointment-action="reschedule" data-appointment-id="' + Number(a.id) + '" data-appointment-date="' + escapeHtml(a.appointment_date) + '">Reschedule</button> ' +
               '<button type="button" class="btn btn-sm btn-outline" data-patient-appointment-action="cancel" data-appointment-id="' + Number(a.id) + '">Cancel</button>'
@@ -66,6 +208,7 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
         )).join('');
       }
     }
+    await renderPatientRecords();
   }
 
   function startPatientAppointmentPolling() {
@@ -98,7 +241,7 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
     if (el.adminAppointmentsTbody) {
       if (visibleAppointments.length === 0) {
         const emptyMessage = appts.length ? 'No appointments match this status.' : 'No appointments found.';
-        el.adminAppointmentsTbody.innerHTML = '<tr><td colspan="6" class="empty-cell">' + emptyMessage + '</td></tr>';
+        el.adminAppointmentsTbody.innerHTML = '<tr><td colspan="7" class="empty-cell">' + emptyMessage + '</td></tr>';
       } else {
         const role = getRole();
         const iconButton = (a, action, label, icon, variant) =>
@@ -129,9 +272,10 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
             '<tr>' +
             '<td>' + escapeHtml(a.appointment_date) + ' (' + escapeHtml(a.time_slot) + ')</td>' +
             '<td>' + (role === 'super-admin' ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(a.patient_id) + '">' + escapeHtml(a.patient_name || '') + '</button>' : escapeHtml(a.patient_name || '')) + '</td>' +
-            '<td>' + escapeHtml(a.service_name || '') + '</td>' +
+            '<td>' + escapeHtml(a.service_name || '') + (a.visit_type ? '<div class="text-sub">' + escapeHtml(a.visit_type) + '</div>' : '') + '</td>' +
             '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
             '<td><span class="status-tag ' + statusClass + '">' + escapeHtml(a.status || '') + '</span></td>' +
+            '<td>' + paymentSummary(a, role === 'super-admin' || role === 'secretary') + '</td>' +
             '<td>' + actions + '</td>' +
             '</tr>'
           );
@@ -143,6 +287,43 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
       renderAdminAppointments();
     });
   }
+
+  el.adminAppointmentsTbody?.addEventListener('click', async (event) => {
+    const receiptButton = event.target.closest('[data-payment-receipt]');
+    if (receiptButton) {
+      await openPaymentReceipt(Number(receiptButton.dataset.paymentReceipt));
+      return;
+    }
+    const button = event.target.closest('[data-payment-appointment]');
+    if (!button || button.disabled) return;
+    const appointmentId = Number(button.dataset.paymentAppointment);
+    if (!appointmentId) return;
+    const confirmed = await confirmModal({ title: 'Confirm Payment', message: 'Confirm that the clinic received the full payment for this appointment?' });
+    if (!confirmed) return;
+    button.disabled = true;
+    const result = await api.patch('payments/update.php', { appointment_id: appointmentId });
+    if (!result.success) {
+      showToast(result.message || 'Payment could not be updated.', 'error');
+      button.disabled = false;
+      return;
+    }
+    showToast('Payment marked as received.');
+    await renderAdminAppointments();
+    await openPaymentReceipt(appointmentId);
+  });
+
+  document.getElementById('patient-records-tbody')?.addEventListener('click', (event) => {
+    const detailsButton = event.target.closest('[data-patient-record-details]');
+    if (detailsButton) {
+      const id = Number(detailsButton.dataset.patientRecordDetails);
+      if (id > 0) showClinicalRecordDetails(id);
+      return;
+    }
+    const button = event.target.closest('[data-patient-record-images]');
+    if (!button) return;
+    const recordId = Number(button.dataset.patientRecordImages);
+    if (recordId > 0) showRecordImages(recordId);
+  });
 
   function localDateKey(date = new Date()) {
     const y = date.getFullYear();
@@ -186,17 +367,15 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
     const confirmed = await confirmModal({ title: 'Cancel Appointment', message: 'Are you sure you want to cancel this appointment?', danger: true });
     if (!confirmed) return;
     const cancelButton = document.querySelector('button[data-patient-appointment-action="cancel"][data-appointment-id="' + Number(id) + '"]');
-    if (cancelButton) cancelButton.disabled = true;
+    const restoreButton = setButtonLoading(cancelButton, 'Cancelling…');
     const res = await api.patch('appointments/status.php', { id, status: 'Cancelled' });
     if (res.success) {
       showToast('Appointment cancelled.');
       await renderPatientAppointments();
-      await renderAdminAppointments();
-      await renderAdminTodayAppointments();
       await refreshNotifications();
     } else {
       showToast(res.message || 'Failed to cancel.', 'error');
-      if (cancelButton) cancelButton.disabled = false;
+      restoreButton();
     }
   }
 

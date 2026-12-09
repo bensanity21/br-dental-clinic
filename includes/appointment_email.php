@@ -23,7 +23,7 @@ function brAppointmentPortalUrl(): string
     if ($base === '') {
         throw new RuntimeException('APP_BASE_URL is required before appointment links can be issued.');
     }
-    return $base . '/user.html';
+    return $base . '/patient';
 }
 
 /**
@@ -37,6 +37,7 @@ function brAppointmentPortalUrl(): string
  *   time: string,
  *   service?: string,
  *   dentist?: string,
+ *   visit_type?: string,
  *   old_date?: string,
  *   old_time?: string
  * } $ctx
@@ -58,6 +59,8 @@ function brAppointmentEmail(array $ctx): array
 
     $detailLines = [];
     if ($service !== '') $detailLines[] = "Service: {$service}";
+    $visitType = trim((string)($ctx['visit_type'] ?? ''));
+    if ($visitType !== '') $detailLines[] = "Visit type: {$visitType}";
     if ($dentist !== '') $detailLines[] = "Dentist: {$dentist}";
     if ($apptId !== '') $detailLines[] = "Appointment #: {$apptId}";
     $detailText = $detailLines !== [] ? implode("\n", $detailLines) : '';
@@ -196,15 +199,17 @@ function sendAppointmentEmail(string $toEmail, array $ctx): string
  * Fire-and-forget helper for API endpoints (post-commit).
  * Never throws; logs transport/template failures only.
  */
-function trySendAppointmentEmail(string $toEmail, array $ctx, string $label): void
+function trySendAppointmentEmail(string $toEmail, array $ctx, string $label): string
 {
     try {
         $result = sendAppointmentEmail($toEmail, $ctx);
         if ($result !== 'sent') {
             error_log("Appointment email ({$label}) not delivered: {$result}");
         }
+        return $result;
     } catch (Throwable $e) {
         error_log("Appointment email ({$label}) failed: " . $e->getMessage());
+        return 'failed';
     }
 }
 
@@ -212,7 +217,7 @@ function trySendAppointmentEmail(string $toEmail, array $ctx, string $label): vo
  * Deliver appointment mail after the JSON response has been flushed so SMTP
  * latency cannot hold up the patient/admin portal. Delivery remains best-effort
  * and failures are logged by trySendAppointmentEmail().
- * @param array<int, array{to:string, context:array, label:string}> $deliveries
+ * @param array<int, array{to:string, context:array, label:string, after_result?:callable}> $deliveries
  */
 function sendAppointmentEmailsAfterResponse(array $deliveries): void
 {
@@ -229,7 +234,14 @@ function sendAppointmentEmailsAfterResponse(array $deliveries): void
         // API requests can render refreshed tables and notifications at once.
         if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
         foreach ($deliveries as $delivery) {
-            trySendAppointmentEmail($delivery['to'], $delivery['context'], $delivery['label']);
+            $result = trySendAppointmentEmail($delivery['to'], $delivery['context'], $delivery['label']);
+            if (isset($delivery['after_result']) && is_callable($delivery['after_result'])) {
+                try {
+                    ($delivery['after_result'])($result);
+                } catch (Throwable $e) {
+                    error_log('Appointment email delivery status could not be saved.');
+                }
+            }
         }
     });
 }

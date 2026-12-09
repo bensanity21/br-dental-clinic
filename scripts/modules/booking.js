@@ -1,5 +1,8 @@
 // scripts/modules/booking.js - patient booking form: summary, steps, slots, submit.
-import { api, showToast, confirmModal, escapeHtml, t } from '../portal-context.js?v=3';
+import { showToast, confirmModal, escapeHtml, t } from '../portal-context.js?v=5';
+import { api } from '../api.js?v=12';
+import { readPendingBookingForFlow, clearPendingBooking, clearPendingBookingOnServer } from '../booking-intent.js?v=3';
+import { setButtonLoading } from '../loading.js?v=1';
 
 const SLOT_REASONS = { booked: 'Booked', passed: 'Unavailable', closed: 'Closed', off: 'Outside hours' };
 const WEEKDAY_JS = { 0: 7, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 }; // Date.getDay() → ISO 1-7
@@ -13,8 +16,21 @@ const WEEKDAY_JS = { 0: 7, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 }; // Date.getDay(
  */
 export function createBooking({ getServiceCatalog, onBooked, getSelectedDentistWeekdays }) {
   const bookTimeSelect = document.getElementById('book-time');
+  const paymentMethodSelect = document.getElementById('book-payment-method');
+  const paymentCountrySelect = document.getElementById('book-payment-country');
+  const paymentMobileInput = document.getElementById('book-payment-mobile');
   let bookingSlotsRequestId = 0;
   let bookingSubmitting = false;
+  let completingPendingBooking = false;
+
+  function updatePaymentFields() {
+    const needsEcash = ['E-Cash', 'E-Wallet'].includes(paymentMethodSelect?.value || '');
+    document.getElementById('book-ecash-fields')?.classList.toggle('hidden', !needsEcash);
+    if (paymentCountrySelect) paymentCountrySelect.disabled = !needsEcash;
+    if (paymentMobileInput) { paymentMobileInput.disabled = !needsEcash; paymentMobileInput.required = needsEcash; }
+    const summary = document.getElementById('booking-summary-payment');
+    if (summary) summary.textContent = needsEcash ? 'E-wallet · preferred method' : (paymentMethodSelect?.selectedOptions?.[0]?.textContent || 'Cash at the clinic') + ' · preferred method';
+  }
 
   function updateBookingSummary() {
     const serviceSelect = document.getElementById('book-service');
@@ -128,6 +144,82 @@ export function createBooking({ getServiceCatalog, onBooked, getSelectedDentistW
     }
   }
 
+  async function completePendingGuestBooking() {
+    if (completingPendingBooking || bookingSubmitting) return;
+    const pending = await readPendingBookingForFlow();
+    if (!pending) {
+      showToast('Your saved booking choice has expired. Please choose a time again.', 'error');
+      return;
+    }
+    completingPendingBooking = true;
+
+    const form = document.getElementById('booking-form');
+    const serviceSelect = document.getElementById('book-service');
+    const dentistSelect = document.getElementById('book-dentist');
+    const dateInput = document.getElementById('book-date');
+    const timeSelect = document.getElementById('book-time');
+    if (serviceSelect) serviceSelect.value = String(pending.service_id);
+    if (dentistSelect) dentistSelect.value = String(pending.dentist_id);
+    if (dateInput) dateInput.value = pending.appointment_date;
+    await refreshBookingSlots();
+
+    const availability = await api.get('appointments/slots.php?date=' + encodeURIComponent(pending.appointment_date)
+      + '&dentist_id=' + encodeURIComponent(pending.dentist_id)
+      + '&service_id=' + encodeURIComponent(pending.service_id));
+    const slot = availability.success && Array.isArray(availability.data?.slots)
+      ? availability.data.slots.find((item) => String(item.time) === pending.time_slot)
+      : null;
+    if (!slot?.available) {
+      clearPendingBooking();
+      await clearPendingBookingOnServer();
+      if (timeSelect) timeSelect.value = '';
+      showToast('That time is no longer available. Your choices are saved in the booking form; please select another time.', 'error');
+      completingPendingBooking = false;
+      return;
+    }
+
+    if (timeSelect) timeSelect.value = pending.time_slot;
+    if (paymentMethodSelect) paymentMethodSelect.value = pending.payment_method || 'Cash';
+    if (paymentCountrySelect && pending.payment_country_code) paymentCountrySelect.value = pending.payment_country_code;
+    if (paymentMobileInput && pending.payment_mobile_number) paymentMobileInput.value = pending.payment_mobile_number;
+    const paymentAcknowledgement = document.getElementById('book-payment-ack');
+    if (paymentAcknowledgement) paymentAcknowledgement.checked = pending.payment_acknowledged === true;
+    updatePaymentFields();
+    if (pending.payment_acknowledged !== true) {
+      showToast('Review and accept the payment preference notice before submitting your appointment.', 'error');
+      completingPendingBooking = false;
+      return;
+    }
+    bookingSubmitting = true;
+    const submitButton = form?.querySelector('[type="submit"]');
+    const restoreButton = setButtonLoading(submitButton, 'Completing booking…');
+    form?.setAttribute('aria-busy', 'true');
+    try {
+      const result = await api.post('appointments/book.php', {
+        service_id: pending.service_id,
+        dentist_id: pending.dentist_id,
+        appointment_date: pending.appointment_date,
+        time_slot: pending.time_slot,
+        notes: '',
+        payment_method: pending.payment_method || 'Cash',
+        payment_country_code: pending.payment_country_code || '',
+        payment_mobile_number: pending.payment_mobile_number || '',
+      });
+      if (result.success) {
+        clearPendingBooking();
+        showToast('Your appointment request was submitted successfully.');
+        await onBooked(result.data);
+      } else {
+        showToast(result.message || 'The appointment could not be completed. Review the saved choices and try again.', 'error');
+      }
+    } finally {
+      bookingSubmitting = false;
+      completingPendingBooking = false;
+      restoreButton();
+      form?.removeAttribute('aria-busy');
+    }
+  }
+
   function bindBookingForm() {
     const form = document.getElementById('booking-form');
     if (form) {
@@ -139,6 +231,12 @@ export function createBooking({ getServiceCatalog, onBooked, getSelectedDentistW
         const date = document.getElementById('book-date').value;
         const time = document.getElementById('book-time').value;
         const notes = document.getElementById('book-notes').value;
+        const payment = {
+          payment_method: document.getElementById('book-payment-method')?.value || 'Cash',
+          payment_country_code: document.getElementById('book-payment-country')?.value || '',
+          payment_mobile_number: document.getElementById('book-payment-mobile')?.value || '',
+        };
+        if (!form.reportValidity()) return;
         if (!serviceId || !dentistId || !date || !time) {
           showToast('Please choose a service, dentist, date, and time slot.', 'error');
           return;
@@ -150,10 +248,11 @@ export function createBooking({ getServiceCatalog, onBooked, getSelectedDentistW
         const svcText = document.getElementById('book-service').selectedOptions[0]?.text || 'service';
         bookingSubmitting = true;
         const submitButton = form.querySelector('[type="submit"]');
-        if (submitButton) submitButton.disabled = true;
+        const restoreButton = setButtonLoading(submitButton, 'Submitting booking…');
         form.setAttribute('aria-busy', 'true');
         try {
-          const confirmed = await confirmModal({ title: 'Confirm Appointment', message: 'Book ' + svcText + ' on ' + date + ' at ' + time + '?' });
+          const paymentLabel = payment.payment_method + ' preferred (not yet recorded as received)';
+          const confirmed = await confirmModal({ title: 'Confirm Appointment', message: 'Request ' + svcText + ' on ' + date + ' at ' + time + ' with ' + paymentLabel + '?' });
           if (!confirmed) return;
           const res = await api.post('appointments/book.php', {
             service_id: parseInt(serviceId),
@@ -161,10 +260,13 @@ export function createBooking({ getServiceCatalog, onBooked, getSelectedDentistW
             appointment_date: date,
             time_slot: time,
             notes,
+            ...payment,
           });
           if (res.success) {
+            await clearPendingBookingOnServer();
             showToast('Appointment booked successfully!');
             form.reset();
+            updatePaymentFields();
             await onBooked(res.data);
             await refreshBookingSlots();
           } else {
@@ -176,7 +278,7 @@ export function createBooking({ getServiceCatalog, onBooked, getSelectedDentistW
           showToast('Booking could not be completed. Please try again.', 'error');
         } finally {
           bookingSubmitting = false;
-          if (submitButton) submitButton.disabled = false;
+          restoreButton();
           form.removeAttribute('aria-busy');
         }
       });
@@ -190,6 +292,8 @@ export function createBooking({ getServiceCatalog, onBooked, getSelectedDentistW
     ['book-service', 'book-dentist', 'book-date', 'book-time'].forEach((id) => {
       document.getElementById(id)?.addEventListener('change', updateBookingSummary);
     });
+    paymentMethodSelect?.addEventListener('change', updatePaymentFields);
+    updatePaymentFields();
     ['book-date', 'book-dentist', 'book-service'].forEach((id) => {
       document.getElementById(id)?.addEventListener('change', refreshBookingSlots);
     });
@@ -198,5 +302,5 @@ export function createBooking({ getServiceCatalog, onBooked, getSelectedDentistW
 
   bindBookingForm();
 
-  return { updateBookingSummary, refreshBookingSlots, validateDateForDentist };
+  return { updateBookingSummary, refreshBookingSlots, validateDateForDentist, completePendingGuestBooking };
 }

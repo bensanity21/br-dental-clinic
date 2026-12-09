@@ -4,10 +4,12 @@
 // patients and from the booking form.
 require_once '../../includes/db.php';
 require_once '../../includes/response.php';
+require_once '../../includes/service_images.php';
 try {
 
 $stmt = $pdo->query("
-    SELECT id, service_name, description, price, duration_minutes
+    SELECT id, service_name, description, price, duration_minutes,
+           " . serviceImageUrlSelect($pdo) . "
     FROM services
     WHERE is_active = 1
     ORDER BY service_name ASC

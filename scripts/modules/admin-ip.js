@@ -1,5 +1,5 @@
 // scripts/modules/admin-ip.js - administrator IP allowlist card (super-admin).
-import { api, showToast, confirmModal, escapeHtml } from '../portal-context.js?v=3';
+import { api, showToast, confirmModal, escapeHtml } from '../portal-context.js?v=5';
 
 /** Render allowlist rows + status text. */
 export async function renderAdminIpList() {

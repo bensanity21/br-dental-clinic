@@ -4,7 +4,9 @@
 //   initRecords({ role, showPatientProfile })
 //   await renderAdminRecords()
 
-import { api, showToast, openModal, closeModal, escapeHtml } from '../portal-context.js?v=3';
+import { api, showToast, openModal, closeModal, confirmModal, escapeHtml } from '../portal-context.js?v=5';
+import { setButtonLoading, setRegionLoading } from '../loading.js?v=1';
+import { showClinicalRecordDetails } from './record-view.js?v=1';
 
 let recordsHost = { role: '', showPatientProfile: null };
 let recordsPage = 1;
@@ -91,6 +93,15 @@ function selectedSurfaces() {
     .join(',');
 }
 
+function createRecordRequestKey() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  const hex = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16));
+  hex[12] = '4';
+  hex[16] = ((parseInt(hex[16], 16) & 3) | 8).toString(16);
+  const value = hex.join('');
+  return value.slice(0, 8) + '-' + value.slice(8, 12) + '-' + value.slice(12, 16) + '-' + value.slice(16, 20) + '-' + value.slice(20);
+}
+
 export async function renderAdminRecords() {
   const res = await api.get('records/mine.php?page=' + recordsPage + '&limit=50');
   if (!res.success) { showToast('Failed to load records.', 'error'); return; }
@@ -128,6 +139,8 @@ export async function renderAdminRecords() {
         '<td class="record-contact-cell">' + escapeHtml(r.patient_contact || '—') + '</td>' +
         '<td>' + escapeHtml(r.dentist_name || '') + '</td>' +
         '<td class="record-actions-cell">' +
+          '<button type="button" class="btn btn-sm btn-outline" data-record-action="details" data-record-id="' + Number(r.id) + '">Details</button> ' +
+          '<button type="button" class="btn btn-sm btn-outline" data-record-action="images" data-record-id="' + Number(r.id) + '">Images (' + Number(r.image_count || 0) + ')</button> ' +
           (r.status === 'Completed'
             ? '<span class="status-tag status-completed" role="status">Completed</span>'
             : '<button type="button" class="icon-action-button icon-action-success" data-record-action="complete" data-record-id="' + Number(r.id) + '" aria-label="Mark record #' + Number(r.id) + ' complete" title="Mark complete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg></button>') +
@@ -182,7 +195,15 @@ export async function openRecordForm() {
     api.get('patients/list.php'),
   ]);
   if (!servicesRes.success || !dentistsRes.success || !patientsRes.success) {
-    showToast('Could not load services, doctors, or patients for the form.', 'error');
+    const failedSources = [
+      ['services', servicesRes],
+      ['doctors', dentistsRes],
+      ['patients', patientsRes],
+    ].filter(([, response]) => !response.success);
+    const detail = failedSources.map(([label, response]) =>
+      label + ': ' + (response.message || 'request failed')
+    ).join('; ');
+    showToast('Could not load ' + detail + '.', 'error');
     return;
   }
   const services = servicesRes.data || [];
@@ -210,7 +231,11 @@ export async function openRecordForm() {
     (dentist.specialization ? ' (' + escapeHtml(dentist.specialization) + ')' : '') + '</option>').join('');
 
   const now = new Date();
-  const localToday = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+  const localToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(now);
+  const clinicTimeNow = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(now);
+  const requestKey = createRecordRequestKey();
 
   const modalResult = openModal('Add Clinical Record',
     '<form id="form-add-record">' +
@@ -236,9 +261,9 @@ export async function openRecordForm() {
 
     '<div class="ehr-row">' +
       '<div class="form-group"><label for="m-rec-date">Date <span class="required-mark">*</span></label>' +
-        '<input type="date" id="m-rec-date" value="' + localToday + '" required></div>' +
+        '<input type="date" id="m-rec-date" value="' + localToday + '" max="' + localToday + '" required></div>' +
       '<div class="form-group"><label for="m-rec-time">Time <span class="required-mark">*</span></label>' +
-        '<input type="time" id="m-rec-time" required></div>' +
+        '<input type="time" id="m-rec-time" step="60" value="' + escapeHtml(clinicTimeNow) + '" required></div>' +
     '</div>' +
 
     '<div class="ehr-row">' +
@@ -246,6 +271,19 @@ export async function openRecordForm() {
         '<input type="text" id="m-rec-chief" maxlength="255" placeholder="e.g. Toothache upper right"></div>' +
       '<div class="form-group"><label for="m-rec-diagnosis">Diagnosis</label>' +
         '<input type="text" id="m-rec-diagnosis" maxlength="255" placeholder="e.g. Dental Caries, Pulpitis"></div>' +
+    '</div>' +
+
+    '<div class="ehr-row">' +
+      '<div class="form-group"><label for="m-rec-med-history">Medical history</label><textarea id="m-rec-med-history" rows="2" maxlength="5000"></textarea></div>' +
+      '<div class="form-group"><label for="m-rec-dental-history">Dental history</label><textarea id="m-rec-dental-history" rows="2" maxlength="5000"></textarea></div>' +
+    '</div>' +
+    '<div class="ehr-row">' +
+      '<div class="form-group"><label for="m-rec-allergies">Allergies</label><textarea id="m-rec-allergies" rows="2" maxlength="5000"></textarea></div>' +
+      '<div class="form-group"><label for="m-rec-current-meds">Current medications</label><textarea id="m-rec-current-meds" rows="2" maxlength="5000"></textarea></div>' +
+    '</div>' +
+    '<div class="ehr-row">' +
+      '<div class="form-group"><label for="m-rec-examination">Examination findings</label><textarea id="m-rec-examination" rows="2" maxlength="5000"></textarea></div>' +
+      '<div class="form-group"><label for="m-rec-plan">Treatment plan</label><textarea id="m-rec-plan" rows="2" maxlength="5000"></textarea></div>' +
     '</div>' +
 
     '<div class="form-group"><label>Teeth treated (FDI)</label>' + toothGridHtml() +
@@ -269,9 +307,28 @@ export async function openRecordForm() {
       '</div>' +
       '<span class="field-hint">Stored encrypted. Visible to treating staff and the linked patient.</span></div>' +
 
+    '<div class="ehr-row">' +
+      '<div class="form-group"><label for="m-rec-procedures">Procedures performed</label><textarea id="m-rec-procedures" rows="2" maxlength="5000"></textarea></div>' +
+      '<div class="form-group"><label for="m-rec-prescribed-med">Medication prescribed</label><textarea id="m-rec-prescribed-med" rows="2" maxlength="5000"></textarea></div>' +
+    '</div>' +
+    '<div class="form-group"><label for="m-rec-recommendations">Follow-up recommendations</label><textarea id="m-rec-recommendations" rows="2" maxlength="5000"></textarea></div>' +
+
     '<div class="form-group"><label for="m-rec-followup">Recommended follow-up date</label>' +
       '<input type="date" id="m-rec-followup">' +
       '<span class="field-hint">Optional. Creates a Follow-ups task automatically when set.</span></div>' +
+    '<div class="form-group"><label class="signup-consent-label"><input type="checkbox" id="m-rec-schedule-followups"> Schedule recurring orthodontic follow-up appointments</label>' +
+      '<span class="field-hint">Appointments are added to the normal patient and admin appointment lists and use the clinic availability checks.</span></div>' +
+    '<div id="m-rec-followup-appointments" class="hidden">' +
+      '<div class="ehr-row">' +
+        '<div class="form-group"><label for="m-rec-followup-date">First follow-up date</label><input type="date" id="m-rec-followup-date"></div>' +
+        '<div class="form-group"><label for="m-rec-followup-time">Time</label><input type="time" id="m-rec-followup-time"></div>' +
+      '</div>' +
+      '<div class="ehr-row">' +
+        '<div class="form-group"><label for="m-rec-visit-type">Visit type</label><input type="text" id="m-rec-visit-type" maxlength="80" value="Orthodontic braces adjustment"></div>' +
+        '<div class="form-group"><label for="m-rec-followup-interval">Repeat every (weeks)</label><select id="m-rec-followup-interval"><option value="2">2 weeks</option><option value="4" selected>4 weeks</option><option value="6">6 weeks</option><option value="8">8 weeks</option></select></div>' +
+      '</div>' +
+      '<div class="form-group"><label for="m-rec-followup-count">Number of follow-up visits</label><select id="m-rec-followup-count"><option value="1">1 visit</option><option value="2">2 visits</option><option value="3" selected>3 visits</option><option value="4">4 visits</option><option value="6">6 visits</option><option value="12">12 visits</option></select></div>' +
+    '</div>' +
     '</form>',
     [{ text: 'Cancel', class: 'btn-outline', value: false }, { text: 'Save Record', class: 'btn-primary', value: true }]);
 
@@ -281,6 +338,16 @@ export async function openRecordForm() {
   const contactInput = document.getElementById('m-rec-contact');
   const ageHint = document.getElementById('m-rec-age-hint');
   const banner = document.getElementById('m-rec-patient-banner');
+  const scheduleCheckbox = document.getElementById('m-rec-schedule-followups');
+  const followupAppointmentsBox = document.getElementById('m-rec-followup-appointments');
+  const followupDateInput = document.getElementById('m-rec-followup-date');
+  const followupTimeInput = document.getElementById('m-rec-followup-time');
+  scheduleCheckbox?.addEventListener('change', () => {
+    const enabled = scheduleCheckbox.checked;
+    followupAppointmentsBox?.classList.toggle('hidden', !enabled);
+    if (followupDateInput) followupDateInput.required = enabled;
+    if (followupTimeInput) followupTimeInput.required = enabled;
+  });
 
   patientSelect?.addEventListener('change', () => {
     const opt = patientSelect.options[patientSelect.selectedIndex];
@@ -343,6 +410,7 @@ export async function openRecordForm() {
   const materials = (document.getElementById('m-rec-materials')?.value || '').trim();
   const anesthesia = (document.getElementById('m-rec-anesthesia')?.value || '').trim();
   const followUp = (document.getElementById('m-rec-followup')?.value || '').trim();
+  const scheduleFollowups = Boolean(scheduleCheckbox?.checked);
   const teeth = selectedTeeth();
   const surfaces = selectedSurfaces();
 
@@ -364,6 +432,15 @@ export async function openRecordForm() {
     record_date: date,
     record_time: time,
     clinical_notes: notes,
+    medical_history: document.getElementById('m-rec-med-history')?.value.trim() || '',
+    dental_history: document.getElementById('m-rec-dental-history')?.value.trim() || '',
+    allergies: document.getElementById('m-rec-allergies')?.value.trim() || '',
+    current_medications: document.getElementById('m-rec-current-meds')?.value.trim() || '',
+    examination_findings: document.getElementById('m-rec-examination')?.value.trim() || '',
+    treatment_plan: document.getElementById('m-rec-plan')?.value.trim() || '',
+    procedures_performed: document.getElementById('m-rec-procedures')?.value.trim() || '',
+    prescribed_medication: document.getElementById('m-rec-prescribed-med')?.value.trim() || '',
+    follow_up_recommendations: document.getElementById('m-rec-recommendations')?.value.trim() || '',
     chief_complaint: chief,
     diagnosis: diagnosis,
     teeth_treated: teeth,
@@ -371,15 +448,112 @@ export async function openRecordForm() {
     materials_used: materials,
     anesthesia_used: anesthesia,
     follow_up_date: followUp || null,
+    request_key: requestKey,
+    schedule_followups: scheduleFollowups,
+    followup_appointment_date: followupDateInput?.value || '',
+    followup_appointment_time: followupTimeInput?.value || '',
+    visit_type: document.getElementById('m-rec-visit-type')?.value.trim() || 'Orthodontic follow-up',
+    followup_interval_weeks: Number(document.getElementById('m-rec-followup-interval')?.value || 4),
+    followup_count: Number(document.getElementById('m-rec-followup-count')?.value || 1),
   });
   if (res.success) {
-    showToast(followUp ? 'Clinical record added (follow-up scheduled).' : 'Clinical record added.');
+    const seriesCount = Number(res.data?.followup_appointments || 0);
+    const statuses = res.data?.followup_email_statuses || [];
+    const emailsSent = statuses.filter((item) => item.status === 'sent').length;
+    const emailsNotSent = statuses.filter((item) => item.status !== 'sent').length;
+    const followupMessage = seriesCount
+      ? 'Clinical record added and ' + seriesCount + ' follow-up appointment(s) requested. ' + emailsSent + ' patient email(s) sent' + (emailsNotSent ? '; ' + emailsNotSent + ' not sent.' : '.')
+      : '';
+    showToast(seriesCount ? followupMessage : (followUp ? 'Clinical record added (follow-up task created).' : 'Clinical record added.'), emailsNotSent ? 'error' : 'success');
     closeModal();
     recordsPage = 1;
     await renderAdminRecords();
   } else {
     showToast(res.message || 'Failed to add record.', 'error');
   }
+}
+
+async function openRecordImages(recordId) {
+  const detail = await api.get('records/detail.php?id=' + encodeURIComponent(recordId));
+  if (!detail.success) { showToast(detail.message || 'The visit record could not be loaded.', 'error'); return; }
+  const record = detail.data || {};
+  const today = new Date();
+  const todayString = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
+  const body = '<p class="field-hint"><strong>' + escapeHtml(record.patient_name || 'Patient') + '</strong> · ' +
+    escapeHtml(record.record_date || '') + ' · ' + escapeHtml(record.treatment_procedure || record.visit_type || 'Dental visit') + '</p>' +
+    '<p class="field-hint">JPEG, PNG, or WebP; up to 10 MB per image. Images are stored privately and only shown to authorized users.</p>' +
+    '<div id="record-images-list" class="clinical-images-grid" aria-live="polite">Loading images…</div>' +
+    '<div class="form-group"><label for="record-image-files">X-rays or photos</label><input id="record-image-files" type="file" accept="image/jpeg,image/png,image/webp" multiple></div>' +
+    '<div class="ehr-row"><div class="form-group"><label for="record-image-date">Image date</label><input id="record-image-date" type="date" value="' + todayString + '"></div>' +
+    '<div class="form-group"><label for="record-image-description">Description</label><input id="record-image-description" type="text" maxlength="500" placeholder="e.g. Bitewing, upper right"></div></div>';
+  const modalResult = openModal('Clinical Images', body, [
+    { text: 'Close', class: 'btn-outline', value: false },
+    { text: 'Upload images', class: 'btn-primary', value: async () => {
+      const input = document.getElementById('record-image-files');
+      const files = Array.from(input?.files || []);
+      if (!files.length) { showToast('Choose at least one image to upload.', 'error'); return false; }
+      const date = document.getElementById('record-image-date')?.value || '';
+      const description = document.getElementById('record-image-description')?.value || '';
+      const button = document.querySelector('#modal-footer .btn-primary');
+      const restoreButton = setButtonLoading(button, 'Uploading…');
+      try {
+        let uploadedCount = 0;
+        for (const file of files) {
+          const form = new FormData();
+          form.append('record_id', String(recordId));
+          form.append('image_date', date);
+          form.append('description', description);
+          form.append('image', file);
+          const result = await api.upload('records/images.php', form);
+          if (!result.success) {
+            if (uploadedCount > 0 && input) input.value = '';
+            showToast((uploadedCount ? uploadedCount + ' image(s) uploaded. ' : '') + (result.message || 'An image could not be uploaded. Select only the remaining image(s) to retry.'), 'error');
+            await loadImages();
+            return false;
+          }
+          uploadedCount++;
+        }
+        if (input) input.value = '';
+        showToast(files.length + ' image(s) uploaded.');
+        await loadImages();
+      } finally { restoreButton(); }
+      return false;
+    } },
+  ]);
+  async function loadImages() {
+    const host = document.getElementById('record-images-list');
+    if (!host) return;
+    const restoreRegion = setRegionLoading(host, 'Loading clinical images…');
+    const result = await api.get('records/images.php?record_id=' + encodeURIComponent(recordId));
+    restoreRegion?.();
+    if (!result.success) { host.textContent = result.message || 'Could not load images.'; return; }
+    const images = result.data || [];
+    host.innerHTML = images.length ? images.map((image) => {
+      const src = new URL('./api/records/image.php?id=' + Number(image.id), document.baseURI).href;
+      return '<figure><img src="' + escapeHtml(src) + '" alt="' + escapeHtml(image.description || 'Clinical image') + '" loading="lazy">' +
+        '<figcaption><strong>' + escapeHtml(image.description || 'Clinical image') + '</strong><span>' + escapeHtml(image.image_date || '') + ' · ' + escapeHtml(image.uploader || 'Clinic staff') + '</span>' +
+        '<button type="button" class="btn btn-sm btn-outline" data-delete-clinical-image="' + Number(image.id) + '">Remove image</button></figcaption></figure>';
+    }).join('') : '<p class="text-sub">No images are attached to this record yet.</p>';
+  }
+  const imageList = document.getElementById('record-images-list');
+  imageList?.addEventListener('click', async (event) => {
+    const removeButton = event.target.closest('[data-delete-clinical-image]');
+    if (!removeButton) return;
+    const imageId = Number(removeButton.dataset.deleteClinicalImage);
+    if (!imageId || !await confirmModal({ title: 'Remove clinical image', message: 'Remove this image from the patient visit record? This cannot be undone.' })) return;
+    removeButton.disabled = true;
+    const response = await api.del('records/images.php', { image_id: imageId });
+    if (!response.success) {
+      showToast(response.message || 'The image could not be removed.', 'error');
+      removeButton.disabled = false;
+      return;
+    }
+    showToast('Clinical image removed.');
+    await loadImages();
+  });
+  await loadImages();
+  await modalResult;
+  await renderAdminRecords();
 }
 
 /** Wire the page up once the shell has rendered. */
@@ -407,7 +581,17 @@ export function initRecords(context) {
     if (!button) return;
     const id = Number(button.getAttribute('data-record-id'));
     const action = button.getAttribute('data-record-action');
-    if (!id || !['complete', 'archive'].includes(action)) return;
+    if (!id || !['complete', 'archive', 'images', 'details'].includes(action)) return;
+
+    if (action === 'details') {
+      await showClinicalRecordDetails(id);
+      return;
+    }
+
+    if (action === 'images') {
+      await openRecordImages(id);
+      return;
+    }
 
     if (action === 'complete') {
       const confirmed = await confirmModal({ title: 'Complete Clinical Record', message: 'Mark this clinical record as complete?' });

@@ -92,6 +92,6 @@ respondSuccess('Email verified!', [
         'email' => (string)$user['email'],
         'role' => (string)$user['role'],
     ],
-    'redirect' => 'login.html',
+    'redirect' => 'login',
     'welcome_email' => $welcomeStatus,
 ]);

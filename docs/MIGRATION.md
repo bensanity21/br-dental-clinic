@@ -98,7 +98,7 @@ For **no missing features and same data**, use **Mode B**.
 9. Open:
 
    ```text
-   http://localhost/brdentalclinic/login.html
+   http://localhost/brdentalclinic/login
    ```
 
    Sign in with the **same Super Admin password** as on your PC (passwords live
@@ -117,7 +117,7 @@ C:\xampp\php\php.exe database\set-password.php admin@brdental.com --generate
 C:\xampp\php\php.exe tools\verify-clone.php
 ```
 
-Then open `http://localhost/brdentalclinic/login.html`.
+Then open `http://localhost/brdentalclinic/login`.
 
 **Note:** Mode A gets the same **code/features**, not your existing patients,
 appointments, or encryption key from the old database.
@@ -189,5 +189,68 @@ exit code is 0, then complete the feature checklist above.
 | Login fails | Confirm DB was imported; Super Admin hash present (`verify-clone.php`) |
 | Encrypted data garbled / empty | Wrong key — copy **your** `secrets.local.php` |
 | Email not sending | `composer install` + SMTP in secrets + `test-mail.php` |
-| Dentist login refused | Expected — only patient + super-admin sign in |
+| Dentist login refused | Expected — dentist directory entries do not sign in; patient, Secretary, and Super Admin are supported account roles |
 | Tables missing | Import `clinic.sql` or your backup again |
+
+---
+
+## Clinical records, follow-ups, payments, and no-show migration
+
+For an existing database, take a verified backup first. If it predates the
+patient profile/privacy updates, import `database/migrate-patient-emergency-phone.sql`
+and `database/migrate-privacy-consent.sql` first. Then import
+`database/migrate-clinical-workflows.sql` **once** into the application database
+using phpMyAdmin or the MySQL CLI. Use a database administrator for migrations;
+the runtime `br_dental_app` account intentionally does not have `ALTER` privileges.
+The clinical migration adds encrypted clinical-history fields and visit labels,
+recurring-follow-up references, patient suspension metadata, and the payment,
+no-show-strike, and private-image metadata tables. Do not rerun its `ALTER TABLE`
+statements. Fresh installs receive these objects from `clinic.sql`.
+
+### Secretary portal, transactions, and staff-scheduled checkups
+
+For an existing database, back it up and run
+`database/migrate-secretary-transactions.sql` **once**, after the patient profile,
+privacy, and clinical workflow migrations above. It adds the `secretary` role,
+the expanded payment method enum, transaction/add-on/payment tables, follow-up
+email delivery tracking, and appointment idempotency/link columns. It also
+creates invoices for already-completed appointments and carries already-paid
+legacy booking payments into the invoice ledger once. Do not rerun its `ALTER TABLE` statements. Fresh installs receive the matching schema from `clinic.sql`.
+
+Create the initial Secretary account from an elevated local PowerShell terminal
+after the migration. The seed is CLI-only, hashes the initial password with
+`password_hash()`, and safely skips an existing Secretary account. Set the
+clinic-approved initial password only for this command; do not save it in a
+project file or commit it:
+
+```powershell
+cd C:\xampp\htdocs\brdentalclinic
+$env:SECRETARY_INITIAL_PASSWORD = '<clinic-approved initial password>'
+C:\xampp\php\php.exe database\seed-secretary.php
+Remove-Item Env:SECRETARY_INITIAL_PASSWORD
+```
+
+The Secretary signs in at `/login` and is sent to `/admin`; the portal exposes
+Appointments, Clinical Records, Follow-ups, Activity Log, and Transactions.
+Other administration pages remain Super Admin-only. Require a password change
+after the first Secretary sign-in.
+
+Transactions are manual clinic records in PHP; no card or e-wallet gateway is
+integrated. The method selected during booking is only a preference. A payment
+is recorded as received only when authorized staff enter and verify the amount.
+Service prices are snapshotted when the appointment is booked; optional
+service-specific add-ons and discounts are saved on the completed-visit invoice.
+SMTP must be configured in the existing secrets/environment settings for
+follow-up scheduling emails. The UI records `sent`, `failed`, or `not-configured`
+based on the mailer result; a failed email does not undo the scheduled visit.
+
+The web server's PHP upload settings must allow at least a 10 MB file and an
+11 MB request (`upload_max_filesize` and `post_max_size`). Keep
+`private-storage/clinical-images` writable by Apache but inaccessible over
+HTTP; `.htaccess` denies direct requests and the API streams images only after
+checking the record's patient ownership or super-admin role.
+
+Cash, Card, E-Wallet, and Bank Transfer are manual payment selections. They do
+not charge a gateway; the booking preference remains pending until staff record
+the actual payment in Appointments or Transactions. Configure SMTP as before
+for follow-up appointment emails.

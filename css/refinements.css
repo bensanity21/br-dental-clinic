@@ -635,6 +635,8 @@ html[data-theme="dark"] .patient-booking-form-card select:disabled { background-
 .booking-summary-note { margin-top: 1.1rem; padding: 0.9rem 1rem; border: 1px solid #d5e5de; border-radius: 10px; background: var(--teal-light); }
 .booking-summary-note strong { color: var(--teal-dark); font-size: 0.88rem; }
 .booking-summary-note p { margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.84rem; line-height: 1.5; }
+.receipt-preview { line-height: 1.6; overflow-wrap: anywhere; }
+.receipt-preview p { margin: 0.65rem 0; }
 @media (max-width: 900px) {
   #view-patient-book .patient-booking-layout { grid-template-columns: minmax(0, 1fr); }
 }
@@ -660,4 +662,152 @@ html[data-theme="dark"] .patient-booking-form-card select:disabled { background-
 }
 #view-admin-settings .admin-settings-grid > .card:last-child:nth-child(odd) {
   grid-column: 1 / -1;
+}
+
+.signup-consent-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  line-height: 1.5;
+  font-weight: 500;
+}
+.signup-consent-label input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  margin: 0.18rem 0 0;
+  accent-color: #116d5b;
+}
+.guest-booking-wrap { width: 100%; max-width: 58rem; margin-inline: auto; }
+.guest-booking-form { display: grid; gap: 0.25rem; width: 100%; max-width: 48rem; margin-inline: auto; }
+.guest-booking-auth { box-sizing: border-box; width: 100%; max-width: 48rem; margin: 0.55rem auto 0; padding: 1rem 1.15rem; }
+.guest-booking-auth h2 { margin: 0 0 0.4rem; }
+.guest-booking-auth p { margin: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.guest-booking-auth .site-cta-actions { justify-content: flex-start; }
+
+@media (max-width: 600px) {
+  .guest-booking-wrap { padding-inline: 1rem; }
+  .guest-booking-form { gap: 0.15rem; }
+  .guest-booking-auth { margin-top: 0.45rem; padding: 0.9rem; }
+  .guest-booking-auth .site-cta-actions { display: grid; grid-template-columns: 1fr; gap: 0.55rem; }
+  .guest-booking-auth .site-cta-actions .btn { width: 100%; min-width: 0; }
+}
+
+/* Clinical attachments and shared async feedback. */
+.clinical-images-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 0.9rem;
+  margin: 0.75rem 0 1rem;
+}
+.clinical-images-grid figure {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--white);
+}
+.clinical-images-grid img {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background: #f3f6f5;
+}
+.clinical-images-grid figcaption { display: grid; gap: 0.15rem; padding: 0.65rem 0.75rem; overflow-wrap: anywhere; }
+.clinical-images-grid figcaption span { color: var(--text-muted); font-size: 0.82rem; }
+.clinical-record-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem 1rem; margin: 0; }
+.clinical-record-details > div { min-width: 0; padding: 0.6rem 0; border-bottom: 1px solid var(--border-color); }
+.clinical-record-details dt { margin-bottom: 0.2rem; color: var(--text-muted); font-size: 0.78rem; font-weight: 650; }
+.clinical-record-details dd { margin: 0; color: var(--text-main); white-space: pre-wrap; overflow-wrap: anywhere; }
+.notice-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  margin: 0 0 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid #f2c989;
+  border-radius: 10px;
+  background: #fff8e9;
+  color: #60420a;
+}
+.notice-warning span { flex: 1 1 18rem; }
+.loading-inline { display: inline-flex; align-items: center; gap: 0.55rem; }
+.loading-spinner {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: br-loading-spin 0.7s linear infinite;
+}
+@keyframes br-loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .loading-spinner { animation-duration: 1.5s; } }
+html[data-theme="dark"] .notice-warning { background: #332a18; border-color: #846127; color: #f5dfb2; }
+@media (max-width: 600px) { .clinical-record-details { grid-template-columns: minmax(0, 1fr); } }
+
+/* Patient follow-ups and scheduling forms share the existing portal rhythm. */
+.patient-followups-card { margin-bottom: 1.25rem; }
+.patient-followups-subheading { margin: 1rem 0 0.45rem; font-size: 0.92rem; }
+.patient-followups-past { margin-top: 0.9rem; }
+.patient-followups-past > summary { color: var(--teal-dark); font-size: 0.88rem; font-weight: 650; cursor: pointer; }
+.followup-appointment-form { display: grid; gap: 0.15rem; }
+.followup-link-grid, .followup-schedule-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.1rem 1rem; }
+.followup-repeat { min-width: 0; margin: 0 0 1rem; padding: 0.85rem 1rem 0.25rem; border: 1px solid var(--border-color); border-radius: 10px; }
+.followup-repeat legend { padding: 0 0.35rem; color: var(--text-main); font-size: 0.88rem; font-weight: 650; }
+.followup-reminder { display: flex; align-items: flex-start; gap: 0.55rem; font-size: 0.86rem; }
+.followup-reminder input { flex: 0 0 auto; margin-top: 0.2rem; accent-color: var(--teal-primary); }
+.transaction-addon-option.is-retained { border-style: dashed; background: var(--bg-main); }
+.transaction-addon-option.is-retained small { display: block; color: var(--text-muted); font-size: 0.74rem; font-weight: 400; }
+.transaction-addon-option.is-retained { border-style: dashed; background: var(--bg-main); }
+.transaction-addon-option.is-retained small { display: block; color: var(--text-muted); font-size: 0.74rem; font-weight: 400; }
+.auth-form--signup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; row-gap: 0; max-width: 700px; }
+.auth-form--signup > .form-group:has(#signup-fullname) { grid-area: 1 / 1; }
+.auth-form--signup > .form-group:has(#signup-email) { grid-area: 1 / 2; }
+.auth-form--signup > .form-group:has(#signup-phone) { grid-area: 2 / 1; }
+.auth-form--signup > .form-group:has(#signup-emergency-person) { grid-area: 2 / 2; }
+.auth-form--signup > .form-group:has(#signup-emergency-phone) { grid-area: 3 / 1; }
+.auth-form--signup > .form-group:has(#signup-dob) { grid-area: 3 / 2; }
+.auth-form--signup > .form-group:has(#signup-address) { grid-area: 4 / 1 / 5 / 3; }
+.auth-form--signup > .form-group:has(#signup-password) { grid-area: 5 / 1; }
+.auth-form--signup > .form-group:has(#signup-confirm-password) { grid-area: 5 / 2; }
+.auth-form--signup > .form-group:has(#signup-privacy-consent) { grid-area: 6 / 1 / 7 / 3; }
+.auth-form--signup > button[type="submit"] { grid-area: 7 / 1 / 8 / 3; }
+.auth-form--signup > .auth-switch-text { grid-area: 8 / 1 / 9 / 3; }
+.auth-form--signup > button[type="submit"] { align-self: end; margin-top: 0.15rem; }
+.auth-form--signup > .form-group { min-width: 0; margin-bottom: 0.65rem; }
+.auth-form--signup > .form-group label { margin-bottom: 0.3rem; }
+.auth-form--signup input[type="text"],
+.auth-form--signup input[type="email"],
+.auth-form--signup input[type="tel"],
+.auth-form--signup input[type="date"],
+.auth-form--signup input[type="password"] { min-height: 43px; padding-block: 0.55rem; }
+.auth-form--signup .field-hint { display: block; margin-top: 0.2rem; font-size: 0.75rem; line-height: 1.35; }
+.auth-form--signup .auth-switch-text { margin-top: 0.75rem; }
+.auth-card:has(.auth-form--signup) { box-sizing: border-box; max-width: 900px; padding: clamp(1.25rem, 2.4vw, 2.5rem); }
+.auth-card:has(.auth-form--signup) .auth-header { margin-bottom: 1.1rem; }
+.auth-wrapper:has(.auth-form--signup) .auth-visual-inner { min-height: min(500px, calc(100vh - 80px)); }
+.auth-wrapper:has(.auth-form--signup) .auth-visual-copy { padding-block: 1.5rem; }
+.transaction-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 0.8rem; margin-bottom: 1rem; }
+.transaction-toolbar label { display: grid; gap: 0.35rem; min-width: min(100%, 15rem); color: var(--text-muted); font-size: 0.8rem; font-weight: 600; }
+.transaction-toolbar label:first-child { flex: 1 1 17rem; }
+.transaction-toolbar input, .transaction-toolbar select { min-height: 42px; }
+@media (max-width: 700px) {
+  .followup-link-grid, .followup-schedule-grid, .auth-form--signup { grid-template-columns: minmax(0, 1fr); }
+  .auth-form--signup > .form-group,
+  .auth-form--signup > button[type="submit"],
+  .auth-form--signup > .auth-switch-text { grid-area: auto; }
+  .auth-card:has(.auth-form--signup) { padding: 1.5rem 1.15rem; }
+}
+@media (min-width: 701px) and (max-width: 1100px) {
+  .auth-form--signup { grid-template-columns: minmax(0, 1fr); }
+  .auth-form--signup > .form-group,
+  .auth-form--signup > button[type="submit"],
+  .auth-form--signup > .auth-switch-text { grid-area: auto; }
 }

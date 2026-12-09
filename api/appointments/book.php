@@ -9,6 +9,7 @@ require_once '../../includes/notifications.php';
 require_once '../../includes/booking.php';
 require_once '../../includes/activity.php';
 require_once '../../includes/appointment_email.php';
+require_once '../../includes/payment.php';
 
 requireLogin();
 requireRole(['patient']);
@@ -38,6 +39,11 @@ $dentistId = (int)$dentistId;
 $notes = trim($notes ?? '');
 if (mb_strlen($notes, 'UTF-8') > 10000) {
     respondError('Notes must be 10,000 characters or fewer.', null, 422);
+}
+try {
+    $payment = validateBookingPayment($data);
+} catch (InvalidArgumentException $e) {
+    respondError($e->getMessage(), null, 422);
 }
 
 // Validate required fields
@@ -79,7 +85,7 @@ $patientNotificationId = null;
 $createdAppointment = null;
 $pdo->beginTransaction();
 try {
-    $serviceLock = $pdo->prepare('SELECT duration_minutes FROM services WHERE id = ? AND is_active = 1 FOR UPDATE');
+    $serviceLock = $pdo->prepare('SELECT duration_minutes, price FROM services WHERE id = ? AND is_active = 1 FOR UPDATE');
     $serviceLock->execute([$serviceId]);
     $lockedService = $serviceLock->fetch();
     if (!$lockedService) {
@@ -139,6 +145,17 @@ try {
     $stmt->execute([$user['id'], $serviceId, $dentistId, $date, $timeSlot, $storedNotes]);
     $appointmentId = $pdo->lastInsertId();
 
+    $paymentStmt = $pdo->prepare("INSERT INTO payment_transactions
+        (appointment_id, amount, currency, method, status, mobile_country_code, mobile_number)
+        VALUES (?, ?, 'PHP', ?, 'Pending', ?, ?)");
+    $paymentStmt->execute([
+        (int)$appointmentId,
+        (float)($lockedService['price'] ?? 0),
+        $payment['method'],
+        $payment['country_code'],
+        $payment['mobile_number'] !== null ? encryptData($payment['mobile_number']) : null,
+    ]);
+
     // Persist the patient's in-app notice in the same transaction as the
     // appointment, so the patient never sees a successful booking without its
     // corresponding portal notification (unless they disabled that preference).
@@ -151,16 +168,20 @@ try {
 
     $createdStmt = $pdo->prepare("SELECT a.id, a.patient_id, a.dentist_id, a.service_id,
             a.appointment_date, a.time_slot, a.status, a.created_at, a.updated_at,
-            s.service_name, s.price, d.full_name AS dentist_name, u.full_name AS patient_name
+            a.visit_type, s.service_name, s.price, d.full_name AS dentist_name, u.full_name AS patient_name,
+            p.method AS payment_method, p.status AS payment_status, p.amount AS payment_amount,
+            p.created_at AS payment_created_at, p.paid_at AS payment_paid_at
         FROM appointments a
         JOIN services s ON s.id = a.service_id
         JOIN dentists d ON d.id = a.dentist_id
         JOIN users u ON u.id = a.patient_id
+        LEFT JOIN payment_transactions p ON p.appointment_id = a.id
         WHERE a.id = ?");
     $createdStmt->execute([$appointmentId]);
     $createdAppointment = $createdStmt->fetch();
     if (!$createdAppointment) throw new RuntimeException('Created appointment could not be loaded.');
     $pdo->commit();
+unset($_SESSION['pending_booking_intent_enc'], $_SESSION['pending_booking_intent_expires']);
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
     // The unique index on slot_key is the final guard against a concurrent double booking.

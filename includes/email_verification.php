@@ -32,7 +32,7 @@ function emailVerificationLink(string $rawToken): string
     if ($base === '') {
         throw new RuntimeException('APP_BASE_URL is required before verification links can be issued.');
     }
-    return $base . '/verify-email.html#token=' . rawurlencode($rawToken);
+    return $base . '/verify-email#token=' . rawurlencode($rawToken);
 }
 
 function emailVerificationPortalUrl(): string
@@ -41,7 +41,7 @@ function emailVerificationPortalUrl(): string
     if ($base === '') {
         throw new RuntimeException('APP_BASE_URL is required before portal links can be issued.');
     }
-    return $base . '/login.html';
+    return $base . '/login';
 }
 
 /** First token of a display name for the email greeting. */

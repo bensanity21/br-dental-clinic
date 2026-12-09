@@ -1,5 +1,5 @@
 <?php
-// CRM follow-up / recall tasks (super-admin only).
+// CRM follow-up / recall tasks (super-admin and secretary).
 // GET    -> list (optional ?status=open|done|cancelled&patient_id=)
 // POST   -> create { title, notes?, due_date?, patient_id?, appointment_id? }
 // PATCH  -> update { id, status?, title?, notes?, due_date? }
@@ -9,7 +9,7 @@ require_once '../includes/db.php';
 require_once '../includes/activity.php';
 
 requireLogin();
-requireRole(['super-admin']);
+requireRole(['super-admin', 'secretary']);
 $user = currentUser();
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';

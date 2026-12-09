@@ -9,14 +9,14 @@
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <meta name="theme-color" content="#116d5b">
-  <link rel="stylesheet" href="style.css?v=49">
+  <link rel="stylesheet" href="style.css?v=50">
 </head>
 <body>
   <a class="skip-link" href="#auth-screen">Skip to main content</a>
   <main id="auth-screen" class="auth-wrapper">
     <section class="auth-visual" aria-label="BR Dental Clinic">
       <div class="auth-visual-inner">
-        <a class="auth-brand-lockup" href="index.html" aria-label="BR Dental Clinic home">
+        <a class="auth-brand-lockup" href="./" aria-label="BR Dental Clinic home">
           <img class="auth-brand-mark" src="brand-icon.png" alt="">
           <span>BR Dental Clinic</span>
         </a>
@@ -54,7 +54,7 @@
         </p>
         <div id="verify-success-alert" class="alert alert-success hidden" role="status"></div>
         <div class="auth-form auth-form--center">
-          <a class="btn btn-primary btn-block" id="btn-continue-signin" href="login.html">Continue to Sign In</a>
+          <a class="btn btn-primary btn-block" id="btn-continue-signin" href="login">Continue to Sign In</a>
           <p class="auth-note" id="verify-countdown" aria-live="polite"></p>
         </div>
       </div>
@@ -80,7 +80,7 @@
             <input type="email" id="verification-email" name="email" autocomplete="email" required placeholder="name@example.com">
           </div>
           <button type="submit" class="btn btn-primary btn-block" id="btn-send-new-link">Send a new verification link</button>
-          <p class="auth-switch-text"><a class="btn-link" href="login.html">Back to sign in</a></p>
+          <p class="auth-switch-text"><a class="btn-link" href="login">Back to sign in</a></p>
         </form>
       </div>
 
@@ -98,14 +98,14 @@
             <input type="email" id="verification-email-idle" name="email" autocomplete="email" required placeholder="name@example.com">
           </div>
           <button type="submit" class="btn btn-primary btn-block">Send a new verification link</button>
-          <p class="auth-switch-text"><a class="btn-link" href="login.html">Back to sign in</a></p>
+          <p class="auth-switch-text"><a class="btn-link" href="login">Back to sign in</a></p>
         </form>
       </div>
     </section>
   </main>
   <div id="toast-container"></div>
-  <script type="module" src="scripts/api.js?v=9"></script>
+  <script type="module" src="scripts/api.js?v=11"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
-  <script type="module" src="scripts/verify-email.js?v=3"></script>
+  <script type="module" src="scripts/verify-email.js?v=6"></script>
 </body>
 </html>

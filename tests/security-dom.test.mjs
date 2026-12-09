@@ -166,6 +166,20 @@ test('existing string-template modal bodies and async confirmation actions still
   assert.equal(await resultPromise, true);
 });
 
+test('a modal action can keep the form open after validation or request failure', async () => {
+  let valid = false;
+  const resultPromise = openModal('Record payment', '<form><input required></form>', [
+    { text: 'Cancel', value: false },
+    { text: 'Save', value: () => valid },
+  ]);
+  await elements['modal-footer'].children[1].click();
+  assert.equal(backdrop.classList.contains('hidden'), false);
+  valid = true;
+  await elements['modal-footer'].children[1].click();
+  assert.equal(await resultPromise, true);
+  assert.equal(backdrop.classList.contains('hidden'), true);
+});
+
 test('appointment action delegation dispatches reschedule and cancel callbacks', async () => {
   const tbody = new FakeElement('tbody');
   const calls = [];

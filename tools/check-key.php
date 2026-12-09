@@ -28,6 +28,7 @@ $checks = [
     ['users',              'home_address',            'AES-GCM'],
     ['users',              'date_of_birth',           'AES-GCM'],
     ['users',              'emergency_contact',       'AES-GCM'],
+    ['users',              'emergency_contact_phone', 'AES-GCM'],
     ['dentists',           'phone_number',            'AES-GCM'],
     ['appointments',       'notes',                   'AES-GCM'],
     ['dental_records',     'clinical_notes',          'AES-GCM'],
@@ -44,7 +45,7 @@ $totalOk = 0;
 $problems = [];
 
 function collectSnapshotCiphertexts(array $node, array &$values): void {
-    $sensitiveKeys = ['phone_number', 'patient_contact', 'emergency_contact', 'home_address', 'date_of_birth', 'notes', 'clinical_notes', 'medical_history', 'allergies'];
+    $sensitiveKeys = ['phone_number', 'patient_contact', 'emergency_contact', 'emergency_contact_phone', 'home_address', 'date_of_birth', 'notes', 'clinical_notes', 'medical_history', 'allergies'];
     foreach ($node as $key => $value) {
         if (is_string($value) && in_array((string)$key, $sensitiveKeys, true) && str_starts_with($value, 'v2:')) {
             $values[] = $value;

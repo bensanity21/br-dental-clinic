@@ -1,5 +1,5 @@
 <?php
-// api/appointments/all.php - Get all appointments (super-admin only)
+// api/appointments/all.php - Get all appointments (super-admin/secretary)
 // GET only
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
@@ -7,7 +7,7 @@ require_once '../../includes/db.php';
 require_once '../../includes/encrypt.php';
 
 requireLogin();
-requireRole(['super-admin']);
+requireRole(['super-admin', 'secretary']);
 
 $user = currentUser();
 
@@ -58,14 +58,17 @@ $total = (int)$count->fetchColumn();
 $offset = ($page - 1) * $limit;
 
 $stmt = $pdo->prepare("
-    SELECT a.id, a.patient_id, a.appointment_date, a.time_slot, a.notes, a.status, a.created_at,
+    SELECT a.id, a.patient_id, a.dentist_id, a.service_id, a.appointment_date, a.time_slot, a.notes, a.visit_type, a.status, a.created_at,
            s.service_name, s.price,
            u.full_name AS patient_name, u.email AS patient_email, u.phone_number AS patient_phone,
-           d.full_name AS dentist_name
+           d.full_name AS dentist_name,
+           pt.id AS payment_id, pt.method AS payment_method, pt.status AS payment_status,
+           pt.amount AS payment_amount, pt.created_at AS payment_created_at, pt.paid_at AS payment_paid_at
     FROM appointments a
     LEFT JOIN services s ON a.service_id = s.id
     LEFT JOIN users u ON a.patient_id = u.id
     LEFT JOIN dentists d ON a.dentist_id = d.id
+    LEFT JOIN payment_transactions pt ON pt.appointment_id = a.id
     $whereSql
     ORDER BY a.appointment_date DESC, a.time_slot DESC, a.id DESC
     LIMIT $limit OFFSET $offset

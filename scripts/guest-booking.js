@@ -1,0 +1,202 @@
+// Guest booking capture; the server only creates an appointment after patient sign-in.
+import { api } from './api.js?v=12';
+import { initSiteNav, initBookingLinks, loadClinicInfo, stampYear } from './site.js?v=11';
+import { readPendingBookingForFlow, persistPendingBooking } from './booking-intent.js?v=3';
+import { setButtonLoading } from './loading.js?v=1';
+
+initSiteNav();
+initBookingLinks();
+stampYear();
+loadClinicInfo();
+
+const form = document.getElementById('guest-booking-form');
+const serviceSelect = document.getElementById('guest-book-service');
+const dentistSelect = document.getElementById('guest-book-dentist');
+const dateInput = document.getElementById('guest-book-date');
+const timeSelect = document.getElementById('guest-book-time');
+const status = document.getElementById('guest-book-status');
+const authPanel = document.getElementById('guest-book-auth');
+const paymentMethod = document.getElementById('guest-payment-method');
+const ecashFields = document.getElementById('guest-ecash-fields');
+const paymentCountry = document.getElementById('guest-payment-country');
+const paymentMobile = document.getElementById('guest-payment-mobile');
+let loadingSlots = false;
+let submitting = false;
+let requestSequence = 0;
+
+function setStatus(message, isError = false) {
+  if (!status) return;
+  status.textContent = message;
+  status.classList.toggle('text-danger', isError);
+}
+
+function updatePaymentFields() {
+  const needsEcash = ['E-Cash', 'E-Wallet'].includes(paymentMethod?.value || '');
+  ecashFields?.classList.toggle('hidden', !needsEcash);
+  if (paymentCountry) paymentCountry.disabled = !needsEcash;
+  if (paymentMobile) { paymentMobile.disabled = !needsEcash; paymentMobile.required = needsEcash; }
+}
+paymentMethod?.addEventListener('change', updatePaymentFields);
+updatePaymentFields();
+
+function localDateToday() {
+  const now = new Date();
+  return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+}
+
+async function signedInRole() {
+  try {
+    const response = await fetch(new URL('./api/auth/me.php', document.baseURI), { credentials: 'include', cache: 'no-store' });
+    if (!response.ok) return '';
+    const body = await response.json();
+    return body?.success ? String(body?.data?.user?.role || '') : '';
+  } catch { return ''; }
+}
+
+function renderSlotOptions(slots, requestedTime = '') {
+  timeSelect.replaceChildren(new Option('-- Choose an available time --', ''));
+  const available = (slots || []).filter((slot) => slot.available);
+  available.forEach((slot) => timeSelect.add(new Option(String(slot.time), String(slot.time))));
+  timeSelect.disabled = available.length === 0;
+  if (available.some((slot) => String(slot.time) === requestedTime)) timeSelect.value = requestedTime;
+  if (!available.length) setStatus('No available time slots were found. Choose another date or dentist.', true);
+}
+
+async function refreshSlots() {
+  const sequence = ++requestSequence;
+  authPanel?.classList.add('hidden');
+  const serviceId = serviceSelect.value;
+  const dentistId = dentistSelect.value;
+  const date = dateInput.value;
+  if (!serviceId || !dentistId || !date) {
+    renderSlotOptions([]);
+    timeSelect.replaceChildren(new Option('Choose a service, dentist and date first', ''));
+    timeSelect.disabled = true;
+    setStatus('');
+    return;
+  }
+  loadingSlots = true;
+  timeSelect.disabled = true;
+  timeSelect.replaceChildren(new Option('Checking availability…', ''));
+  setStatus('Checking current availability…');
+  const result = await api.get('appointments/slots.php?date=' + encodeURIComponent(date)
+    + '&dentist_id=' + encodeURIComponent(dentistId)
+    + '&service_id=' + encodeURIComponent(serviceId));
+  if (sequence !== requestSequence) return;
+  loadingSlots = false;
+  if (!result.success || !Array.isArray(result.data?.slots)) {
+    timeSelect.replaceChildren(new Option('Availability could not be loaded', ''));
+    timeSelect.disabled = true;
+    setStatus(result.message || 'Availability could not be loaded. Try again.', true);
+    return;
+  }
+  renderSlotOptions(result.data.slots);
+  if (result.data.slots.some((slot) => slot.available)) setStatus('Choose an available time. The clinic will confirm your request.');
+}
+
+async function loadChoices() {
+  dateInput.min = localDateToday();
+  const [servicesResult, dentistsResult] = await Promise.all([
+    api.get('services/list.php'),
+    api.get('dentists/list.php'),
+  ]);
+  const services = servicesResult.success && Array.isArray(servicesResult.data) ? servicesResult.data : [];
+  const dentists = dentistsResult.success && Array.isArray(dentistsResult.data)
+    ? dentistsResult.data.filter((dentist) => dentist.is_bookable !== false)
+    : [];
+  serviceSelect.replaceChildren(new Option('-- Choose a service --', ''));
+  services.forEach((service) => serviceSelect.add(new Option(String(service.service_name || 'Service'), String(service.id))));
+  dentistSelect.replaceChildren(new Option('-- Choose a dentist --', ''));
+  dentists.forEach((dentist) => dentistSelect.add(new Option(String(dentist.full_name || 'Dentist'), String(dentist.id))));
+  if (!services.length || !dentists.length) {
+    setStatus('Booking choices are unavailable right now. Please call the clinic.', true);
+  }
+
+  const pending = await readPendingBookingForFlow();
+  if (pending) {
+    serviceSelect.value = String(pending.service_id);
+    dentistSelect.value = String(pending.dentist_id);
+    dateInput.value = pending.appointment_date;
+    if (services.some((service) => String(service.id) === String(pending.service_id))
+      && dentists.some((dentist) => String(dentist.id) === String(pending.dentist_id))) {
+      await refreshSlots();
+      if (Array.from(timeSelect.options).some((option) => option.value === pending.time_slot)) {
+        timeSelect.value = pending.time_slot;
+        authPanel?.classList.remove('hidden');
+      }
+    }
+  }
+
+  const role = await signedInRole();
+  if (role === 'patient') window.location.replace(new URL(pending ? './patient?view=book&complete_booking=1' : './patient?view=book', document.baseURI));
+  else if (role && role !== 'patient') window.location.replace(new URL('./admin', document.baseURI));
+}
+
+['change', 'input'].forEach((eventName) => {
+  serviceSelect.addEventListener(eventName, refreshSlots);
+  dentistSelect.addEventListener(eventName, refreshSlots);
+  dateInput.addEventListener(eventName, refreshSlots);
+});
+timeSelect.addEventListener('change', () => authPanel?.classList.add('hidden'));
+
+form?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (submitting || loadingSlots) return;
+  if (!form.reportValidity() || !serviceSelect.value || !dentistSelect.value || !dateInput.value || !timeSelect.value) {
+    setStatus('Choose a service, dentist, date and available time before continuing.', true);
+    return;
+  }
+  if (dateInput.value < localDateToday()) {
+    setStatus('Choose a date that is today or later.', true);
+    dateInput.focus();
+    return;
+  }
+
+  submitting = true;
+  const button = form.querySelector('[type="submit"]');
+  const restoreButton = setButtonLoading(button, 'Checking availability…');
+  try {
+    const selected = {
+      service_id: Number(serviceSelect.value),
+      dentist_id: Number(dentistSelect.value),
+      appointment_date: dateInput.value,
+      time_slot: timeSelect.value,
+      payment_method: paymentMethod?.value || 'Cash',
+      payment_country_code: paymentCountry?.value || '',
+      payment_mobile_number: paymentMobile?.value || '',
+      payment_acknowledged: document.getElementById('guest-payment-ack')?.checked === true,
+    };
+    const result = await api.get('appointments/slots.php?date=' + encodeURIComponent(selected.appointment_date)
+      + '&dentist_id=' + encodeURIComponent(selected.dentist_id)
+      + '&service_id=' + encodeURIComponent(selected.service_id));
+    const slot = result.success && Array.isArray(result.data?.slots)
+      ? result.data.slots.find((item) => String(item.time) === selected.time_slot)
+      : null;
+    if (!slot?.available) {
+      await refreshSlots();
+      setStatus('That time is no longer available. Choose another time.', true);
+      return;
+    }
+    const role = await signedInRole();
+    if (role && role !== 'patient') {
+      setStatus('Only a patient account can submit an appointment request.', true);
+      return;
+    }
+    if (!await persistPendingBooking(selected)) {
+      setStatus('We could not preserve your appointment choice. Please retry, or sign in first and choose the time again.', true);
+      return;
+    }
+    if (role === 'patient') {
+      window.location.assign(new URL('./patient?view=book&complete_booking=1', document.baseURI));
+      return;
+    }
+    setStatus('Your time is currently available. Sign in or create an account to submit the request.');
+    authPanel?.classList.remove('hidden');
+    authPanel?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } finally {
+    submitting = false;
+    restoreButton();
+  }
+});
+
+loadChoices();

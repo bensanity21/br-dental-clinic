@@ -1,5 +1,5 @@
 // scripts/modules/followups.js - Super Admin CRM follow-up / recall tasks.
-import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=3';
+import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=5';
 
 const STATUS_LABEL = { open: 'Open', done: 'Done', cancelled: 'Cancelled' };
 let statusFilter = 'open';
@@ -9,7 +9,7 @@ function statusBadge(status) {
   return '<span class="status-tag ' + cls + '">' + escapeHtml(STATUS_LABEL[status] || status) + '</span>';
 }
 
-export async function renderFollowUps() {
+async function renderFollowUpTasks() {
   const tbody = document.getElementById('admin-followups-tbody');
   if (!tbody) return;
   tbody.innerHTML = '<tr><td colspan="6">Loading follow-ups…</td></tr>';
@@ -47,6 +47,45 @@ export async function renderFollowUps() {
   }).join('');
 }
 
+function deliveryLabel(status) {
+  const labels = { sent: ['Sent', 'status-completed'], 'not-configured': ['SMTP not configured', 'status-pending'], failed: ['Not delivered', 'status-cancelled'], skipped: ['Not sent', 'status-pending'], pending: ['Pending', 'status-pending'] };
+  const [label, css] = labels[status] || ['Not tracked', 'status-pending'];
+  return '<span class="status-tag ' + css + '">' + escapeHtml(label) + '</span>';
+}
+
+function appointmentBadge(status) {
+  const value = String(status || 'Pending');
+  const css = { Approved: 'status-completed', Completed: 'status-completed', Pending: 'status-pending', Rescheduled: 'status-pending', Cancelled: 'status-cancelled', 'No-show': 'status-cancelled' }[value] || 'status-pending';
+  return '<span class="status-tag ' + css + '">' + escapeHtml(value) + '</span>';
+}
+
+async function renderScheduledFollowUps() {
+  const tbody = document.getElementById('admin-followup-appointments-tbody');
+  if (!tbody) return;
+  const res = await api.get('appointments/mine.php');
+  if (!res.success) {
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">Scheduled checkups could not be loaded.</td></tr>';
+    return;
+  }
+  const rows = (res.data || []).filter((appointment) => appointment.visit_type || appointment.source_record_id || appointment.source_appointment_id);
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">No follow-up checkups have been scheduled.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map((appointment) => '<tr>' +
+    '<td>' + escapeHtml(appointment.patient_name || '—') + '</td>' +
+    '<td>' + escapeHtml(appointment.appointment_date || '—') + ' · ' + escapeHtml(appointment.time_slot || '—') + '</td>' +
+    '<td>' + escapeHtml(appointment.service_name || '—') + (appointment.visit_type ? '<div class="text-sub">' + escapeHtml(appointment.visit_type) + '</div>' : '') + '</td>' +
+    '<td>' + escapeHtml(appointment.dentist_name || '—') + '</td>' +
+    '<td>' + appointmentBadge(appointment.status) + '</td>' +
+    '<td>' + deliveryLabel(appointment.followup_email_status) + '</td>' +
+    '</tr>').join('');
+}
+
+export async function renderFollowUps() {
+  await Promise.all([renderFollowUpTasks(), renderScheduledFollowUps()]);
+}
+
 async function patchTask(id, body, message) {
   const res = await api.patch('followups.php', { id, ...body });
   if (!res.success) {
@@ -59,7 +98,7 @@ async function patchTask(id, body, message) {
   return true;
 }
 
-export function openCreateFollowUpModal() {
+function openCreateFollowUpTaskModal() {
   return openModal('New Follow-up Task',
     '<form id="form-followup">' +
     '<div class="form-group"><label for="m-fu-title">Title <span class="required-mark">*</span></label>' +
@@ -95,8 +134,175 @@ export function openCreateFollowUpModal() {
     ]);
 }
 
+function newRequestKey() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  const bytes = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16));
+  bytes[12] = '4'; bytes[16] = ((parseInt(bytes[16], 16) & 3) | 8).toString(16);
+  const hex = bytes.join('');
+  return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) + '-' + hex.slice(16, 20) + '-' + hex.slice(20);
+}
+
+function localTomorrow() {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+}
+
+export async function openCreateFollowUpModal() {
+  const [patientsRes, servicesRes, dentistsRes, appointmentsRes, recordsRes] = await Promise.all([
+    api.get('patients/list.php'), api.get('services/list.php'), api.get('dentists/list.php'),
+    api.get('appointments/mine.php'), api.get('records/mine.php?page=1&limit=200'),
+  ]);
+  if (!patientsRes.success || !servicesRes.success || !dentistsRes.success || !appointmentsRes.success || !recordsRes.success) {
+    const failedSources = [
+      ['patients', patientsRes],
+      ['services', servicesRes],
+      ['doctors', dentistsRes],
+      ['appointments', appointmentsRes],
+      ['clinical records', recordsRes],
+    ].filter(([, response]) => !response.success);
+    const detail = failedSources.map(([label, response]) =>
+      label + ': ' + (response.message || 'request failed')
+    ).join('; ');
+    showToast('Follow-up scheduling data could not be loaded. ' + detail, 'error');
+    return;
+  }
+  const patients = patientsRes.data || [];
+  const services = servicesRes.data || [];
+  const dentists = (dentistsRes.data || []).filter((dentist) => dentist.is_bookable !== false);
+  const appointments = appointmentsRes.data || [];
+  const records = recordsRes.data || [];
+  const option = (value, label) => '<option value="' + escapeHtml(value) + '">' + escapeHtml(label) + '</option>';
+  const patientOptions = '<option value="">Choose patient</option>' + patients.map((p) => option(p.id, p.full_name + ' · #' + p.id)).join('');
+  const serviceOptions = '<option value="">Choose treatment</option>' + services.map((s) => option(s.id, s.service_name)).join('');
+  const dentistOptions = '<option value="">Choose dentist</option>' + dentists.map((d) => option(d.id, d.full_name)).join('');
+  const form = '<form id="followup-appointment-form" class="followup-appointment-form">' +
+    '<div class="form-group"><label for="m-fu-patient">Patient <span class="req">*</span></label><select id="m-fu-patient" required>' + patientOptions + '</select></div>' +
+    '<div class="followup-link-grid">' +
+      '<div class="form-group"><label for="m-fu-source-appointment">Related appointment (optional)</label><select id="m-fu-source-appointment"><option value="">No linked appointment</option></select></div>' +
+      '<div class="form-group"><label for="m-fu-source-record">Related clinical record (optional)</label><select id="m-fu-source-record"><option value="">No linked record</option></select></div>' +
+    '</div>' +
+    '<div class="form-group"><label for="m-fu-service">Treatment / service <span class="req">*</span></label><select id="m-fu-service" required>' + serviceOptions + '</select></div>' +
+    '<div class="followup-schedule-grid">' +
+      '<div class="form-group"><label for="m-fu-dentist">Dentist <span class="req">*</span></label><select id="m-fu-dentist" required>' + dentistOptions + '</select></div>' +
+      '<div class="form-group"><label for="m-fu-date">Follow-up date <span class="req">*</span></label><input type="date" id="m-fu-date" min="' + localTomorrow() + '" value="' + localTomorrow() + '" required></div>' +
+      '<div class="form-group"><label for="m-fu-time">Available time <span class="req">*</span></label><select id="m-fu-time" required disabled><option value="">Choose dentist, treatment, and date</option></select></div>' +
+      '<div class="form-group"><label for="m-fu-visit-type">Visit type <span class="req">*</span></label><input type="text" id="m-fu-visit-type" maxlength="80" required placeholder="e.g. Orthodontic adjustment"></div>' +
+    '</div>' +
+    '<div class="form-group"><label for="m-fu-notes">Clinical notes / instructions <span class="text-sub">(optional)</span></label><textarea id="m-fu-notes" rows="3" maxlength="10000" placeholder="Relevant instructions for the next visit"></textarea></div>' +
+    '<fieldset class="followup-repeat"><legend>Recurring checkups</legend><div class="followup-schedule-grid">' +
+      '<div class="form-group"><label for="m-fu-count">Number of visits</label><select id="m-fu-count">' + Array.from({ length: 12 }, (_, i) => option(i + 1, String(i + 1) + (i === 0 ? ' visit' : ' visits'))).join('') + '</select></div>' +
+      '<div class="form-group"><label for="m-fu-interval">Repeat every (weeks)</label><input type="number" id="m-fu-interval" min="1" max="52" value="4"></div>' +
+    '</div><p class="field-hint">All recurring appointments use the selected dentist, service, and time. Availability is checked for every date.</p></fieldset>' +
+    '<label class="followup-reminder"><input type="checkbox" id="m-fu-reminder" checked> Email the patient after each visit is scheduled</label>' +
+    '</form>';
+  const modal = openModal('Schedule Follow-Up Checkup', form, [
+    { text: 'Cancel', class: 'btn-outline', value: false },
+    { text: 'Schedule checkup', class: 'btn-primary', value: async () => {
+      const patientId = Number(document.getElementById('m-fu-patient')?.value);
+      const serviceId = Number(document.getElementById('m-fu-service')?.value);
+      const dentistId = Number(document.getElementById('m-fu-dentist')?.value);
+      const date = document.getElementById('m-fu-date')?.value || '';
+      const timeSlot = document.getElementById('m-fu-time')?.value || '';
+      const payload = {
+        patient_id: patientId, service_id: serviceId, dentist_id: dentistId,
+        appointment_date: date, time_slot: timeSlot,
+        visit_type: document.getElementById('m-fu-visit-type')?.value.trim() || '',
+        notes: document.getElementById('m-fu-notes')?.value || '',
+        source_appointment_id: document.getElementById('m-fu-source-appointment')?.value || null,
+        source_record_id: document.getElementById('m-fu-source-record')?.value || null,
+        recurrence_count: Number(document.getElementById('m-fu-count')?.value || 1),
+        interval_weeks: Number(document.getElementById('m-fu-interval')?.value || 4),
+        send_reminder: Boolean(document.getElementById('m-fu-reminder')?.checked),
+      };
+      const formNode = document.getElementById('followup-appointment-form');
+      if (!formNode?.reportValidity()) return false;
+      const fingerprint = JSON.stringify(payload);
+      const keyName = 'br-clinic-followup-request';
+      let requestKey = '';
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(keyName) || 'null');
+        requestKey = saved?.fingerprint === fingerprint ? saved.key : '';
+        if (!requestKey) { requestKey = newRequestKey(); sessionStorage.setItem(keyName, JSON.stringify({ fingerprint, key: requestKey })); }
+      } catch { requestKey = newRequestKey(); }
+      const response = await api.post('followups/appointment.php', { ...payload, request_key: requestKey });
+      if (!response.success) { showToast(response.message || 'Could not schedule this checkup.', 'error'); return false; }
+      try { sessionStorage.removeItem(keyName); } catch { /* session storage may be unavailable */ }
+      const saved = response.data?.appointments || [];
+      const sent = saved.filter((item) => item.email_status === 'sent').length;
+      const failures = saved.filter((item) => ['failed', 'not-configured'].includes(item.email_status)).length;
+      const message = !payload.send_reminder
+        ? 'Follow-up checkup scheduled without email reminders.'
+        : failures
+          ? 'Checkup saved. ' + sent + ' email(s) sent; ' + failures + ' email(s) need attention.'
+          : 'Follow-up checkup scheduled. Email delivery: ' + sent + ' sent.';
+      showToast(message, failures ? 'error' : 'success');
+      await renderFollowUps();
+      document.dispatchEvent(new CustomEvent('nav-badges-refresh'));
+      return true;
+    } },
+  ]);
+
+  const patient = document.getElementById('m-fu-patient');
+  const sourceAppointment = document.getElementById('m-fu-source-appointment');
+  const sourceRecord = document.getElementById('m-fu-source-record');
+  const service = document.getElementById('m-fu-service');
+  const dentist = document.getElementById('m-fu-dentist');
+  const date = document.getElementById('m-fu-date');
+  const time = document.getElementById('m-fu-time');
+  function updatePatientLinks() {
+    const patientId = Number(patient?.value || 0);
+    const previousAppointment = sourceAppointment?.value || '';
+    const previousRecord = sourceRecord?.value || '';
+    if (sourceAppointment) sourceAppointment.innerHTML = '<option value="">No linked appointment</option>' + appointments
+      .filter((a) => Number(a.patient_id) === patientId && a.status !== 'Cancelled')
+      .map((a) => option(a.id, a.appointment_date + ' · ' + a.service_name + ' · #' + a.id)).join('');
+    if (sourceRecord) sourceRecord.innerHTML = '<option value="">No linked record</option>' + records
+      .filter((r) => Number(r.patient_id) === patientId)
+      .map((r) => option(r.id, r.record_date + ' · ' + (r.treatment_procedure || 'Clinical visit') + ' · #' + r.id)).join('');
+    if (sourceAppointment?.querySelector('option[value="' + CSS.escape(previousAppointment) + '"]')) sourceAppointment.value = previousAppointment;
+    if (sourceRecord?.querySelector('option[value="' + CSS.escape(previousRecord) + '"]')) sourceRecord.value = previousRecord;
+  }
+  async function updateAvailableTimes() {
+    if (!time) return;
+    const dentistId = dentist?.value;
+    const serviceId = service?.value;
+    const dateValue = date?.value;
+    if (!dentistId || !serviceId || !dateValue) {
+      time.innerHTML = '<option value="">Choose dentist, treatment, and date</option>';
+      time.disabled = true;
+      return;
+    }
+    time.innerHTML = '<option value="">Checking availability…</option>';
+    time.disabled = true;
+    const params = new URLSearchParams({ dentist_id: dentistId, service_id: serviceId, date: dateValue });
+    const result = await api.get('appointments/slots.php?' + params.toString());
+    if (!result.success) {
+      time.innerHTML = '<option value="">Availability could not be loaded</option>';
+      return;
+    }
+    const available = (result.data?.slots || []).filter((slot) => slot.available);
+    time.innerHTML = '<option value="">Choose available time</option>' + available.map((slot) => option(slot.time, slot.time)).join('');
+    time.disabled = available.length === 0;
+    if (!available.length) time.innerHTML = '<option value="">No times available</option>';
+  }
+  patient?.addEventListener('change', updatePatientLinks);
+  sourceAppointment?.addEventListener('change', () => {
+    const selected = appointments.find((a) => Number(a.id) === Number(sourceAppointment.value));
+    if (selected && service?.querySelector('option[value="' + selected.service_id + '"]')) service.value = String(selected.service_id);
+    if (sourceRecord) sourceRecord.value = '';
+    updateAvailableTimes();
+  });
+  sourceRecord?.addEventListener('change', () => { if (sourceRecord.value && sourceAppointment) sourceAppointment.value = ''; });
+  [service, dentist, date].forEach((control) => control?.addEventListener('change', updateAvailableTimes));
+  updatePatientLinks();
+  await updateAvailableTimes();
+  return modal;
+}
+
 export function initFollowUps() {
   document.getElementById('btn-followup-create')?.addEventListener('click', openCreateFollowUpModal);
+  document.getElementById('btn-followup-task-create')?.addEventListener('click', openCreateFollowUpTaskModal);
   document.getElementById('admin-followup-filter')?.addEventListener('change', async (e) => {
     statusFilter = e.target.value || 'open';
     await renderFollowUps();

@@ -2,7 +2,7 @@
 import {
   esc, peso, duration, loadClinicInfo, loadServices, serviceImage,
   initSiteNav, initBookingLinks, stampYear,
-} from './site.js?v=9';
+} from './site.js?v=11';
 
 initSiteNav();
 initBookingLinks();

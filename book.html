@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="canonical" href="https://YOUR-DOMAIN.example/book">
+  <title>Book an Appointment - BR Dental Clinic</title>
+  <meta name="description" content="Choose a treatment, dentist, date and available time before signing in to request an appointment at BR Dental Clinic.">
+  <meta name="robots" content="noindex, follow">
+  <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="stylesheet" href="style.css?v=52">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-nav" id="site-header-slot"></header>
+  <main id="main" class="site-main">
+    <section class="site-section guest-booking-wrap" aria-labelledby="guest-booking-title">
+      <div class="site-section-head">
+        <p class="site-eyebrow">Appointment request</p>
+        <h1 id="guest-booking-title">Choose a time that works for you</h1>
+        <p>First choose your treatment, dentist, date and available time. You will sign in or create a patient account before the request is submitted.</p>
+      </div>
+      <form id="guest-booking-form" class="card guest-booking-form" novalidate>
+        <div class="form-group">
+          <label for="guest-book-service">Select Service <span class="req">*</span></label>
+          <select id="guest-book-service" required><option value="">Loading services…</option></select>
+        </div>
+        <div class="form-group">
+          <label for="guest-book-dentist">Choose Dentist <span class="req">*</span></label>
+          <select id="guest-book-dentist" required><option value="">Loading dentists…</option></select>
+        </div>
+        <div class="grid-2col">
+          <div class="form-group">
+            <label for="guest-book-date">Preferred Date <span class="req">*</span></label>
+            <input id="guest-book-date" type="date" required>
+          </div>
+          <div class="form-group">
+            <label for="guest-book-time">Available Time <span class="req">*</span></label>
+            <select id="guest-book-time" required disabled><option value="">Choose a service, dentist and date first</option></select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="guest-payment-method">Preferred payment method <span class="req">*</span></label>
+          <select id="guest-payment-method" required>
+            <option value="Cash">Cash at the clinic</option>
+            <option value="Card">Card at the clinic</option>
+            <option value="E-Wallet">E-wallet</option>
+            <option value="Bank Transfer">Bank transfer</option>
+          </select>
+          <span class="field-hint">Online checkout is not configured. This records your preference only; no charge is taken or marked paid. The clinic confirms payment after it is received.</span>
+        </div>
+        <div class="form-group"><label class="signup-consent-label"><input id="guest-payment-ack" type="checkbox" required> I understand this is only a payment preference. No online payment has been collected or confirmed.</label></div>
+        <div id="guest-ecash-fields" class="grid-2col hidden" aria-live="polite">
+          <div class="form-group">
+            <label for="guest-payment-country">Country code</label>
+            <select id="guest-payment-country" disabled>
+              <option value="+63">Philippines (+63)</option>
+              <option value="+1">United States / Canada (+1)</option>
+              <option value="+44">United Kingdom (+44)</option>
+              <option value="+61">Australia (+61)</option>
+              <option value="+65">Singapore (+65)</option>
+              <option value="+60">Malaysia (+60)</option>
+              <option value="+81">Japan (+81)</option>
+              <option value="+971">United Arab Emirates (+971)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="guest-payment-mobile">Mobile number</label>
+            <input id="guest-payment-mobile" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="12" disabled placeholder="e.g. 9XXXXXXXXX">
+          </div>
+        <p class="field-hint">This records your preference only. The clinic records payment after it is received; E-wallet mobile details are used only to identify the preferred account.</p>
+        </div>
+        <p id="guest-book-status" class="field-hint" role="status" aria-live="polite"></p>
+        <button type="submit" class="btn btn-primary booking-submit">Continue</button>
+      </form>
+      <section id="guest-book-auth" class="card guest-booking-auth hidden" aria-labelledby="guest-book-auth-title" aria-live="polite">
+        <h2 id="guest-book-auth-title">Your appointment choice is saved</h2>
+        <p>Sign in or create a patient account to submit this request. We will recheck the time after sign-in. Your choice stays in this tab for up to 30 minutes, then clears automatically.</p>
+        <div class="site-cta-actions">
+          <a class="btn btn-primary" href="login?intent=booking">Sign in</a>
+          <a class="btn btn-outline" href="signup?intent=booking">Create an account</a>
+        </div>
+      </section>
+    </section>
+  </main>
+  <footer class="site-footer" id="site-footer-slot"></footer>
+  <script type="module" src="scripts/layout.js?v=2"></script>
+  <script type="module" src="scripts/guest-booking.js?v=3"></script>
+</body>
+</html>

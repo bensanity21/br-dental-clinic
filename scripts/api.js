@@ -2,23 +2,52 @@
 // Resolve endpoints relative to the current page so the app works from any folder name.
 // Consistent JSON: { success, message, data }
 // Auto-redirects to login on session expiry (401)
+import { readPendingBooking } from './booking-intent.js?v=3';
 
 const API_BASE = new URL('./api/', document.baseURI).href.replace(/\/$/, '');
 let csrfToken = '';
+let csrfRefreshInFlight = null;
 
 export function setCsrfToken(token) {
   csrfToken = typeof token === 'string' ? token : '';
 }
 
+async function refreshCsrfToken() {
+  if (csrfRefreshInFlight) return csrfRefreshInFlight;
+  csrfRefreshInFlight = (async () => {
+    try {
+      const response = await fetch(`${API_BASE}/auth/me.php`, {
+        credentials: 'include',
+        cache: 'no-store',
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) return false;
+      const body = await response.json();
+      const token = body?.success ? body?.data?.csrf_token : '';
+      if (typeof token !== 'string' || token === '') return false;
+      setCsrfToken(token);
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  try {
+    return await csrfRefreshInFlight;
+  } finally {
+    csrfRefreshInFlight = null;
+  }
+}
+
 async function apiRequest(path, options = {}) {
   const url = `${API_BASE}/${path}`;
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers = {
-    'Content-Type': 'application/json',
     ...(options.headers || {}),
   };
-  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes((options.method || 'GET').toUpperCase()) && csrfToken) {
-    headers['X-CSRF-Token'] = csrfToken;
-  }
+  if (!isFormData && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+  if (isFormData) delete headers['Content-Type'];
+  const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes((options.method || 'GET').toUpperCase());
+  const isPreAuthMutation = /^(?:login\.php|signup\.php|auth\/(?:password-reset|password-reset-confirm|resend-verification|verify-email)\.php|setup\/first-admin\.php)$/.test(path);
 
   const config = {
     ...options,
@@ -32,16 +61,39 @@ async function apiRequest(path, options = {}) {
   }
 
   try {
-    const res = await fetch(url, config);
+    // Some portal entry paths (restored tabs, direct deep links, or newly
+    // loaded feature modules) can issue a mutation before the shell has
+    // populated its in-memory token. Bootstrap it from the authenticated
+    // session before sending the request so the action does not fail once.
+    if (isMutation && !isPreAuthMutation && !csrfToken) await refreshCsrfToken();
+    if (isMutation && csrfToken) config.headers = { ...config.headers, 'X-CSRF-Token': csrfToken };
+    let res = await fetch(url, config);
+
+    // A stale page/module instance or a refreshed PHP session can leave the
+    // in-memory token out of sync. Refresh only after the server specifically
+    // rejects CSRF, then retry this request once with the current session token.
+    if (res.status === 403 && isMutation) {
+      let csrfRejected = false;
+      try {
+        const errorBody = await res.clone().json();
+        csrfRejected = typeof errorBody?.message === 'string'
+          && errorBody.message.toLowerCase().includes('security token is missing or expired');
+      } catch { /* leave non-JSON/other forbidden responses untouched */ }
+      if (csrfRejected && await refreshCsrfToken()) {
+        const retryHeaders = { ...config.headers, 'X-CSRF-Token': csrfToken };
+        res = await fetch(url, { ...config, headers: retryHeaders });
+      }
+    }
 
     // Session expired -> redirect to login, except when we are already on the
     // sign-in page. During MFA, a 401 means the pending challenge expired; a
     // hard redirect would wipe the panel and hide the real error message.
     if (res.status === 401) {
       sessionStorage.removeItem('br-dental-clinic-session');
-      const onLoginPage = /(^|\/)login\.html(?:[?#]|$)/.test(window.location.pathname + window.location.search + window.location.hash);
+      const onLoginPage = /(^|\/)login(?:\.html)?(?:[/?#]|$)/.test(window.location.pathname + window.location.search + window.location.hash);
       if (!onLoginPage) {
-        window.location.replace(new URL('./login.html', document.baseURI).href);
+        const bookingIntent = Boolean(readPendingBooking());
+        window.location.replace(new URL(bookingIntent ? './login?intent=booking' : './login', document.baseURI).href);
       }
       let message = 'Session expired. Please sign in again.';
       try {
@@ -79,6 +131,7 @@ export const api = {
   post: (path, body) => apiRequest(path, { method: 'POST', body }),
   patch: (path, body) => apiRequest(path, { method: 'PATCH', body }),
   del: (path, body) => apiRequest(path, { method: 'DELETE', body }),
+  upload: (path, formData) => apiRequest(path, { method: 'POST', body: formData }),
 };
 
 export async function getSessionUser() {
@@ -94,8 +147,9 @@ export async function redirectIfSignedIn() {
   const data = await getSessionUser();
   const role = data && data.user ? data.user.role : null;
   if (!role) return;
-  const wantsBooking = new URLSearchParams(window.location.search).get('intent') === 'booking';
-  const page = role === 'super-admin' ? './admin.html' : (wantsBooking ? './user.html#view-patient-book' : './user.html');
+  const wantsBooking = new URLSearchParams(window.location.search).get('intent') === 'booking'
+    || Boolean(readPendingBooking());
+  const page = role === 'super-admin' ? './admin' : (wantsBooking ? './patient?view=book&complete_booking=1' : './patient');
   window.location.replace(new URL(page, document.baseURI).href);
 }
 

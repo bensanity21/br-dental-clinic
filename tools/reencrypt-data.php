@@ -47,7 +47,7 @@ function addReencryptPlan(array &$plan, string $table, string $column, array $ro
 /** Re-encrypt known encrypted values inside archived JSON snapshots. */
 function reencryptArchiveNode(array &$node, int &$changed): void {
     $encryptedKeys = [
-        'phone_number', 'patient_contact', 'emergency_contact', 'home_address',
+        'phone_number', 'patient_contact', 'emergency_contact', 'emergency_contact_phone', 'home_address',
         'date_of_birth', 'notes', 'clinical_notes', 'medical_history', 'allergies',
     ];
     foreach ($node as $key => &$value) {
@@ -75,6 +75,7 @@ try {
     $fields = [
         ['users', 'phone_number', 'phone_number_hash', true],
         ['users', 'emergency_contact', null, false],
+        ['users', 'emergency_contact_phone', null, false],
         ['users', 'home_address', null, false],
         ['users', 'date_of_birth', null, false],
         ['dentists', 'phone_number', null, true],

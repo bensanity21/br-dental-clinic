@@ -8,6 +8,11 @@ require_once '../../includes/phone.php';
 requireLogin();
 try {
 $user = currentUser();
+if ($user['role'] === 'patient') {
+    $strikes = $pdo->prepare('SELECT COUNT(*) FROM patient_no_show_strikes WHERE patient_id = ? AND revoked_at IS NULL');
+    $strikes->execute([(int)$user['id']]);
+    $user['active_no_show_strikes'] = (int)$strikes->fetchColumn();
+}
 
 // Clinic dentists are directory records managed by the Super Admin; they are
 // not a login role. Legacy doctor sessions are rejected in requireLogin().

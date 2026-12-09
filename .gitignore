@@ -35,3 +35,5 @@ encryption-key_*.txt
 .env
 .env.*
 !.env.example
+
+/private-storage/

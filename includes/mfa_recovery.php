@@ -4,7 +4,7 @@
 
 const MFA_RECOVERY_CODE_COUNT = 10;
 
-/** Format 16 hex chars as XXXX-XXXX-XXXX-XXXX. */
+/** Format a 16-character recovery code as XXXX-XXXX-XXXX-XXXX. */
 function formatMfaRecoveryCode(string $plainCode): string
 {
     $plainCode = strtoupper($plainCode);
@@ -32,7 +32,12 @@ function regenerateMfaRecoveryCodes(PDO $pdo, int $userId): array
     $insert = $pdo->prepare('INSERT INTO mfa_recovery_codes (user_id, code_hash) VALUES (?, ?)');
     $codes = [];
     for ($i = 0; $i < MFA_RECOVERY_CODE_COUNT; $i++) {
-        $plain = strtoupper(bin2hex(random_bytes(8)));
+        // New recovery codes are numeric for straightforward phone-keypad entry.
+        // Existing hexadecimal codes remain valid at sign-in.
+        $plain = '';
+        for ($digit = 0; $digit < 16; $digit++) {
+            $plain .= (string)random_int(0, 9);
+        }
         $codes[] = formatMfaRecoveryCode($plain);
         $insert->execute([$userId, password_hash($plain, PASSWORD_DEFAULT)]);
     }

@@ -1,6 +1,6 @@
 // scripts/modules/dentists.js - public/portal dentist lists and booking select.
 // Booking dropdown filters out dentists with no active schedule (Unavailable).
-import { api, showToast, escapeHtml } from '../portal-context.js?v=3';
+import { api, showToast, escapeHtml } from '../portal-context.js?v=5';
 
 /**
  * @param {{
@@ -88,7 +88,9 @@ export function createDentists({ el, updateBookingSummary }) {
             '<hr class="divider">' +
             '<p class="dentist-card__detail"><strong>Specialty</strong><span>' + role + '</span></p>' +
             '<p class="dentist-card__detail"><strong>Available days</strong><span>' + escapeHtml(schedule) + '</span></p>' +
-            '<a class="btn btn-outline btn-sm dentist-card__action" href="#view-patient-book" data-portal-route="patient-book">Book Appointment</a>' +
+            (unavailable
+              ? '<button type="button" class="btn btn-outline btn-sm dentist-card__action" disabled aria-disabled="true">Currently Unavailable</button>'
+              : '<a class="btn btn-outline btn-sm dentist-card__action" href="?view=book" data-portal-route="patient-book" data-book-dentist-id="' + Number(dentist.id) + '">Book Appointment</a>') +
           '</div>' +
           '</article>';
       }).join('');
@@ -112,5 +114,16 @@ export function createDentists({ el, updateBookingSummary }) {
     await renderDentists();
   }
 
-  return { renderDentists, populateBookingDentist, getSelectedDentistWeekdays, getCachedDentists: () => cachedDentists };
+  function selectDentistForBooking(dentistId) {
+    const selected = cachedDentists.find((dentist) =>
+      Number(dentist.id) === Number(dentistId) && dentist.is_bookable !== false
+    );
+    const select = document.getElementById('book-dentist');
+    if (!selected || !select) return false;
+    select.value = String(selected.id);
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    return select.value === String(selected.id);
+  }
+
+  return { renderDentists, populateBookingDentist, selectDentistForBooking, getSelectedDentistWeekdays, getCachedDentists: () => cachedDentists };
 }

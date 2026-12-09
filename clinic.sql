@@ -18,7 +18,7 @@
 -- SEEDED ACCOUNTS
 --   admin@brdental.com    Super Admin   (the only privileged account)
 --
--- Login roles: patient + super-admin only. Clinic dentists are directory rows
+-- Login roles: patient, super-admin and secretary. Clinic dentists are directory rows
 -- in `dentists` (booking / availability) — they do not sign in.
 --
 -- Patient accounts create themselves through public sign-up.
@@ -87,12 +87,19 @@ CREATE TABLE `appointments` (
   `appointment_date` date NOT NULL,
   `time_slot` varchar(50) NOT NULL,
   `notes` text DEFAULT NULL COMMENT 'AES-256-GCM ciphertext (v2:...) or legacy plaintext',
+  `visit_type` varchar(80) DEFAULT NULL COMMENT 'Optional orthodontic/follow-up visit label',
+  `source_record_id` int(10) unsigned DEFAULT NULL COMMENT 'Dental record that scheduled this follow-up; kept without FK to avoid the appointment/record cycle',
+  `source_appointment_id` int(10) unsigned DEFAULT NULL COMMENT 'Earlier appointment this follow-up continues',
+  `followup_sequence` smallint(5) unsigned DEFAULT NULL,
+  `followup_request_key` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Idempotency key for staff-created follow-up series',
   `status` enum('Pending','Approved','Completed','Cancelled','Rescheduled','No-show') NOT NULL DEFAULT 'Pending',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `slot_key` varchar(120) GENERATED ALWAYS AS (case when `status` in ('Pending','Approved','Rescheduled','Completed') then concat(`dentist_id`,'|',`appointment_date`,'|',`time_slot`) else NULL end) STORED,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_appointments_active_slot` (`slot_key`),
+  UNIQUE KEY `uq_appointments_record_followup` (`source_record_id`,`followup_sequence`),
+  UNIQUE KEY `uq_appointments_followup_request` (`followup_request_key`,`followup_sequence`),
   KEY `fk_appointments_service` (`service_id`),
   KEY `idx_appt_date_status` (`appointment_date`,`status`),
   KEY `idx_appt_dentist_date` (`dentist_id`,`appointment_date`),
@@ -153,7 +160,18 @@ CREATE TABLE `dental_records` (
   `patient_name` varchar(255) DEFAULT NULL,
   `dentist_id` int(10) unsigned NOT NULL,
   `treatment_procedure` varchar(255) NOT NULL,
+  `visit_type` varchar(80) DEFAULT NULL COMMENT 'Optional orthodontic/follow-up visit label',
   `clinical_notes` text DEFAULT NULL,
+  `medical_history` text DEFAULT NULL COMMENT 'AES-256-GCM ciphertext (v2:...)',
+  `dental_history` text DEFAULT NULL COMMENT 'AES-256-GCM ciphertext (v2:...)',
+  `allergies` text DEFAULT NULL COMMENT 'AES-256-GCM ciphertext (v2:...)',
+  `current_medications` text DEFAULT NULL COMMENT 'AES-256-GCM ciphertext (v2:...)',
+  `examination_findings` text DEFAULT NULL COMMENT 'AES-256-GCM ciphertext (v2:...)',
+  `treatment_plan` text DEFAULT NULL COMMENT 'AES-256-GCM ciphertext (v2:...)',
+  `procedures_performed` text DEFAULT NULL COMMENT 'AES-256-GCM ciphertext (v2:...)',
+  `prescribed_medication` text DEFAULT NULL COMMENT 'AES-256-GCM ciphertext (v2:...)',
+  `follow_up_recommendations` text DEFAULT NULL COMMENT 'AES-256-GCM ciphertext (v2:...)',
+  `request_key` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Unique client idempotency key for record and follow-up creation',
   `chief_complaint` varchar(255) DEFAULT NULL,
   `diagnosis` varchar(255) DEFAULT NULL,
   `teeth_treated` varchar(100) DEFAULT NULL,
@@ -168,6 +186,7 @@ CREATE TABLE `dental_records` (
   `status` enum('In Progress','Completed') NOT NULL DEFAULT 'In Progress',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_dental_records_appointment` (`appointment_id`),
+  UNIQUE KEY `uq_dental_records_request_key` (`request_key`),
   KEY `fk_dental_records_dentist` (`dentist_id`),
   KEY `idx_records_patient_date` (`patient_id`,`record_date`),
   KEY `idx_records_contact_index` (`patient_contact_index`),
@@ -349,6 +368,7 @@ CREATE TABLE `services` (
   `description` text DEFAULT NULL,
   `price` decimal(10,2) DEFAULT NULL,
   `duration_minutes` int(10) unsigned NOT NULL DEFAULT 60 COMMENT 'Service length in minutes; application accepts 15 through 480',
+  `image_name` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL COMMENT 'Private service image filename (random hex)',
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   KEY `idx_services_active` (`is_active`,`service_name`)
@@ -365,18 +385,23 @@ CREATE TABLE `users` (
   `phone_number` varchar(255) DEFAULT NULL COMMENT 'AES-256-GCM ciphertext (v2:...) or legacy plain text',
   `phone_number_hash` char(64) DEFAULT NULL COMMENT 'HMAC-SHA256 blind index for phone_number; matching only',
   `emergency_contact` text DEFAULT NULL,
+  `emergency_contact_phone` varchar(255) DEFAULT NULL COMMENT 'AES-256-GCM encrypted emergency contact phone',
   `home_address` text DEFAULT NULL,
   `date_of_birth` text DEFAULT NULL,
   `language_preference` varchar(5) NOT NULL DEFAULT 'en',
   `ui_theme` enum('light','dark') NOT NULL DEFAULT 'light',
   `ui_font_scale` decimal(3,2) UNSIGNED NOT NULL DEFAULT 1.00,
-  `role` enum('patient','super-admin') NOT NULL DEFAULT 'patient',
+  `role` enum('patient','super-admin','secretary') NOT NULL DEFAULT 'patient',
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `password_changed_at` datetime DEFAULT NULL,
   `email_verified_at` datetime DEFAULT current_timestamp() COMMENT 'NULL means a public patient signup still needs mailbox verification',
-  `mfa_totp_secret` text DEFAULT NULL COMMENT 'AES-256-GCM encrypted TOTP secret for super-admin accounts',
+  `mfa_totp_secret` text DEFAULT NULL COMMENT 'AES-256-GCM encrypted TOTP secret for privileged staff accounts',
   `mfa_enabled_at` datetime DEFAULT NULL,
   `mfa_last_used_step` bigint(20) unsigned DEFAULT NULL COMMENT 'Last accepted TOTP time-step; prevents replay',
+  `privacy_policy_version` varchar(32) DEFAULT NULL COMMENT 'Policy version accepted at patient registration',
+  `privacy_consent_at` datetime DEFAULT NULL COMMENT 'Database time when signup privacy consent was recorded',
+  `suspended_at` datetime DEFAULT NULL COMMENT 'Non-null when patient access is suspended pending clinic review',
+  `suspension_reason` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `email` (`email`),
   KEY `idx_users_phone_hash` (`phone_number_hash`),
@@ -414,6 +439,137 @@ CREATE TABLE `mfa_recovery_codes` (
   CONSTRAINT `fk_mfa_recovery_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `payment_transactions`;
+CREATE TABLE `payment_transactions` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `appointment_id` int(10) unsigned NOT NULL COMMENT 'No FK: retain the ledger while an appointment is archived and allow restoration',
+  `amount` decimal(10,2) NOT NULL,
+  `currency` char(3) NOT NULL DEFAULT 'PHP',
+  `method` enum('Cash','E-Cash','Card','E-Wallet','Bank Transfer') NOT NULL,
+  `status` enum('Pending','Paid','Cancelled') NOT NULL DEFAULT 'Pending',
+  `mobile_country_code` varchar(5) DEFAULT NULL,
+  `mobile_number` text DEFAULT NULL COMMENT 'AES-256-GCM ciphertext (v2:...)',
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `paid_at` datetime DEFAULT NULL,
+  `verified_by` int(10) unsigned DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_payment_appointment` (`appointment_id`),
+  KEY `idx_payment_status_created` (`status`,`created_at`),
+  CONSTRAINT `fk_payment_verified_by` FOREIGN KEY (`verified_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+DROP TABLE IF EXISTS `service_addons`;
+CREATE TABLE `service_addons` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `service_id` int(10) unsigned DEFAULT NULL COMMENT 'NULL means available for any service',
+  `name` varchar(120) NOT NULL,
+  `amount` decimal(10,2) NOT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_by` int(10) unsigned DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_service_addons_service_active` (`service_id`,`is_active`),
+  CONSTRAINT `fk_service_addons_service` FOREIGN KEY (`service_id`) REFERENCES `services` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_service_addons_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+DROP TABLE IF EXISTS `clinic_transactions`;
+CREATE TABLE `clinic_transactions` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `appointment_id` int(10) unsigned NOT NULL,
+  `dental_record_id` int(10) unsigned DEFAULT NULL,
+  `patient_id` int(10) unsigned NOT NULL,
+  `service_id` int(10) unsigned DEFAULT NULL,
+  `service_name` varchar(255) NOT NULL,
+  `currency` char(3) NOT NULL DEFAULT 'PHP',
+  `base_amount` decimal(10,2) NOT NULL,
+  `discount_amount` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `discount_reason` varchar(255) DEFAULT NULL,
+  `status` enum('Open','Partially paid','Paid','Cancelled') NOT NULL DEFAULT 'Open',
+  `created_by` int(10) unsigned DEFAULT NULL,
+  `updated_by` int(10) unsigned DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_clinic_transactions_appointment` (`appointment_id`),
+  KEY `idx_clinic_transactions_patient` (`patient_id`,`created_at`),
+  KEY `idx_clinic_transactions_status` (`status`,`created_at`),
+  CONSTRAINT `fk_clinic_transactions_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_clinic_transactions_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+DROP TABLE IF EXISTS `clinic_transaction_addons`;
+CREATE TABLE `clinic_transaction_addons` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `transaction_id` int(10) unsigned NOT NULL,
+  `addon_id` int(10) unsigned DEFAULT NULL,
+  `name_snapshot` varchar(120) NOT NULL,
+  `amount` decimal(10,2) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_transaction_addons_transaction` (`transaction_id`),
+  CONSTRAINT `fk_transaction_addons_transaction` FOREIGN KEY (`transaction_id`) REFERENCES `clinic_transactions` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_transaction_addons_catalog` FOREIGN KEY (`addon_id`) REFERENCES `service_addons` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+DROP TABLE IF EXISTS `clinic_transaction_payments`;
+CREATE TABLE `clinic_transaction_payments` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `transaction_id` int(10) unsigned NOT NULL,
+  `source_payment_id` int(10) unsigned DEFAULT NULL COMMENT 'Existing appointment payment confirmation migrated into the invoice ledger',
+  `amount` decimal(10,2) NOT NULL,
+  `method` enum('Cash','Card','E-Wallet','Bank Transfer') NOT NULL,
+  `reference_details` text DEFAULT NULL COMMENT 'AES-256-GCM ciphertext when supplied',
+  `paid_at` datetime NOT NULL,
+  `recorded_by` int(10) unsigned DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_transaction_payment_source` (`source_payment_id`),
+  KEY `idx_transaction_payments_transaction` (`transaction_id`,`paid_at`),
+  CONSTRAINT `fk_transaction_payments_transaction` FOREIGN KEY (`transaction_id`) REFERENCES `clinic_transactions` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_transaction_payments_recorded_by` FOREIGN KEY (`recorded_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+DROP TABLE IF EXISTS `appointment_followup_notifications`;
+CREATE TABLE `appointment_followup_notifications` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `appointment_id` int(10) unsigned NOT NULL,
+  `email_status` enum('pending','sent','not-configured','failed','skipped') NOT NULL DEFAULT 'pending',
+  `attempted_at` datetime DEFAULT NULL,
+  `delivered_at` datetime DEFAULT NULL,
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_followup_notification_appointment` (`appointment_id`),
+  CONSTRAINT `fk_followup_notification_appointment` FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+DROP TABLE IF EXISTS `patient_no_show_strikes`;
+CREATE TABLE `patient_no_show_strikes` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `patient_id` int(10) unsigned NOT NULL,
+  `appointment_id` int(10) unsigned NOT NULL,
+  `strike_number` tinyint(3) unsigned NOT NULL,
+  `created_by` int(10) unsigned DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `revoked_at` datetime DEFAULT NULL,
+  `revoked_by` int(10) unsigned DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_no_show_appointment` (`appointment_id`),
+  KEY `idx_no_show_patient_active` (`patient_id`,`revoked_at`),
+  CONSTRAINT `fk_no_show_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_no_show_revoked_by` FOREIGN KEY (`revoked_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+DROP TABLE IF EXISTS `clinical_record_images`;
+CREATE TABLE `clinical_record_images` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `record_id` int(10) unsigned NOT NULL COMMENT 'No FK so images remain available if the clinical record is archived and restored',
+  `storage_name` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `mime_type` varchar(32) NOT NULL,
+  `byte_size` int(10) unsigned NOT NULL,
+  `description` text DEFAULT NULL COMMENT 'AES-256-GCM ciphertext (v2:...)',
+  `image_date` date NOT NULL,
+  `uploaded_by` int(10) unsigned DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_clinical_image_storage` (`storage_name`),
+  KEY `idx_clinical_images_record_date` (`record_id`,`image_date`,`id`),
+  CONSTRAINT `fk_clinical_image_uploader` FOREIGN KEY (`uploaded_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
@@ -428,7 +584,7 @@ CREATE TABLE `mfa_recovery_codes` (
 -- Seed data
 -- ============================================================
 
--- Super Admin (the only privileged account)
+-- Super Admin bootstrap account (Secretary accounts are created by the CLI seed script).
 INSERT INTO `users` (`id`, `full_name`, `email`, `password_hash`, `role`) VALUES
 (1, 'Super Admin', 'admin@brdental.com', 'CHANGE_ME', 'super-admin');
 

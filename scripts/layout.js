@@ -1,26 +1,26 @@
 // scripts/layout.js - Shared public-site header/footer chrome.
 // Pages include empty slots; importing this module hydrates them once.
-// Portal shells (admin.html / user.html) do NOT use this file.
+// Portal shells (served at /admin and /patient) do NOT use this file.
 
 const NAV_ITEMS = [
-  { href: 'index.html', label: 'Home' },
-  { href: 'services.html', label: 'Services' },
-  { href: 'dentists.html', label: 'Dentists' },
-  { href: 'about.html', label: 'About &amp; Contact' },
-  { href: 'privacy.html', label: 'Privacy' },
+  { href: './', label: 'Home' },
+  { href: './services', label: 'Services' },
+  { href: './dentists', label: 'Dentists' },
+  { href: './about', label: 'About &amp; Contact' },
+  { href: './privacy', label: 'Privacy' },
 ];
 
 const FOOTER_ITEMS = [
-  { href: 'services.html', label: 'Services' },
-  { href: 'dentists.html', label: 'Dentists' },
-  { href: 'about.html', label: 'About &amp; Contact' },
-  { href: 'privacy.html', label: 'Privacy' },
-  { href: 'login.html', label: 'Sign in' },
+  { href: './services', label: 'Services' },
+  { href: './dentists', label: 'Dentists' },
+  { href: './about', label: 'About &amp; Contact' },
+  { href: './privacy', label: 'Privacy' },
+  { href: './login', label: 'Sign in' },
 ];
 
 function currentPage() {
-  const path = window.location.pathname.split('/').pop() || 'index.html';
-  return path === '' ? 'index.html' : path;
+  const path = window.location.pathname.replace(/\/+$/, '').split('/').pop() || '';
+  return path ? './' + path : './';
 }
 
 function navLinksHtml() {
@@ -42,7 +42,7 @@ export function mountSiteChrome() {
     header.outerHTML = `
     <header class="site-nav" id="site-header">
       <div class="site-nav-inner">
-        <a class="site-brand" href="index.html">
+        <a class="site-brand" href="./">
           <img src="brand-icon.png" alt="" width="40" height="40">
           <span data-clinic="name">BR Dental Clinic</span>
         </a>
@@ -56,8 +56,8 @@ export function mountSiteChrome() {
         ${navLinksHtml()}
         </nav>
         <div class="site-nav-actions">
-          <a class="btn btn-outline" href="login.html">Sign in</a>
-          <a class="btn btn-primary" href="login.html?intent=booking" data-booking-link>Book now</a>
+          <a class="btn btn-outline" href="./login">Sign in</a>
+          <a class="btn btn-primary" href="./book" data-booking-link>Book now</a>
         </div>
       </div>
     </header>`;

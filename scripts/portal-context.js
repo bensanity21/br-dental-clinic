@@ -9,8 +9,8 @@
 // Each feature module reads the shared bits it needs from `ctx` and exports an
 // init function, which portal.js calls after the session loads.
 
-import { api, setCsrfToken } from './api.js?v=9';
-import { confirmModal, openModal, closeModal } from './modal.js?v=10';
+import { api, setCsrfToken } from './api.js?v=12';
+import { confirmModal, openModal, closeModal } from './modal.js?v=12';
 import { showToast } from './toast.js';
 import { setLanguage, t } from './i18n.js?v=6';
 import { escapeHtml } from './escape.js';

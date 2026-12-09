@@ -217,17 +217,17 @@ try {
 // ---------------------------------------------------------------- 6. Apache
 fwrite(STDOUT, "\n6) Web server (port 80)\n");
 $ctx = stream_context_create(['http' => ['timeout' => 2, 'ignore_errors' => true]]);
-$home = @file_get_contents('http://127.0.0.1/brdentalclinic/index.html', false, $ctx);
+$home = @file_get_contents('http://127.0.0.1/brdentalclinic/', false, $ctx);
 if ($home !== false && strlen($home) > 100) {
-    ok('GET /brdentalclinic/index.html responded');
+    ok('GET /brdentalclinic/ responded');
 } else {
     soft('could not fetch http://127.0.0.1/brdentalclinic/ — is Apache started? folder name brdentalclinic?');
 }
-$login = @file_get_contents('http://127.0.0.1/brdentalclinic/login.html', false, $ctx);
+$login = @file_get_contents('http://127.0.0.1/brdentalclinic/login', false, $ctx);
 if ($login !== false && stripos($login, 'signin-form') !== false) {
-    ok('login.html served with sign-in form');
+    ok('clean /login route served with sign-in form');
 } else {
-    soft('login.html not reachable or unexpected content');
+    soft('clean /login route not reachable or unexpected content');
 }
 
 // ---------------------------------------------------------------- Summary
@@ -245,7 +245,7 @@ if ($fail > 0) {
     fwrite(STDOUT, "  - Start Apache + MySQL in XAMPP\n");
     exit(1);
 }
-fwrite(STDOUT, "\nClone looks complete. Next: open http://localhost/brdentalclinic/login.html\n");
+fwrite(STDOUT, "\nClone looks complete. Next: open http://localhost/brdentalclinic/login\n");
 fwrite(STDOUT, "and sign in as Super Admin, then walk through the feature checklist in\n");
 fwrite(STDOUT, "docs/MIGRATION.md.\n");
 exit(0);

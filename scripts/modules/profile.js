@@ -9,7 +9,7 @@
 //   await renderPatientSettings()
 //   profileFormIsDirty() / resetProfileEdit()
 
-import { api, showToast, confirmModal, escapeHtml, setLanguage } from '../portal-context.js?v=3';
+import { api, showToast, confirmModal, escapeHtml, setLanguage } from '../portal-context.js?v=5';
 import { applyAppearance, clampFontScale } from '../appearance.js?v=1';
 
 let profileData = null;
@@ -42,6 +42,7 @@ export function profileFormIsDirty() {
   return byId('profile-fullname')?.value.trim() !== profileBaseline.full_name
     || byId('profile-phone')?.value.trim() !== (profileBaseline.phone_number || '')
     || (byId('profile-emergency')?.value || '').trim() !== (profileBaseline.emergency_contact || '')
+    || (byId('profile-emergency-phone')?.value || '').trim() !== (profileBaseline.emergency_contact_phone || '')
     || (byId('profile-address')?.value || '').trim() !== (profileBaseline.home_address || '')
     || (byId('profile-dob')?.value || '').trim() !== (profileBaseline.date_of_birth || '');
 }
@@ -53,6 +54,8 @@ export function resetProfileEdit() {
   byId('profile-phone').value = profileData.phone_number || '';
   const emergencyField = byId('profile-emergency');
   if (emergencyField) emergencyField.value = profileData.emergency_contact || '';
+  const emergencyPhoneField = byId('profile-emergency-phone');
+  if (emergencyPhoneField) emergencyPhoneField.value = profileData.emergency_contact_phone || '';
   const addressField = byId('profile-address');
   if (addressField) addressField.value = profileData.home_address || '';
   const dobField = byId('profile-dob');
@@ -67,6 +70,7 @@ export function resetProfileEdit() {
     full_name: profileData.full_name || '',
     phone_number: profileData.phone_number || '',
     emergency_contact: profileData.emergency_contact || '',
+    emergency_contact_phone: profileData.emergency_contact_phone || '',
     home_address: profileData.home_address || '',
     date_of_birth: profileData.date_of_birth || '',
   };
@@ -82,14 +86,14 @@ export function displayPatientProfile(profile) {
   byId('profile-display-email').textContent = profile.email || 'Not provided';
   byId('profile-display-phone').textContent = profile.phone_number || 'Not provided';
   byId('profile-display-emergency-name').textContent = profile.emergency_contact || 'Not provided';
-  byId('profile-display-emergency-phone').textContent = profile.emergency_contact ? 'See above' : 'Not provided';
+  byId('profile-display-emergency-phone').textContent = profile.emergency_contact_phone || 'Not provided';
   byId('profile-display-address').textContent = profile.home_address || 'Not provided';
   const dobDisplay = byId('profile-display-dob');
   if (dobDisplay) {
     if (profile.date_of_birth) {
       const born = new Date(profile.date_of_birth + 'T00:00:00');
       const age = Math.floor((Date.now() - born.getTime()) / 31557600000);
-      dobDisplay.textContent = formatPatientDate(profile.date_of_birth) + (Number.isFinite(age) && age >= 0 ? ' · ' + age + ' years old' : '');
+      dobDisplay.textContent = profile.date_of_birth + (Number.isFinite(age) && age >= 0 ? ' · ' + age + ' years old' : '');
     } else {
       dobDisplay.textContent = 'Not provided';
     }
@@ -106,6 +110,8 @@ export function displayPatientProfile(profile) {
   byId('profile-phone').value = profile.phone_number || '';
   const emergencyInput = byId('profile-emergency');
   if (emergencyInput) emergencyInput.value = profile.emergency_contact || '';
+  const emergencyPhoneInput = byId('profile-emergency-phone');
+  if (emergencyPhoneInput) emergencyPhoneInput.value = profile.emergency_contact_phone || '';
   const addressInput = byId('profile-address');
   if (addressInput) addressInput.value = profile.home_address || '';
   const dobInput = byId('profile-dob');
@@ -207,6 +213,7 @@ export function initProfile(context = {}) {
       full_name: profileData?.full_name || '',
       phone_number: profileData?.phone_number || '',
       emergency_contact: profileData?.emergency_contact || '',
+      emergency_contact_phone: profileData?.emergency_contact_phone || '',
       home_address: profileData?.home_address || '',
       date_of_birth: profileData?.date_of_birth || '',
     };
@@ -225,19 +232,27 @@ export function initProfile(context = {}) {
       const fullName = byId('profile-fullname').value.trim();
       const phone = byId('profile-phone').value.trim();
       const emergencyContact = (byId('profile-emergency')?.value || '').trim();
+      const emergencyPhone = (byId('profile-emergency-phone')?.value || '').trim();
       const homeAddress = (byId('profile-address')?.value || '').trim();
       const dateOfBirth = (byId('profile-dob')?.value || '').trim();
       setProfileError(null);
       if (fullName.length < 2 || fullName.length > 100) { setProfileError({ field: 'name', text: 'Enter a name between 2 and 100 characters.' }); byId('profile-fullname').focus(); return; }
-      if (phone && !/^\+?[0-9 ()\-\.]{7,20}$/.test(phone)) { setProfileError({ field: 'phone', text: 'Enter a valid phone number.' }); byId('profile-phone').focus(); return; }
-      if (emergencyContact.length > 150) { showToast('The emergency contact must be 150 characters or fewer.', 'error'); return; }
-      if (homeAddress.length > 255) { showToast('The address must be 255 characters or fewer.', 'error'); return; }
-      if (dateOfBirth) {
-        const parsed = new Date(dateOfBirth + 'T00:00:00');
-        if (Number.isNaN(parsed.getTime()) || parsed > new Date()) {
-          showToast('Enter a date of birth that is not in the future.', 'error');
-          return;
-        }
+      const validPhone = (value) => /^\+?[0-9 ()\-\.]{7,20}$/.test(value)
+        && value.replace(/\D/g, '').length >= 7 && value.replace(/\D/g, '').length <= 15;
+      if (!validPhone(phone)) { setProfileError({ field: 'phone', text: 'Enter a valid phone number.' }); byId('profile-phone').focus(); return; }
+      if (emergencyContact.length < 2 || emergencyContact.length > 150 || /[\x00-\x1F\x7F]/.test(emergencyContact)) { showToast('Enter an emergency contact name between 2 and 150 characters.', 'error'); byId('profile-emergency')?.focus(); return; }
+      if (!validPhone(emergencyPhone)) { showToast('Enter a valid emergency contact phone number.', 'error'); byId('profile-emergency-phone')?.focus(); return; }
+      if (homeAddress.length < 5 || homeAddress.length > 255 || /[\x00-\x1F\x7F]/.test(homeAddress)) { showToast('Enter a complete address between 5 and 255 characters.', 'error'); byId('profile-address')?.focus(); return; }
+      const parsed = /^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth) ? new Date(dateOfBirth + 'T00:00:00') : null;
+      const normalized = parsed && !Number.isNaN(parsed.getTime())
+        ? [parsed.getFullYear(), String(parsed.getMonth() + 1).padStart(2, '0'), String(parsed.getDate()).padStart(2, '0')].join('-')
+        : '';
+      const today = new Date();
+      const todayText = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
+      if (!normalized || normalized !== dateOfBirth || dateOfBirth > todayText) {
+        showToast('Enter a valid date of birth that is not in the future.', 'error');
+        byId('profile-dob')?.focus();
+        return;
       }
       const confirmed = await confirmModal({ title: 'Save Profile Changes', message: 'Save these changes to your profile?' });
       if (!confirmed) return;
@@ -247,6 +262,7 @@ export function initProfile(context = {}) {
         full_name: fullName,
         phone_number: phone,
         emergency_contact: emergencyContact,
+        emergency_contact_phone: emergencyPhone,
         home_address: homeAddress,
         date_of_birth: dateOfBirth,
       });
@@ -255,6 +271,7 @@ export function initProfile(context = {}) {
       profileData.full_name = res.data.full_name;
       profileData.phone_number = res.data.phone_number;
       profileData.emergency_contact = res.data.emergency_contact;
+      profileData.emergency_contact_phone = res.data.emergency_contact_phone;
       profileData.home_address = res.data.home_address;
       profileData.date_of_birth = res.data.date_of_birth;
       displayPatientProfile(profileData);

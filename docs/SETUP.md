@@ -98,7 +98,7 @@ php tools/export-key.php --print
 
 ## 5. Set the Super Admin password
 
-Login roles are **patient** and **super-admin** only. Seeded accounts have no usable password:
+Login roles are **patient**, **secretary**, and **super-admin**. The Secretary is provisioned with `database/seed-secretary.php` after schema migration. Seeded accounts have no usable password:
 
 | Account | Role |
 |---|---|
@@ -182,13 +182,13 @@ http://localhost/brdentalclinic/
 
 | Page | Purpose |
 |---|---|
-| `index.html` | Public landing page |
-| `services.html` / `dentists.html` / `about.html` | Public information |
-| `login.html` | Sign in |
-| `signup.html` | Patient self-registration |
-| `user.html` | Patient portal |
-| `admin.html` | Staff portal (Super Admin and dentists) |
-| `forgot-password.html` | Request a reset link |
+| `/` | Public landing page |
+| `/services` / `/dentists` / `/about` | Public information |
+| `/login` | Sign in |
+| `/signup` | Patient self-registration |
+| `/patient` | Authenticated patient portal |
+| `/admin` | Super Admin portal |
+| `/forgot-password` | Request a reset link |
 | `setup.html` | One-time first-admin setup |
 
 Sign in as the Super Admin with the password from step 5.

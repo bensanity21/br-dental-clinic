@@ -1,6 +1,6 @@
 // scripts/reset-password.js - set a new password from a reset link.
 import { bindPasswordToggles, clearFieldErrors, setAuthAlert, showFieldError } from "./helpers.js";
-import { api } from "./api.js?v=9";
+import { api } from "./api.js?v=12";
 
 bindPasswordToggles();
 
@@ -64,7 +64,7 @@ if (form && token) {
         form.classList.add("hidden");
         // Give the user a moment to read the confirmation before the redirect.
         window.setTimeout(() => {
-          window.location.replace(new URL("./login.html", document.baseURI).href);
+          window.location.replace(new URL("./login", document.baseURI).href);
         }, 2200);
       } else {
         setAuthAlert(

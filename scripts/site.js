@@ -2,8 +2,9 @@
 // Loads clinic details, services and dentists from the public API so the
 // marketing pages never hardcode information that lives in the database.
 
-import { api } from './api.js?v=9';
+import { api } from './api.js?v=12';
 import { escapeHtml } from './escape.js';
+import { readPendingBookingForFlow } from './booking-intent.js?v=3';
 
 /** Escape a value before putting it in HTML (shared helper; public-site alias). */
 export const esc = escapeHtml;
@@ -150,15 +151,16 @@ export function initBookingLinks() {
         const body = response.ok ? await response.json() : null;
         const role = body?.data?.user?.role;
         if (role === 'patient') {
-          window.location.assign(new URL('./user.html#view-patient-book', document.baseURI).href);
+          const completeBooking = await readPendingBookingForFlow() ? '&complete_booking=1' : '';
+          window.location.assign(new URL('./patient?view=book' + completeBooking, document.baseURI).href);
           return;
         }
         if (role === 'super-admin') {
-          window.location.assign(new URL('./admin.html', document.baseURI).href);
+          window.location.assign(new URL('./admin', document.baseURI).href);
           return;
         }
       } catch { /* Continue to the sign-in flow when the session cannot be checked. */ }
-      window.location.assign(new URL('./login.html?intent=booking', document.baseURI).href);
+      window.location.assign(new URL('./book', document.baseURI).href);
     });
   });
 }
@@ -174,7 +176,9 @@ export async function redirectIfSignedIn() {
     const body = await res.json();
     const role = body?.data?.user?.role;
     if (!role) return;
-    const page = role === 'super-admin' ? './admin.html' : './user.html';
+    const bookingIntent = new URLSearchParams(window.location.search).get('intent') === 'booking'
+      || Boolean(await readPendingBookingForFlow());
+    const page = role === 'super-admin' ? './admin' : (bookingIntent ? './patient?view=book&complete_booking=1' : './patient');
     window.location.replace(new URL(page, document.baseURI).href);
   } catch {
     // Not signed in, or the endpoint is unavailable: stay on the public site.

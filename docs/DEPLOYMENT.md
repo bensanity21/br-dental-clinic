@@ -167,6 +167,22 @@ records; the application database user intentionally cannot run it.
 Before deploying the account-wide login limiter to an existing database, apply
 `database/migrate-login-rate-limits.sql` as a schema administrator. No new grant
 is needed when the application user already has DML access on the `clinic` schema.
+For existing databases, also apply
+`database/migrate-patient-emergency-phone.sql` as a schema administrator before
+deploying patient registration/profile code that stores the separate encrypted
+emergency contact phone. Fresh installations already receive this column from
+`clinic.sql`.
+For patient privacy consent tracking, apply
+`database/migrate-privacy-consent.sql` as a schema administrator before deploying
+the signup change. New signups record the server-defined policy version and the
+database timestamp; existing accounts remain unmarked and are not treated as
+having consented retroactively.
+
+Apache `mod_rewrite` and `AllowOverride` must be enabled for the app directory.
+The clean public URLs (`/login`, `/services`, `/book`, etc.) map to the existing
+HTML templates; `/patient` and `/admin` route through `patient.php` and `admin.php`,
+which reuse the session's database-backed role and verification checks before
+including the portal shells. Legacy `.html` URLs redirect to their clean routes.
 
 ---
 

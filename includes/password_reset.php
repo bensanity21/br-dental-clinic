@@ -214,7 +214,7 @@ function resetLink(string $rawToken): string
 
     // A fragment is not included in the HTTP request, so Apache access logs
     // and intermediaries never receive the reset token.
-    return $base . '/reset-password.html#token=' . rawurlencode($rawToken);
+    return $base . '/reset-password#token=' . rawurlencode($rawToken);
 }
 
 /**

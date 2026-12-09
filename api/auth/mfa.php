@@ -38,7 +38,13 @@ if (!is_array($data)) respondError('Invalid request body.', null, 400);
 $action = (string)($data['action'] ?? 'verify');
 $remoteIp = (string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
 
-if (ipAllowlistAppliesTo('super-admin') && checkAdminIpAccess($pdo)['allowed'] !== true) {
+$pendingAccount = $pdo->prepare('SELECT role FROM users WHERE id = ? LIMIT 1');
+$pendingAccount->execute([$pendingUserId]);
+$pendingRole = $pendingAccount->fetchColumn();
+if (!in_array($pendingRole, ['super-admin', 'secretary'], true)) {
+    respondError('Sign-in could not be completed. Please start again.', null, 401);
+}
+if ($pendingRole === 'super-admin' && ipAllowlistAppliesTo('super-admin') && checkAdminIpAccess($pdo)['allowed'] !== true) {
     respondError('This account can only be used from an approved network.', null, 403);
 }
 
@@ -53,8 +59,8 @@ if ($action === 'begin-enrollment') {
     $stmt = $pdo->prepare("SELECT id, email, role, mfa_enabled_at FROM users WHERE id = ? LIMIT 1");
     $stmt->execute([$pendingUserId]);
     $user = $stmt->fetch();
-    if (!$user || $user['role'] !== 'super-admin' || !empty($user['mfa_enabled_at'])) {
-        respondError('Administrator setup is no longer available. Sign in again.', null, 409);
+    if (!$user || !in_array($user['role'], ['super-admin', 'secretary'], true) || !empty($user['mfa_enabled_at'])) {
+        respondError('Staff MFA setup is no longer available. Sign in again.', null, 409);
     }
 
     $secret = null;
@@ -91,7 +97,7 @@ try {
     $identity = $pdo->prepare("SELECT id, full_name, email, role FROM users WHERE id = ?");
     $identity->execute([$pendingUserId]);
     $identityRow = $identity->fetch();
-    if (!$identityRow || $identityRow['role'] !== 'super-admin') {
+    if (!$identityRow || !in_array($identityRow['role'], ['super-admin', 'secretary'], true)) {
         $pdo->rollBack();
         respondError('Sign-in could not be completed. Please start again.', null, 401);
     }
@@ -106,7 +112,7 @@ try {
         FROM users WHERE id = ? FOR UPDATE');
     $stmt->execute([$pendingUserId]);
     $user = $stmt->fetch();
-    if (!$user || $user['role'] !== 'super-admin') {
+    if (!$user || !in_array($user['role'], ['super-admin', 'secretary'], true)) {
         $pdo->rollBack();
         respondError('Sign-in could not be completed. Please start again.', null, 401);
     }
@@ -115,7 +121,7 @@ try {
     if ($pendingKind === 'enroll') {
         if (!empty($user['mfa_enabled_at'])) {
             $pdo->rollBack();
-            respondError('Administrator MFA is already enabled. Sign in again.', null, 409);
+            respondError('MFA is already enabled. Sign in again.', null, 409);
         }
         $secret = !empty($_SESSION['mfa_enrollment_secret_enc'])
             ? decryptData((string)$_SESSION['mfa_enrollment_secret_enc'])
@@ -127,14 +133,14 @@ try {
         if ($valid) {
             $enable = $pdo->prepare('UPDATE users SET mfa_totp_secret = ?, mfa_enabled_at = NOW(), mfa_last_used_step = ? WHERE id = ? AND mfa_enabled_at IS NULL');
             $enable->execute([encryptData($secret), $matchedStep, $pendingUserId]);
-            if ($enable->rowCount() !== 1) throw new RuntimeException('Administrator MFA could not be enabled.');
+            if ($enable->rowCount() !== 1) throw new RuntimeException('Staff MFA could not be enabled.');
 
             $recoveryCodes = regenerateMfaRecoveryCodes($pdo, $pendingUserId);
         }
     } else {
         if (empty($user['mfa_enabled_at']) || empty($user['mfa_totp_secret'])) {
             $pdo->rollBack();
-            respondError('Administrator MFA setup is incomplete. Sign in again.', null, 409);
+            respondError('Staff MFA setup is incomplete. Sign in again.', null, 409);
         }
         $secret = decryptData((string)$user['mfa_totp_secret']);
         if (is_string($secret) && $secret !== '') {
@@ -167,8 +173,8 @@ try {
     if (!$valid) {
         recordLoginRateLimitFailure($pdo, $rateLimit['keys']);
         $pdo->commit();
-        logActivity($pdo, 'auth.mfa_failed', 'users', $pendingUserId, 'Administrator second-factor verification failed.', null,
-            ['id' => $pendingUserId, 'name' => 'Administrator', 'role' => 'super-admin']);
+        logActivity($pdo, 'auth.mfa_failed', 'users', $pendingUserId, 'Staff second-factor verification failed.', null,
+            ['id' => $pendingUserId, 'name' => 'Staff member', 'role' => $identityRow['role']]);
         respondError('That code could not be verified. Check it and try again.', null, 422);
     }
 
@@ -177,7 +183,7 @@ try {
     $pdo->commit();
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
-    error_log('Administrator MFA verification failed: ' . $e->getMessage());
+    error_log('Staff MFA verification failed: ' . $e->getMessage());
     respondError('Sign-in is temporarily unavailable. Please try again.', null, 503);
 }
 
@@ -187,9 +193,9 @@ logActivity(
     $pendingKind === 'enroll' ? 'auth.mfa_enabled' : 'auth.login',
     'users',
     $pendingUserId,
-    $pendingKind === 'enroll' ? 'Administrator MFA enabled.' : 'Administrator signed in with MFA.',
+    $pendingKind === 'enroll' ? 'Staff MFA enabled.' : 'Staff member signed in with MFA.',
     null,
-    ['id' => $pendingUserId, 'name' => 'Administrator', 'role' => 'super-admin']
+    ['id' => $pendingUserId, 'name' => (string)$user['full_name'], 'role' => (string)$user['role']]
 );
 
 $usedRecovery = $pendingKind === 'login' && $matchedRecoveryId !== null;
@@ -197,7 +203,7 @@ $payload = [
     'id' => (int)$user['id'],
     'name' => (string)$user['full_name'],
     'email' => (string)$user['email'],
-    'role' => 'super-admin',
+    'role' => (string)$user['role'],
     'csrf_token' => $csrfToken,
     'recovery_codes' => $recoveryCodes,
     'recovery_remaining' => $remainingRecovery,

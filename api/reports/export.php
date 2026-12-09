@@ -10,7 +10,7 @@ require_once '../../includes/reports.php';
 // A download has no JSON error channel, so failures still return JSON with the
 // right status code; the browser falls back to its normal error handling.
 requireLogin();
-requireRole(['super-admin']);
+requireRole(['super-admin', 'secretary']);
 
 $from = $_GET['from'] ?? date('Y-m-01');
 $to   = $_GET['to'] ?? date('Y-m-d');

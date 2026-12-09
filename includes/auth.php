@@ -89,8 +89,28 @@ function brCompleteLoginSession(PDO $pdo, array $user): string
     return $_SESSION['csrf_token'];
 }
 
-// Require user to be logged in (session not expired)
-function requireLogin(): void {
+/** Preserve JSON API errors while allowing guarded page shells to redirect/render HTML. */
+function brAuthFailure(string $message, int $status, ?string $pageLoginPath = null): void {
+    if ($pageLoginPath !== null) {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            $_SESSION = [];
+            session_destroy();
+        }
+        if ($status === 401) {
+            header('Location: ' . $pageLoginPath, true, 302);
+            exit;
+        }
+        http_response_code($status);
+        header('Content-Type: text/html; charset=utf-8');
+        echo '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Access unavailable</title><body><main><h1>Access unavailable</h1><p>' . htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p></main></body></html>';
+        exit;
+    }
+    respondError($message, null, $status);
+}
+
+// Require user to be logged in (session not expired). Page shells may pass a
+// fixed local login URL; API callers keep the existing JSON error behavior.
+function requireLogin(?string $pageLoginPath = null): void {
     // An MFA challenge session intentionally has no user_id yet. Do not destroy
     // it here: a stray auth/me.php (redirectIfSignedIn, bfcache pageshow, etc.)
     // would otherwise wipe the pending enrollment/challenge mid-setup.
@@ -98,29 +118,29 @@ function requireLogin(): void {
         && (int)($_SESSION['mfa_pending_expires'] ?? 0) >= time();
     if (empty($_SESSION['user_id'])) {
         if ($hasMfaPending) {
-            respondError('Finish the sign-in verification step to continue.', null, 401);
+            brAuthFailure('Finish the sign-in verification step to continue.', 401, $pageLoginPath);
         }
         $_SESSION = [];
         session_destroy();
-        respondError('Your session has expired. Please log in again.', null, 401);
+        brAuthFailure('Your session has expired. Please log in again.', 401, $pageLoginPath);
     }
     if (sessionExpired()) {
         $_SESSION = [];
         session_destroy();
-        respondError('Your session has expired. Please log in again.', null, 401);
+        brAuthFailure('Your session has expired. Please log in again.', 401, $pageLoginPath);
     }
 
     // Roles are copied into the session at sign-in for fast routing, but they
     // must not outlive the authorization stored on the account. A demotion,
     // promotion, or account deletion invalidates the old session and requires
     // the user to authenticate again before any protected route can proceed.
-    // Only patient and super-admin are supported login roles; the legacy
+    // Only patient, super-admin and secretary are supported login roles; the legacy
     // doctor role is rejected so old sessions cannot keep a staff portal open.
     $pdo = $GLOBALS['pdo'] ?? null;
     if (!$pdo instanceof PDO) {
-        respondError('Your session could not be verified. Please try again.', null, 503);
+        brAuthFailure('Your session could not be verified. Please try again.', 503, $pageLoginPath);
     }
-    $roleStmt = $pdo->prepare('SELECT role, email_verified_at, mfa_enabled_at FROM users WHERE id = ? LIMIT 1');
+    $roleStmt = $pdo->prepare('SELECT role, email_verified_at, mfa_enabled_at, suspended_at FROM users WHERE id = ? LIMIT 1');
     $roleStmt->execute([(int)$_SESSION['user_id']]);
     $account = $roleStmt->fetch(PDO::FETCH_ASSOC);
     $databaseRole = $account['role'] ?? null;
@@ -129,18 +149,23 @@ function requireLogin(): void {
         || $sessionRole === '' || !hash_equals($databaseRole, $sessionRole)) {
         $_SESSION = [];
         session_destroy();
-        respondError('Your account permissions changed. Please sign in again.', null, 401);
+        brAuthFailure('Your account permissions changed. Please sign in again.', 401, $pageLoginPath);
     }
-    if (!in_array($databaseRole, ['patient', 'super-admin'], true)) {
+    if (!in_array($databaseRole, ['patient', 'super-admin', 'secretary'], true)) {
         $_SESSION = [];
         session_destroy();
-        respondError('This account type is no longer supported. Please contact the clinic.', null, 403);
+        brAuthFailure('This account type is no longer supported. Please contact the clinic.', 403, $pageLoginPath);
+    }
+    if ($databaseRole === 'patient' && !empty($account['suspended_at'])) {
+        $_SESSION = [];
+        session_destroy();
+        brAuthFailure('Patient access is temporarily suspended after missed appointments. Contact the clinic to request a review or appeal.', 401, $pageLoginPath);
     }
     if (($databaseRole === 'patient' && empty($account['email_verified_at']))
-        || ($databaseRole === 'super-admin' && empty($account['mfa_enabled_at']))) {
+        || (in_array($databaseRole, ['super-admin', 'secretary'], true) && empty($account['mfa_enabled_at']))) {
         $_SESSION = [];
         session_destroy();
-        respondError('Complete the required account verification before continuing.', null, 403);
+        brAuthFailure('Complete the required account verification before continuing.', 403, $pageLoginPath);
     }
 
     // Sessions issued before the last password change are revoked here.
@@ -158,7 +183,7 @@ function requireLogin(): void {
                 if ((int)$_SESSION['password_epoch'] < (int)$changedTs) {
                     $_SESSION = [];
                     session_destroy();
-                    respondError('Your password was changed. Please sign in again.', null, 401);
+                    brAuthFailure('Your password was changed. Please sign in again.', 401, $pageLoginPath);
                 }
             }
         } catch (Throwable $e) {
@@ -171,7 +196,7 @@ function requireLogin(): void {
         $expected = (string)($_SESSION['csrf_token'] ?? '');
         $provided = (string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
         if ($expected === '' || $provided === '' || !hash_equals($expected, $provided)) {
-            respondError('Security token is missing or expired. Refresh the page and try again.', null, 403);
+            brAuthFailure('Security token is missing or expired. Refresh the page and try again.', 403, $pageLoginPath);
         }
     }
 

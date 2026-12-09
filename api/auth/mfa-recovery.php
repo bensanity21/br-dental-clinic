@@ -1,5 +1,5 @@
 <?php
-// api/auth/mfa-recovery.php - Super-admin MFA recovery + authenticator setup key.
+// api/auth/mfa-recovery.php - Staff MFA recovery + authenticator setup key.
 //
 // GET  -> { remaining, mfa_enabled }
 // POST { totp_code, action? }
@@ -20,7 +20,7 @@ require_once '../../includes/activity.php';
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 
 requireLogin();
-requireRole(['super-admin']);
+requireRole(['super-admin', 'secretary']);
 $user = currentUser();
 
 if (ipAllowlistAppliesTo('super-admin') && checkAdminIpAccess($pdo)['allowed'] !== true) {
@@ -116,8 +116,8 @@ try {
 
 if ($action === 'show_setup_key') {
     logActivity($pdo, 'auth.mfa_setup_key_viewed', 'users', (int)$user['id'],
-        'Administrator viewed authenticator setup key for phone migration.', null,
-        ['id' => $user['id'], 'name' => $account['full_name'] ?? 'Administrator', 'role' => 'super-admin']);
+        'Staff member viewed authenticator setup key for phone migration.', null,
+        ['id' => $user['id'], 'name' => $account['full_name'] ?? 'Staff member', 'role' => $user['role']]);
     respondSuccess('Authenticator setup key revealed. Add it to your new phone, then save recovery codes.', [
         'action' => 'show_setup_key',
         'secret' => $revealedSecret,
@@ -128,9 +128,9 @@ if ($action === 'show_setup_key') {
 }
 
 logActivity($pdo, 'auth.mfa_recovery_regenerated', 'users', (int)$user['id'],
-    'Administrator regenerated MFA recovery codes.',
+    'Staff member regenerated MFA recovery codes.',
     ['remaining' => countMfaRecoveryCodes($pdo, (int)$user['id'])],
-    ['id' => $user['id'], 'name' => $user['full_name'] ?? 'Administrator', 'role' => 'super-admin']);
+    ['id' => $user['id'], 'name' => $user['full_name'] ?? 'Staff member', 'role' => $user['role']]);
 
 respondSuccess('New recovery codes generated. Save them now — previous unused codes no longer work.', [
     'action' => 'recover',

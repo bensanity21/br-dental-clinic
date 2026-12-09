@@ -33,18 +33,45 @@ $mustBlock = [
 ];
 
 $mustAllow = [
-    'index.html',
-    'login.html',
-    'user.html',
-    'admin.html',
+    '',
+    'login',
+    'signup',
+    'services',
+    'dentists',
+    'about',
+    'privacy',
+    'book',
     'setup.html',
-    'forgot-password.html',
-    'reset-password.html',
+    'forgot-password',
+    'reset-password',
+    'verify-email',
     'style.css',
     'scripts/portal.js',
     'scripts/site.js',
     'api/settings/public.php',
     'api/services/list.php',
+];
+
+$mustRedirect = [
+    'index.html',
+    'login.html',
+    'signup.html',
+    'services.html',
+    'dentist.html',
+    'dentists.html',
+    'about.html',
+    'privacy.html',
+    'forgot-password.html',
+    'reset-password.html',
+    'verify-email.html',
+    'dentist',
+    'patient',
+    'admin',
+];
+
+$mustProtect = [
+    'user.html',
+    'admin.html',
 ];
 
 /**
@@ -79,9 +106,26 @@ foreach ($mustBlock as $path) {
 
 echo "\nMust stay reachable:\n";
 foreach ($mustAllow as $path) {
-    $code = probe($base . '/' . $path);
+    $url = $base . ($path === '' ? '/' : '/' . $path);
+    $code = probe($url);
     $ok = $code === 200;
-    printf("  %-40s %s (%d)\n", $path, $ok ? 'OK' : 'BROKEN', $code);
+    printf("  %-40s %s (%d)\n", $path === '' ? '/' : $path, $ok ? 'OK' : 'BROKEN', $code);
+    if (!$ok) $fail++;
+}
+
+echo "\nMust redirect to a clean route or sign-in:\n";
+foreach ($mustRedirect as $path) {
+    $code = probe($base . '/' . $path);
+    $ok = $code >= 300 && $code < 400;
+    printf("  %-40s %s (%d)\n", $path, $ok ? 'OK' : 'NOT REDIRECTED', $code);
+    if (!$ok) $fail++;
+}
+
+echo "\nPortal templates must not be directly served:\n";
+foreach ($mustProtect as $path) {
+    $code = probe($base . '/' . $path);
+    $ok = in_array($code, [301, 302, 303, 307, 308, 401, 403, 404], true);
+    printf("  %-40s %s (%d)\n", $path, $ok ? 'PROTECTED' : 'EXPOSED', $code);
     if (!$ok) $fail++;
 }
 

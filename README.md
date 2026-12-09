@@ -4,7 +4,7 @@ Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Full setup: [docs/
 
 PHP + MySQL patient/admin portal served by Apache (XAMPP).
 
-**Login roles:** `patient` and `super-admin` only. Clinic dentists are directory records (booking/availability), not sign-in accounts.
+**Login roles:** `patient`, `secretary`, and `super-admin`. Clinic dentists are directory records (booking/availability), not sign-in accounts. Secretary access is limited to operational modules.
 
 After clone or migrate, prove feature parity:
 
@@ -71,7 +71,7 @@ Save the printed password once. (Or open `setup.html` only from localhost.)
 ### 5. Open the site
 
 ```text
-http://localhost/brdentalclinic/login.html
+http://localhost/brdentalclinic/login
 ```
 
 Use your folder name in the URL if you cloned under a different folder.
@@ -82,7 +82,7 @@ Use your folder name in the URL if you cloned under a different folder.
 
 | Path | Purpose |
 |------|---------|
-| `*.html` | Public site + portal shells (`admin.html`, `user.html`) |
+| `*.html` | Existing page templates; public routes use extension-free URLs, while patient/admin portal templates are served through authenticated PHP guards |
 | `api/` | PHP JSON endpoints |
 | `includes/` | Shared PHP (auth, DB, crypto, mail) |
 | `scripts/` | Frontend JS (no build step) |

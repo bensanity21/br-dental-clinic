@@ -1,6 +1,9 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /admin
+Disallow: /patient
+Disallow: /book
 Disallow: /admin.html
 Disallow: /user.html
 Disallow: /setup.html

@@ -8,7 +8,7 @@ require_once '../../includes/phone.php';
 require_once '../../includes/encrypt.php';
 
 requireLogin();
-requireRole(['super-admin']);
+requireRole(['super-admin', 'secretary']);
 
 try {
     $stmt = $pdo->query("

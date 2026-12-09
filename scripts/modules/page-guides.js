@@ -39,7 +39,7 @@ const GUIDES = {
   },
   'admin-users': {
     title: 'Users & Roles quick guide',
-    body: 'Create patient accounts only (dentists are directory entries on Availability). Super Admin cannot be created here. Archive removes accounts without hard-deleting history.',
+    body: 'Patients register publicly. The Super Admin provisions staff accounts; Secretary signs in with mandatory MFA and has access only to assigned clinic operations. Archive removes accounts without hard-deleting history.',
   },
   'admin-archives': {
     title: 'Archive quick guide',

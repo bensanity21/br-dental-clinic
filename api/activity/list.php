@@ -1,12 +1,12 @@
 <?php
-// api/activity/list.php - Read the audit trail (Super Admin only)
+// api/activity/list.php - Read the audit trail (Super Admin/Secretary)
 // GET: ?page=1&per_page=25&action=&entity=&user_id=&from=&to=&q=
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 
 requireLogin();
-requireRole(['super-admin']);
+requireRole(['super-admin', 'secretary']);
 
 $page = max(1, (int)($_GET['page'] ?? 1));
 $perPage = (int)($_GET['per_page'] ?? 25);

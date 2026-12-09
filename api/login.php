@@ -41,7 +41,7 @@ try {
 
     // Fetch the user only after the same generic rate-limit decision has been
     // made for existing and non-existing account names.
-    $stmt = $pdo->prepare("SELECT id, full_name, email, password_hash, role, email_verified_at, mfa_enabled_at FROM users WHERE email = ?");
+    $stmt = $pdo->prepare("SELECT id, full_name, email, password_hash, role, email_verified_at, mfa_enabled_at, suspended_at FROM users WHERE email = ?");
     $stmt->execute([$email]);
     $user = $stmt->fetch();
 
@@ -90,15 +90,23 @@ try {
         );
     }
 
-    // Legacy dentist logins are disabled: only patient and super-admin remain.
-    if (!in_array($user['role'], ['patient', 'super-admin'], true)) {
+    // Dentist directory entries do not have login accounts; only these three
+    // authenticated roles are supported.
+    if (!in_array($user['role'], ['patient', 'super-admin', 'secretary'], true)) {
         recordLoginRateLimitFailure($pdo, $rateLimit['keys']);
         $pdo->commit();
         respondError('This account type is no longer supported. Please contact the clinic.', null, 403);
     }
 
-    if ($user['role'] !== 'super-admin') {
-        // Admin failures remain in place until the second factor succeeds.
+    if ($user['role'] === 'patient' && !empty($user['suspended_at'])) {
+        clearLoginRateLimits($pdo, $email);
+        $pdo->prepare("DELETE FROM login_attempts WHERE email = ? AND ip_address = ?")->execute([$email, $ip]);
+        $pdo->commit();
+        respondError('Patient access is temporarily suspended after missed appointments. Contact the clinic to request a review or appeal.', null, 403);
+    }
+
+    if ($user['role'] === 'patient') {
+        // Staff failures remain in place until the second factor succeeds.
         clearLoginRateLimits($pdo, $email);
         $pdo->prepare("DELETE FROM login_attempts WHERE email = ? AND ip_address = ?")->execute([$email, $ip]);
     }
@@ -109,12 +117,12 @@ try {
     respondError("Sign-in is temporarily unavailable. Please try again.", null, 500);
 }
 
-if ($user['role'] === 'super-admin') {
+if (in_array($user['role'], ['super-admin', 'secretary'], true)) {
     $kind = !empty($user['mfa_enabled_at']) ? 'login' : 'enroll';
     $challengeToken = brBeginMfaChallenge($user, $kind);
     respondSuccess($kind === 'login'
         ? 'Enter your authenticator code to continue.'
-        : 'Set up an authenticator app to finish administrator sign-in.', [
+        : 'Set up an authenticator app to finish staff sign-in.', [
         'mfa_required' => $kind === 'login',
         'mfa_enrollment_required' => $kind === 'enroll',
         'csrf_token' => $challengeToken,
@@ -122,10 +130,16 @@ if ($user['role'] === 'super-admin') {
 }
 
 if ($user) {
+    $pendingBookingCiphertext = (string)($_SESSION['pending_booking_intent_enc'] ?? '');
+    $pendingBookingExpires = (int)($_SESSION['pending_booking_intent_expires'] ?? 0);
     session_regenerate_id(true); // Prevent session fixation after successful authentication.
     // Drop any leftover pre-auth keys (e.g. a prior MFA challenge) so a fresh
     // login session cannot inherit them.
     $_SESSION = [];
+    if ($user['role'] === 'patient' && $pendingBookingCiphertext !== '' && $pendingBookingExpires > time()) {
+        $_SESSION['pending_booking_intent_enc'] = $pendingBookingCiphertext;
+        $_SESSION['pending_booking_intent_expires'] = $pendingBookingExpires;
+    }
     // Save session variables
     $_SESSION['user_id'] = $user['id'];
     $_SESSION['role'] = $user['role'];

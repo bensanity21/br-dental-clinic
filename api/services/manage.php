@@ -7,6 +7,7 @@ require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 require_once '../../includes/activity.php';
 require_once '../../includes/booking.php';
+require_once '../../includes/service_images.php';
 
 requireLogin();
 requireRole(['super-admin']);
@@ -61,7 +62,8 @@ function readServicePayload(array $data, bool $requireAll): array {
 
 if ($method === 'GET') {
     $stmt = $pdo->query("
-        SELECT id, service_name, description, price, duration_minutes, is_active
+        SELECT id, service_name, description, price, duration_minutes, is_active,
+               " . serviceImageUrlSelect($pdo) . "
         FROM services
         ORDER BY is_active DESC, service_name ASC
     ");

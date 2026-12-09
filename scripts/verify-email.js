@@ -1,6 +1,7 @@
 // scripts/verify-email.js - 3-state verification landing (loading / success / error)
-import { api, setCsrfToken } from './api.js?v=9';
+import { api, setCsrfToken } from './api.js?v=12';
 import { showToast } from './toast.js';
+import { readPendingBookingForFlow } from './booking-intent.js?v=3';
 
 const states = {
   loading: document.getElementById('verify-state-loading'),
@@ -17,6 +18,10 @@ function showState(name) {
 }
 
 const token = new URLSearchParams(window.location.hash.slice(1)).get('token') || '';
+const continueSignIn = document.getElementById('btn-continue-signin');
+if (continueSignIn) readPendingBookingForFlow().then((pending) => {
+  if (pending) continueSignIn.href = './login?intent=booking';
+});
 
 // Strip token from the address bar immediately.
 if (token && window.history?.replaceState) {
@@ -116,7 +121,7 @@ if (token) {
           form.addEventListener('click', (e) => {
             if (e.target.id === 'btn-send-new-link') {
               e.preventDefault();
-              window.location.replace(new URL('./login.html', document.baseURI).href);
+              window.location.replace(new URL('./login', document.baseURI).href);
             }
           }, { once: true });
         }

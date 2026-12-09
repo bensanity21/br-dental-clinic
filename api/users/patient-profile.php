@@ -1,5 +1,5 @@
 <?php
-// api/users/patient-profile.php - Super-admin view of a patient's profile.
+// api/users/patient-profile.php - Staff view of a patient's profile.
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
@@ -7,20 +7,23 @@ require_once '../../includes/encrypt.php';
 require_once '../../includes/phone.php';
 
 requireLogin();
-requireRole(['super-admin']);
+requireRole(['super-admin', 'secretary']);
 $user = currentUser();
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 if (!$id) respondError('A valid patient ID is required.', null, 400);
 
-$stmt = $pdo->prepare("SELECT id, full_name, email, phone_number, emergency_contact, home_address, date_of_birth, created_at FROM users WHERE id = ? AND role = 'patient' LIMIT 1");
+$stmt = $pdo->prepare("SELECT id, full_name, email, phone_number, emergency_contact, emergency_contact_phone, home_address, date_of_birth, created_at, suspended_at, suspension_reason FROM users WHERE id = ? AND role = 'patient' LIMIT 1");
 $stmt->execute([$id]);
 $profile = $stmt->fetch();
 if (!$profile) respondError('Patient not found.', null, 404);
 
 $profile['phone_number'] = phoneForDisplay($profile['phone_number']);
-foreach (['emergency_contact', 'home_address', 'date_of_birth'] as $field) {
+foreach (['emergency_contact', 'emergency_contact_phone', 'home_address', 'date_of_birth'] as $field) {
     $profile[$field] = $profile[$field] !== null ? decryptData($profile[$field]) : null;
 }
+$stmt = $pdo->prepare('SELECT COUNT(*) FROM patient_no_show_strikes WHERE patient_id = ? AND revoked_at IS NULL');
+$stmt->execute([$id]);
+$profile['active_no_show_strikes'] = (int)$stmt->fetchColumn();
 
 $stmt = $pdo->prepare("SELECT COUNT(*) FROM appointments WHERE patient_id = ? AND status = 'Completed'");
 $stmt->execute([$id]);

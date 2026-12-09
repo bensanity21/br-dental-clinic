@@ -45,7 +45,9 @@ export function openModal(title, bodyContent, actions = []) {
         btn.disabled = true;
         try {
           const result = await act.value();
-          closeModal(result === undefined ? false : result);
+          // A callback can return false to keep the form open after validation
+          // or an API failure. A plain Cancel action still closes immediately.
+          if (result !== false) closeModal(result === undefined ? false : result);
         } catch (err) {
           console.error('Modal action failed:', err);
           closeModal(false);

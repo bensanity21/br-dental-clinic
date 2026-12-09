@@ -64,7 +64,17 @@ function testResetDatabase(): void
     ));
 
     testSeedTestPatients();
+    testSeedSecretary();
     testSeedAdminMfa();
+}
+
+/** A staff fixture starts unenrolled so login tests exercise Secretary MFA setup. */
+function testSeedSecretary(): void
+{
+    $pdo = testPdoFor(TEST_DB);
+    $stmt = $pdo->prepare("INSERT INTO users (full_name, email, password_hash, role, email_verified_at)
+        VALUES ('Test Secretary', 'secretary@test.com', ?, 'secretary', NOW())");
+    $stmt->execute([testHash('TestPass123!')]);
 }
 
 /**
@@ -115,7 +125,7 @@ function testClearRateLimits(): void
 /** Run a statement as MySQL root through the CLI (avoids PDO buffering quirks). */
 function testMysql(string $sql): void
 {
-    $cmd = sprintf('"%s" -u root -e %s 2>&1', testMysqlBin(), escapeshellarg($sql));
+    $cmd = sprintf('"%s" -u root -e %s 2>&1', testMysqlBin(), testShellArg($sql));
     exec($cmd, $out, $code);
     if ($code !== 0) {
         throw new RuntimeException('mysql failed: ' . implode("\n", $out));
@@ -124,11 +134,20 @@ function testMysql(string $sql): void
 
 function testMysqlFile(string $path): void
 {
-    $cmd = sprintf('"%s" -u root < %s 2>&1', testMysqlBin(), escapeshellarg($path));
+    $cmd = sprintf('"%s" -u root < %s 2>&1', testMysqlBin(), testShellArg($path));
     exec($cmd, $out, $code);
     if ($code !== 0) {
         throw new RuntimeException('mysql import failed: ' . implode("\n", $out));
     }
+}
+
+/** Quote a single command argument for exec() on the current shell. */
+function testShellArg(string $value): string
+{
+    if (PHP_OS_FAMILY === 'Windows') {
+        return '"' . str_replace('"', '\\"', $value) . '"';
+    }
+    return escapeshellarg($value);
 }
 
 function testMysqlBin(): string
@@ -353,7 +372,7 @@ final class TestClient
 
         $data = $res['data'] ?? [];
 
-        // Super-admin sign-in always goes through MFA (enroll or challenge).
+        // Staff sign-in always goes through MFA (enroll or challenge).
         // Complete it here so the suite gets a fully authenticated session.
         if (!empty($data['mfa_enrollment_required'])) {
             $this->csrf = $data['csrf_token'] ?? $this->csrf;
@@ -369,7 +388,7 @@ final class TestClient
         return [$status, $res];
     }
 
-    /** First-time admin MFA setup: fetch the setup key, prove a TOTP code. */
+    /** First-time staff MFA setup: fetch the setup key, prove a TOTP code. */
     private function completeMfaEnrollment(): array
     {
         [$s1, $setup] = $this->post('api/auth/mfa.php', ['action' => 'begin-enrollment']);
@@ -382,7 +401,7 @@ final class TestClient
         return $this->post('api/auth/mfa.php', ['action' => 'verify', 'code' => $code]);
     }
 
-    /** Subsequent admin MFA challenge using a previously enrolled secret. */
+    /** Subsequent staff MFA challenge using a previously enrolled secret. */
     private function completeMfaChallenge(): array
     {
         if ($this->totpSecret === null) {
@@ -391,7 +410,7 @@ final class TestClient
         // TOTP steps are monotonic; clear the high-water mark so two logins
         // inside the same 30-second window both succeed in the suite.
         testPdoFor(TEST_DB)->exec(
-            "UPDATE users SET mfa_last_used_step = NULL WHERE role = 'super-admin'"
+            "UPDATE users SET mfa_last_used_step = NULL WHERE role IN ('super-admin', 'secretary')"
         );
         $code = self::totpCode($this->totpSecret);
         [$status, $res] = $this->post('api/auth/mfa.php', ['action' => 'verify', 'code' => $code]);
@@ -413,7 +432,7 @@ final class TestClient
         return $code;
     }
 
-    /** Shared secret used when the suite seeds admin MFA in the test DB. */
+    /** Shared secret used when the suite seeds super-admin MFA in the test DB. */
     public const TEST_ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXP';
 }
 

@@ -1,16 +1,11 @@
 <?php
 // api/appointments/slots.php - Bookable slots for one dentist on one date
 // GET: ?date=YYYY-MM-DD&dentist_id=int
-// Patients and the Super Admin may read this. Dentists are clinic directory
-// records only — there is no doctor login role.
-require_once '../../includes/auth.php';
+// Public, read-only availability. No patient or appointment-identifying data
+// is returned here; booking itself still requires a verified patient session.
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 require_once '../../includes/booking.php';
-
-requireLogin();
-requireRole(['patient', 'super-admin']);
-$user = currentUser();
 
 $rawDate = $_GET['date'] ?? '';
 $date = is_string($rawDate) ? parseBookingDate($rawDate) : null;
@@ -23,7 +18,7 @@ $serviceDuration = BOOKING_SLOT_INTERVAL_MINUTES;
 if (isset($_GET['service_id']) && $_GET['service_id'] !== '') {
     $serviceId = filter_var($_GET['service_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if (!$serviceId) respondError('Choose a valid service.', null, 400);
-    $serviceStmt = $pdo->prepare('SELECT duration_minutes FROM services WHERE id = ?');
+    $serviceStmt = $pdo->prepare('SELECT duration_minutes FROM services WHERE id = ? AND is_active = 1');
     $serviceStmt->execute([$serviceId]);
     $duration = $serviceStmt->fetchColumn();
     if ($duration === false) respondError('Service not found.', null, 404);
@@ -32,6 +27,10 @@ if (isset($_GET['service_id']) && $_GET['service_id'] !== '') {
         respondError('Selected service has an invalid duration.', null, 422);
     }
 }
+
+$dentistStmt = $pdo->prepare('SELECT id FROM dentists WHERE id = ? LIMIT 1');
+$dentistStmt->execute([(int)$dentistId]);
+if (!$dentistStmt->fetchColumn()) respondError('Dentist not found.', null, 404);
 
 $clinicOpen = isClinicOpenOn($pdo, $date);
 $dayOffReason = dentistIsOffOn($pdo, (int)$dentistId, $date->format('Y-m-d'));

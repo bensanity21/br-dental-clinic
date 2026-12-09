@@ -68,7 +68,7 @@ Strip MariaDB sandbox first line (`/*M!999999\- ... */`) if import errors with `
 C:\xampp\php\php.exe tools\verify-clone.php
 ```
 
-Open `http://localhost/brdentalclinic/login.html` and hard-refresh.
+Open `http://localhost/brdentalclinic/login` and hard-refresh.
 
 Set admin password if needed:
 

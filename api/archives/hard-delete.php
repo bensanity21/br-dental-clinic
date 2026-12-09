@@ -19,15 +19,34 @@ if ($confirm !== 'DELETE') {
     respondError('Type "DELETE" to confirm permanent deletion.', null, 400);
 }
 
-$stmt = $pdo->prepare('SELECT original_table FROM archives WHERE id = ?');
+$stmt = $pdo->prepare('SELECT original_table, record_id FROM archives WHERE id = ?');
 $stmt->execute([$archiveId]);
-if (!$stmt->fetch()) { respondError('Archived record not found.', null, 404); }
+$archive = $stmt->fetch();
+if (!$archive) { respondError('Archived record not found.', null, 404); }
 
+$imageNames = [];
+if ($archive['original_table'] === 'dental_records') {
+    $images = $pdo->prepare('SELECT storage_name FROM clinical_record_images WHERE record_id = ?');
+    $images->execute([(int)$archive['record_id']]);
+    $imageNames = $images->fetchAll(PDO::FETCH_COLUMN);
+}
+$pdo->beginTransaction();
 $pdo->prepare('DELETE FROM archives WHERE id = ?')->execute([$archiveId]);
+if ($archive['original_table'] === 'dental_records') {
+    $pdo->prepare('DELETE FROM clinical_record_images WHERE record_id = ?')->execute([(int)$archive['record_id']]);
+}
 logActivity($pdo, 'archive.purge', 'archives', (int)$archiveId,
     "Archived record #$archiveId permanently deleted.", ['permanent' => true]);
+$pdo->commit();
+foreach ($imageNames as $storageName) {
+    if (is_string($storageName) && preg_match('/^[a-f0-9]{64}$/', $storageName)) {
+        $path = __DIR__ . '/../../private-storage/clinical-images/' . $storageName;
+        if (is_file($path)) @unlink($path);
+    }
+}
 respondSuccess('Record permanently deleted');
 } catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
     error_log('hard-delete failed: ' . $e->getMessage());
     if (!headers_sent()) { respondError('Something went wrong. Please try again.', null, 500); }
     exit;

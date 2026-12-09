@@ -150,7 +150,7 @@ export function initBookingLinks() {
         const body = response.ok ? await response.json() : null;
         const role = body?.data?.user?.role;
         if (role === 'patient') {
-          window.location.assign(new URL('./user.html#view-patient-services', document.baseURI).href);
+          window.location.assign(new URL('./user.html#view-patient-book', document.baseURI).href);
           return;
         }
         if (role === 'super-admin') {

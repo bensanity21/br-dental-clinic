@@ -80,9 +80,10 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
         patientAppointmentsRefreshInFlight = false;
       }
     };
-    window.setInterval(refreshWhenVisible, 30000);
+    window.setInterval(refreshWhenVisible, 10000);
     document.addEventListener('visibilitychange', refreshWhenVisible);
     window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('brdentalclinic:notifications-updated', refreshWhenVisible);
   }
 
   async function renderAdminAppointments() {

@@ -46,7 +46,7 @@ function redirectAfterLogin(data) {
   const wantsBooking = new URLSearchParams(window.location.search).get('intent') === 'booking';
   const redirectUrl = data.role === "super-admin"
     ? new URL("./admin.html", document.baseURI).href
-    : new URL(wantsBooking ? "./user.html#view-patient-services" : "./user.html", document.baseURI).href;
+    : new URL(wantsBooking ? "./user.html#view-patient-book" : "./user.html", document.baseURI).href;
   window.location.replace(redirectUrl);
 }
 

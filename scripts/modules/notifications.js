@@ -46,6 +46,9 @@ export function createNotifications({ el }) {
         }
 
         const snapshot = JSON.stringify(notifications.map((item) => [item.id, item.message, item.is_read, item.created_at]));
+        if (lastSnapshot !== null && snapshot !== lastSnapshot) {
+          document.dispatchEvent(new CustomEvent('brdentalclinic:notifications-updated'));
+        }
         if (el.notifListContainer && snapshot !== lastSnapshot) {
           const previousScrollTop = el.notifListContainer.scrollTop;
           if (notifications.length === 0) {
@@ -76,7 +79,7 @@ export function createNotifications({ el }) {
     const refreshWhenVisible = () => {
       if (document.visibilityState === 'visible') renderNotifications();
     };
-    window.setInterval(refreshWhenVisible, 30000);
+    window.setInterval(refreshWhenVisible, 10000);
     document.addEventListener('visibilitychange', refreshWhenVisible);
     window.addEventListener('focus', refreshWhenVisible);
   }

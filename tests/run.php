@@ -966,82 +966,102 @@ try {
         [$s, $r] = $admin->get('api/reports/generate.php?type=nonsense&from=2020-01-01&to=2100-01-01');
         $t->ok(($r['success'] ?? true) === false, 'an unknown report type is rejected');
 
-        // CSV export must be super-admin only and must be a download.
-        [$s, $r, $raw] = $admin->get('api/reports/export.php?type=appointments&from=2000-01-01&to=2100-12-31');
-        $t->eq(200, $s, 'CSV export returns 200 for the super-admin');
-        $t->ok(str_contains($raw, 'BR Dental Clinic'), 'CSV export contains the clinic header');
-
-        // ---- CSV structure and encoding -----------------------------------
-        $t->ok(str_starts_with($raw, "\xEF\xBB\xBF"), 'CSV starts with a UTF-8 BOM so Excel shows accents');
-        $t->ok(mb_check_encoding($raw, 'UTF-8'), 'CSV is valid UTF-8');
-
-        // Write it out and parse it with a real CSV reader.
-        $csvPath = sys_get_temp_dir() . '/br_export_test.csv';
-        file_put_contents($csvPath, $raw);
-        $handle = fopen($csvPath, 'r');
-        $parsedRows = [];
-        while (($row = fgetcsv($handle)) !== false) {
-            $parsedRows[] = $row;
-        }
-        fclose($handle);
-        @unlink($csvPath);
-
-        $t->ok(count($parsedRows) > 4, 'CSV parses into rows', 'rows: ' . count($parsedRows));
-
-        // The totals row must agree with the sum of the data rows.
-        $headerIndex = null;
-        foreach ($parsedRows as $i => $row) {
-            if (($row[0] ?? '') === 'Status' && ($row[1] ?? '') === 'Appointments') {
-                $headerIndex = $i;
-                break;
+        // Report downloads: a protected Excel workbook (replaces the CSV) and a
+        // restricted PDF, super-admin/secretary only.
+        $readXlsx = static function (string $zip): array {
+            // Read the ZIP central directory and inflate each part.
+            $parts = [];
+            $end = strrpos($zip, "PK\x05\x06");
+            if ($end === false) return $parts;
+            $dir = unpack('Vsize/Voffset', substr($zip, $end + 12, 8));
+            $pos = $dir['offset'];
+            while (substr($zip, $pos, 4) === "PK\x01\x02") {
+                $h = unpack('vmethod', substr($zip, $pos + 10, 2)) + unpack('Vcsize/Vusize/vnlen/velen/vclen', substr($zip, $pos + 20, 14)) + unpack('Vlocal', substr($zip, $pos + 42, 4));
+                $name = substr($zip, $pos + 46, $h['nlen']);
+                $local = unpack('vnlen/velen', substr($zip, $h['local'] + 26, 4));
+                $data = substr($zip, $h['local'] + 30 + $local['nlen'] + $local['elen'], $h['csize']);
+                $parts[$name] = $h['method'] === 8 ? (string)gzinflate($data) : $data;
+                $pos += 46 + $h['nlen'] + $h['elen'] + $h['clen'];
             }
-        }
-        $t->ok($headerIndex !== null, 'CSV has a Status/Appointments header row');
+            return $parts;
+        };
+        $sheetCells = static function (string $sheetXml): array {
+            // Row number => list of cell texts, in order.
+            $rows = [];
+            $doc = new DOMDocument();
+            $doc->loadXML($sheetXml);
+            foreach ($doc->getElementsByTagName('row') as $row) {
+                $cells = [];
+                foreach ($row->getElementsByTagName('c') as $c) $cells[] = $c->textContent;
+                $rows[(int)$row->getAttribute('r')] = $cells;
+            }
+            return $rows;
+        };
 
-        if ($headerIndex !== null) {
+        [$s, $r, $raw, $headers] = array_pad($admin->get('api/reports/export.php?type=appointments&from=2000-01-01&to=2100-12-31'), 4, null);
+        $t->eq(200, $s, 'Excel export returns 200 for the super-admin');
+        $t->ok(str_starts_with((string)$raw, "PK\x03\x04"), 'Excel export is an .xlsx (ZIP) file, not CSV');
+        $parts = $readXlsx((string)$raw);
+        $sheetXml = $parts['xl/worksheets/sheet1.xml'] ?? '';
+        $workbookXml = $parts['xl/workbook.xml'] ?? '';
+        $t->ok($sheetXml !== '' && $workbookXml !== '' && isset($parts['xl/styles.xml'], $parts['[Content_Types].xml']), 'workbook has its sheet, styles and content types');
+        $t->ok((new DOMDocument())->loadXML($sheetXml) === true, 'sheet XML is well-formed');
+        $t->ok(preg_match('/<sheetProtection [^>]*hashValue="[^"]+"[^>]*sheet="1"/', $sheetXml) === 1, 'sheet is password-protected');
+        $t->ok(preg_match('/<workbookProtection [^>]*lockStructure="1"/', $workbookXml) === 1, 'workbook structure is protected');
+        $t->ok(!str_contains($sheetXml, 'locked="0"') && !str_contains($parts['xl/styles.xml'] ?? '', 'locked="0"'), 'no cell is unlocked');
+        $t->ok(str_contains($sheetXml, 'state="frozen"'), 'header row is frozen');
+        $t->ok(!str_contains($sheetXml . $workbookXml, exportPasswordForTests()), 'protection password is not stored in the file');
+        $cells = $sheetCells($sheetXml);
+        $flat = array_merge(...array_values($cells ?: [[]]));
+        $t->ok(in_array('BR Dental Clinic', $flat, true) || (bool)array_filter($flat, static fn($v) => str_contains($v, 'Dental')), 'Excel export contains the clinic name');
+        foreach (['Date range', 'Date generated', 'Generated by'] as $label) {
+            $t->ok(in_array($label, $flat, true), "Excel export shows \"$label\"");
+        }
+        $headerRow = null;
+        foreach ($cells as $n => $row) { if (($row[0] ?? '') === 'Status' && ($row[1] ?? '') === 'Appointments') { $headerRow = $n; break; } }
+        $t->ok($headerRow !== null, 'Excel export has a Status/Appointments header row');
+        if ($headerRow !== null) {
             $sum = 0;
             $totalRowValue = null;
-            for ($i = $headerIndex + 1; $i < count($parsedRows); $i++) {
-                $label = (string)($parsedRows[$i][0] ?? '');
-                $value = $parsedRows[$i][1] ?? '';
-                if ($label === 'Total appointments') {
-                    $totalRowValue = (int)$value;
-                    break;
-                }
-                if ($label !== '') {
-                    $sum += (int)$value;
-                }
+            foreach ($cells as $n => $row) {
+                if ($n <= $headerRow) continue;
+                if (($row[0] ?? '') === 'Total appointments') { $totalRowValue = (int)($row[1] ?? 0); break; }
+                $sum += (int)($row[1] ?? 0);
             }
-            $t->ok($totalRowValue !== null, 'CSV has a totals row');
+            $t->ok($totalRowValue !== null, 'Excel export has a totals row');
             $t->eq($sum, $totalRowValue, 'the totals row equals the sum of the data rows');
+            $t->eq((int)$pdo->query("SELECT COUNT(*) FROM appointments WHERE appointment_date BETWEEN '2000-01-01' AND '2100-12-31'")->fetchColumn(), $totalRowValue, 'Excel export covers every appointment, not one page');
         }
 
-        // Values containing a comma, a quote and an accent must survive a parse.
+        // Values containing a comma, a quote, an accent and a formula prefix stay exact text.
         $pdo->prepare("INSERT INTO users (full_name, email, password_hash, role) VALUES (?, ?, ?, 'patient')")
             ->execute(['Nuñez, Maria "Mia"', 'csv-roundtrip@test.local', testHash('TestPass123!')]);
-
+        $pdo->prepare("INSERT INTO users (full_name, email, password_hash, role) VALUES (?, ?, ?, 'patient')")
+            ->execute(['=HYPERLINK("http://x")', 'xlsx-formula@test.local', testHash('TestPass123!')]);
         [$s, $r, $rawQuoted] = $admin->get('api/reports/export.php?type=patients&from=2000-01-01&to=2100-12-31');
-        $quotedPath = sys_get_temp_dir() . '/br_export_quoted.csv';
-        file_put_contents($quotedPath, $rawQuoted);
-        $handle = fopen($quotedPath, 'r');
+        $quotedXml = $readXlsx((string)$rawQuoted)['xl/worksheets/sheet1.xml'] ?? '';
         $roundTrip = null;
-        while (($row = fgetcsv($handle)) !== false) {
-            if (isset($row[2]) && str_contains((string)$row[2], 'csv-roundtrip@test.local')) {
-                $roundTrip = $row[1];
-                break;
-            }
+        $formulaText = null;
+        foreach ($sheetCells($quotedXml) as $row) {
+            if (str_contains((string)($row[2] ?? ''), 'csv-roundtrip@test.local')) $roundTrip = $row[1];
+            if (str_contains((string)($row[2] ?? ''), 'xlsx-formula@test.local')) $formulaText = $row[1];
         }
-        fclose($handle);
-        @unlink($quotedPath);
         $t->eq('Nuñez, Maria "Mia"', $roundTrip, 'a name with a comma, quote and accent round-trips exactly');
+        $t->eq('=HYPERLINK("http://x")', $formulaText, 'a formula-like name is stored as plain text');
+        $t->ok(!str_contains($quotedXml, '<f>'), 'the sheet contains no formulas');
+        $pdo->exec("DELETE FROM users WHERE email IN ('csv-roundtrip@test.local', 'xlsx-formula@test.local')");
 
-        // Clean up the fixture row.
-        $pdo->exec("DELETE FROM users WHERE email = 'csv-roundtrip@test.local'");
+        [$s, $r, $pdfRaw] = $admin->get('api/reports/export-pdf.php?type=patients&from=2000-01-01&to=2100-12-31');
+        $t->eq(200, $s, 'PDF export returns 200 for the super-admin');
+        $t->ok(str_starts_with((string)$pdfRaw, '%PDF-'), 'PDF export is a PDF');
+        $t->ok(preg_match('/\/Encrypt \d+ 0 R/', (string)$pdfRaw) === 1 && str_contains((string)$pdfRaw, '/P -1340'), 'PDF restricts editing (print allowed, changes and copying not)');
 
         $patient = new TestClient('patient');
         $patient->login('jane@test.com', 'TestPass123!');
         [$s, $r] = $patient->get('api/reports/export.php?type=appointments');
-        $t->eq(403, $s, 'CSV export is forbidden to a patient');
+        $t->eq(403, $s, 'Excel export is forbidden to a patient');
+        [$s, $r] = $patient->get('api/reports/export-pdf.php?type=appointments');
+        $t->eq(403, $s, 'PDF export is forbidden to a patient');
     }
 
     // --------------------------------------------------------- password reset

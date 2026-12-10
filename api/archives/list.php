@@ -65,8 +65,8 @@ $archives = $stmt->fetchAll();
 $displayFields = [
     'users' => ['full_name', 'email', 'role'],
     'services' => ['service_name'],
-    'appointments' => ['appointment_date', 'time_slot', 'patient_id', 'status'],
-    'dental_records' => ['treatment_procedure'],
+    'appointments' => ['appointment_date', 'time_slot', 'patient_id', 'dentist_id', 'service_id', 'status'],
+    'dental_records' => ['patient_id', 'patient_name', 'dentist_id', 'treatment_procedure'],
     'dentists' => ['full_name'],
 ];
 foreach ($archives as &$a) {
@@ -77,6 +77,28 @@ foreach ($archives as &$a) {
     }
     $allowed = $displayFields[$a['original_table']] ?? [];
     $a['record_data'] = array_intersect_key($record, array_flip($allowed));
+    // Add only names needed by the archive summary. The original snapshot stays
+    // private and restore continues to use the full record_data value.
+    if (in_array($a['original_table'], ['appointments', 'dental_records'], true)) {
+        $patientId = (int)($record['patient_id'] ?? 0);
+        if ($patientId > 0 && empty($a['record_data']['patient_name'])) {
+            $nameLookup = $pdo->prepare('SELECT full_name FROM users WHERE id = ? LIMIT 1');
+            $nameLookup->execute([$patientId]);
+            $a['record_data']['patient_name'] = $nameLookup->fetchColumn() ?: null;
+        }
+        $dentistId = (int)($record['dentist_id'] ?? 0);
+        if ($dentistId > 0) {
+            $dentistLookup = $pdo->prepare('SELECT full_name FROM dentists WHERE id = ? LIMIT 1');
+            $dentistLookup->execute([$dentistId]);
+            $a['record_data']['dentist_name'] = $dentistLookup->fetchColumn() ?: null;
+        }
+        $serviceId = (int)($record['service_id'] ?? 0);
+        if ($serviceId > 0) {
+            $serviceLookup = $pdo->prepare('SELECT service_name FROM services WHERE id = ? LIMIT 1');
+            $serviceLookup->execute([$serviceId]);
+            $a['record_data']['service_name'] = $serviceLookup->fetchColumn() ?: null;
+        }
+    }
     // Show the patient's current patient ID in appointment summaries.
     if ($a['original_table'] === 'appointments' && isset($record['patient_id'])) {
         $codeLookup = $pdo->prepare('SELECT patient_code FROM users WHERE id = ? LIMIT 1');

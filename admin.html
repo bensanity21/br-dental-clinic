@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
-  <link rel="stylesheet" href="style.css?v=74">
+  <link rel="stylesheet" href="style.css?v=82">
 </head>
 <body>
   <a class="skip-link" href="#views-viewport">Skip to main content</a>
@@ -139,10 +139,12 @@
               <div class="form-group"><label for="admin-apt-date-from">From</label><input type="date" id="admin-apt-date-from"></div>
               <div class="form-group"><label for="admin-apt-date-to">To</label><input type="date" id="admin-apt-date-to"></div>
             </div>
+            <nav id="admin-appointments-top-pagination" class="activity-pager" aria-label="Appointment pages"></nav>
             <div class="table-scroll">
               <table class="data-table">
                 <thead>
                   <tr id="admin-apt-sort-headers">
+                    <th class="row-num" scope="col">#</th>
                     <th aria-sort="descending"><button type="button" class="sort-header" data-sort="date">Date & Time</button></th>
                     <th aria-sort="none"><button type="button" class="sort-header" data-sort="patient">Patient Name</button></th>
                     <th aria-sort="none"><button type="button" class="sort-header" data-sort="service">Service</button></th>
@@ -157,7 +159,7 @@
                 </tbody>
               </table>
             </div>
-            <nav id="admin-appointments-pagination" class="pagination mt-3" aria-label="Appointment pages"></nav>
+            <nav id="admin-appointments-bottom-pagination" class="activity-pager mt-3" aria-label="Appointment pages"></nav>
           </div>
         </section>
 
@@ -174,17 +176,18 @@
               <div class="form-group"><label for="archive-date-from">From</label><input type="date" id="archive-date-from"></div>
               <div class="form-group"><label for="archive-date-to">To</label><input type="date" id="archive-date-to"></div>
             </div>
+            <nav id="archive-top-pagination" class="activity-pager" aria-label="Archive pages"></nav>
             <div class="table-scroll">
               <table class="data-table">
                 <thead>
-                  <tr><th>Record Type</th><th>Record</th><th>Archived At</th><th>Actions</th></tr>
+                  <tr><th class="row-num" scope="col">#</th><th>Record Type</th><th>Record</th><th>Archived At</th><th>Actions</th></tr>
                 </thead>
                 <tbody id="admin-archives-tbody">
-                  <tr><td colspan="4" class="empty-cell">Loading archive...</td></tr>
+                  <tr><td colspan="5" class="empty-cell">Loading archive…</td></tr>
                 </tbody>
               </table>
             </div>
-            <nav id="archive-pagination" class="pagination" aria-label="Archive pages"></nav>
+            <nav id="archive-bottom-pagination" class="activity-pager mt-3" aria-label="Archive pages"></nav>
           </div>
         </section>
 
@@ -201,9 +204,6 @@
               <div class="form-group"><label for="activity-action">Record type</label><select id="activity-action"><option value="">All actions</option></select></div>
               <div class="form-group"><label for="activity-from">From</label><input type="date" id="activity-from"></div>
               <div class="form-group"><label for="activity-to">To</label><input type="date" id="activity-to"></div>
-            </div>
-            <div class="transaction-toolbar">
-              <button type="button" class="btn btn-outline" id="btn-clear-activity">Clear filters</button>
             </div>
           </div>
 
@@ -233,13 +233,15 @@
             <p>Search and view patient records and profiles.</p>
           </div>
           <div class="card">
-            <div class="search-wrap mb-3">
-              <input type="search" id="admin-patient-search" placeholder="Search patient by name or email..." aria-label="Search patient by name or email">
+            <div class="archive-filters">
+              <div class="form-group"><label for="admin-patient-search">Search patients</label><input type="search" id="admin-patient-search" placeholder="Name or email" aria-label="Search patients by name or email" maxlength="100"></div>
             </div>
+            <nav id="admin-patients-top-pagination" class="activity-pager" aria-label="Patient pages"></nav>
             <div class="table-scroll">
               <table class="data-table">
                 <thead>
                   <tr>
+                    <th class="row-num" scope="col">#</th>
                     <th>Patient ID</th>
                     <th>Full Name</th>
                     <th>Email Address</th>
@@ -252,6 +254,7 @@
                 </tbody>
               </table>
             </div>
+            <nav id="admin-patients-bottom-pagination" class="activity-pager mt-3" aria-label="Patient pages"></nav>
           </div>
         </section>
 
@@ -327,10 +330,10 @@
         <section id="view-admin-records" class="page-view">
           <div class="page-header flex-between">
             <div>
-              <h1>Dental Record</h1>
+              <h1>Dental Records</h1>
               <p>Review treatment history and visit details.</p>
             </div>
-            <button type="button" class="btn btn-primary" id="btn-modal-record">Add Clinical Record</button>
+            <button type="button" class="btn btn-primary" id="btn-modal-record">Add Dental Record</button>
           </div>
           <div class="card">
             <div class="archive-filters">
@@ -339,10 +342,12 @@
               <div class="form-group"><label for="records-date-from">From</label><input type="date" id="records-date-from"></div>
               <div class="form-group"><label for="records-date-to">To</label><input type="date" id="records-date-to"></div>
             </div>
+            <nav id="admin-records-top-pagination" class="activity-pager" aria-label="Dental record pages"></nav>
             <div class="table-scroll">
               <table class="data-table dental-records-table">
                 <thead>
                   <tr>
+                    <th class="row-num" scope="col">#</th>
                     <th>Date</th>
                     <th>Patient Name</th>
                     <th>Time</th>
@@ -357,7 +362,7 @@
                 </tbody>
               </table>
             </div>
-            <nav id="admin-records-pagination" class="pagination mt-3" aria-label="Record pages"></nav>
+            <nav id="admin-records-bottom-pagination" class="activity-pager mt-3" aria-label="Dental record pages"></nav>
           </div>
         </section>
 
@@ -377,12 +382,14 @@
           <div class="card mb-3">
             <h2>Scheduled follow-up checkups</h2>
             <p class="text-sub">These are regular appointments visible to the patient and clinic. Email status reflects confirmed SMTP delivery.</p>
+            <nav id="scheduled-followups-top-pagination" class="activity-pager" aria-label="Scheduled follow-up pages"></nav>
             <div class="table-scroll">
               <table class="data-table">
-                <thead><tr><th>Patient</th><th>Date &amp; Time</th><th>Treatment / Visit type</th><th>Dentist</th><th>Appointment status</th><th>Email status</th></tr></thead>
-                <tbody id="admin-followup-appointments-tbody"><tr><td colspan="6" class="empty-cell">Loading checkups…</td></tr></tbody>
+                <thead><tr><th class="row-num" scope="col">#</th><th>Patient</th><th>Date &amp; Time</th><th>Treatment / Visit type</th><th>Dentist</th><th>Appointment status</th><th>Email status</th></tr></thead>
+                <tbody id="admin-followup-appointments-tbody"><tr><td colspan="7" class="empty-cell">Loading checkups…</td></tr></tbody>
               </table>
             </div>
+            <nav id="scheduled-followups-bottom-pagination" class="activity-pager mt-3" aria-label="Scheduled follow-up pages"></nav>
           </div>
           <div class="card">
             <h2>Follow-up tasks</h2>
@@ -397,10 +404,12 @@
               <div class="form-group"><label for="followup-date-from">From (due)</label><input type="date" id="followup-date-from"></div>
               <div class="form-group"><label for="followup-date-to">To (due)</label><input type="date" id="followup-date-to"></div>
             </div>
+            <nav id="followups-top-pagination" class="activity-pager" aria-label="Follow-up pages"></nav>
             <div class="table-scroll">
               <table class="data-table">
                 <thead>
                   <tr>
+                    <th class="row-num" scope="col">#</th>
                     <th>Task</th>
                     <th>Patient</th>
                     <th>Appointment</th>
@@ -410,10 +419,11 @@
                   </tr>
                 </thead>
                 <tbody id="admin-followups-tbody">
-                  <tr><td colspan="6" class="empty-cell">Loading…</td></tr>
+                  <tr><td colspan="7" class="empty-cell">Loading…</td></tr>
                 </tbody>
               </table>
             </div>
+            <nav id="followups-bottom-pagination" class="activity-pager mt-3" aria-label="Follow-up pages"></nav>
           </div>
         </section>
 
@@ -433,16 +443,14 @@
               <div class="form-group"><label for="transactions-date-from">From</label><input type="date" id="transactions-date-from"></div>
               <div class="form-group"><label for="transactions-date-to">To</label><input type="date" id="transactions-date-to"></div>
             </div>
-            <div class="transaction-toolbar">
-              <button type="button" class="btn btn-secondary" id="btn-refresh-transactions">Refresh</button>
-            </div>
+            <nav id="transactions-top-pagination" class="activity-pager" aria-label="Transaction pages"></nav>
             <div class="table-scroll">
               <table class="data-table">
-                <thead><tr><th>Patient / visit</th><th>Service</th><th>Base</th><th>Add-ons</th><th>Discount</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th><th>Actions</th></tr></thead>
-                <tbody id="transactions-tbody"><tr><td colspan="10" class="empty-cell">Open Transactions to load records.</td></tr></tbody>
+                <thead><tr><th class="row-num" scope="col">#</th><th>Patient / visit</th><th>Service</th><th>Base</th><th>Add-ons</th><th>Discount</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="transactions-tbody"><tr><td colspan="11" class="empty-cell">Open Transactions to load records.</td></tr></tbody>
               </table>
             </div>
-            <nav id="transactions-pagination" class="pagination mt-3" aria-label="Transaction pages"></nav>
+            <nav id="transactions-bottom-pagination" class="activity-pager mt-3" aria-label="Transaction pages"></nav>
           </div>
         </section>
 
@@ -461,19 +469,8 @@
                 <span class="sr-only">Search services</span>
                 <input type="search" data-services-search placeholder="Search services…" autocomplete="off" aria-label="Search services">
               </label>
-              <label class="services-toolbar__size">
-                Show
-                <select data-services-page-size aria-label="Services per page">
-                  <option value="8" selected>8</option>
-                  <option value="12">12</option>
-                  <option value="all">All</option>
-                </select>
-              </label>
             </div>
-            <div class="services-toolbar__meta">
-              <span class="services-toolbar__range" data-services-range>Showing 0 services</span>
-              <span data-services-top-pagination></span>
-            </div>
+            <nav class="services-toolbar__meta" data-services-top-pagination></nav>
           </div>
           <div id="admin-service-cards" class="service-card-grid admin-service-card-grid" aria-live="polite">
             <p class="service-cards-empty">Loading services…</p>
@@ -485,12 +482,12 @@
           <div class="page-header flex-between">
             <div>
               <h1>Reports & Analytics</h1>
-              <p>Export or print appointment summaries and clinic logs.</p>
+              <p>Export (locked Excel or PDF) or print appointment summaries and clinic logs.</p>
             </div>
             <div class="report-toolbar" role="group" aria-label="Report output actions">
-              <button type="button" class="btn btn-outline report-action-button" id="btn-export-csv">
+              <button type="button" class="btn btn-outline report-action-button" id="btn-export-csv" title="Download a locked Excel workbook (.xlsx)">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                <span>Export CSV</span>
+                <span>Export Excel</span>
               </button>
               <button type="button" class="btn btn-outline report-action-button" id="btn-export-pdf">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h7M9 17h7"/></svg>
@@ -658,32 +655,9 @@
             </div>
             <ol class="account-flow-list">
               <li><span class="flow-step-number">01</span><div><h3>Super Admin</h3><p>Manages clinic setup, staff access and all clinic records. MFA is required.</p></div></li>
-              <li><span class="flow-step-number">02</span><div><h3>Secretary</h3><p>Signs in separately with MFA to manage appointments, follow-ups, clinical records, activity and transactions.</p></div></li>
+              <li><span class="flow-step-number">02</span><div><h3>Secretary</h3><p>Signs in separately with MFA to manage appointments, follow-ups, dental records, activity and transactions.</p></div></li>
               <li><span class="flow-step-number">03</span><div><h3>Patient</h3><p>Registers through public sign-up and manages their own appointments and records.</p></div></li>
             </ol>
-          </section>
-
-          <section class="role-permissions-section" aria-labelledby="role-permissions-title">
-            <div class="home-section-heading">
-              <div>
-                <p class="section-kicker">ROLE GUIDE</p>
-                <h2 id="role-permissions-title">Roles and permissions</h2>
-              </div>
-            </div>
-            <div id="role-permission-list" class="role-permission-list">
-              <article class="role-permission-card">
-                <div class="role-card-heading"><span class="role-mark" aria-hidden="true">SA</span><div><h3>Super Admin</h3><p>Full clinic administration · MFA required</p></div></div>
-                <ul class="permission-list"><li>Manage clinic setup, services, schedules, and staff access</li><li>Review all appointments, patients, records, and reports</li><li>Manage security settings and audit history</li></ul>
-              </article>
-              <article class="role-permission-card">
-                <div class="role-card-heading"><span class="role-mark" aria-hidden="true">SE</span><div><h3>Secretary</h3><p>Clinic operations · MFA required</p></div></div>
-                <ul class="permission-list"><li>Manage appointments and patient follow-ups</li><li>View and update clinical records and transactions</li><li>Review activity history; no clinic or staff security settings</li></ul>
-              </article>
-              <article class="role-permission-card">
-                <div class="role-card-heading"><span class="role-mark" aria-hidden="true">P</span><div><h3>Patient</h3><p>Personal care account</p></div></div>
-                <ul class="permission-list"><li>Manage their own profile and appointments</li><li>View their own records and clinic services</li><li>Cannot access staff or other patients’ information</li></ul>
-              </article>
-            </div>
           </section>
 
           <section class="card staff-user-panel" aria-labelledby="all-users-title">
@@ -693,10 +667,17 @@
                 <p class="text-sub">Patients register themselves. Staff accounts are provisioned by the Super Admin.</p>
               </div>
             </div>
+            <div class="archive-filters account-filters">
+              <div class="form-group"><label for="admin-users-search">Search accounts</label><input type="search" id="admin-users-search" placeholder="Name or email" maxlength="100"></div>
+              <div class="form-group"><label for="admin-users-date-from">From (registration)</label><input type="date" id="admin-users-date-from"></div>
+              <div class="form-group"><label for="admin-users-date-to">To (registration)</label><input type="date" id="admin-users-date-to"></div>
+            </div>
+            <nav id="admin-users-top-pagination" class="activity-pager" aria-label="Account pages"></nav>
             <div class="table-scroll">
               <table class="data-table">
                 <thead>
                   <tr>
+                    <th class="row-num" scope="col">#</th>
                     <th>Name</th>
                     <th>Email address</th>
                     <th>Role</th>
@@ -706,11 +687,11 @@
                   </tr>
                 </thead>
                 <tbody id="admin-users-body">
-                  <tr><td colspan="5" class="empty-cell">Loading accountsâ€¦</td></tr>
+                  <tr><td colspan="7" class="empty-cell">Loading accounts…</td></tr>
                 </tbody>
               </table>
             </div>
-            <nav id="admin-users-pagination" class="pagination mt-3" aria-label="Account pages"></nav>
+            <nav id="admin-users-bottom-pagination" class="activity-pager mt-3" aria-label="Account pages"></nav>
           </section>
         </section>
       </main>
@@ -732,6 +713,6 @@
   <script type="module" src="scripts/modal.js?v=13"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
   <script type="module" src="scripts/form-drafts.js?v=1"></script>
-  <script type="module" src="scripts/portal.js?v=103"></script>
+  <script type="module" src="scripts/portal.js?v=108"></script>
 </body>
 </html>

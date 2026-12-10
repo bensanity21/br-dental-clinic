@@ -56,7 +56,20 @@ try {
         }
         if ($dateFrom !== '') { $where[] = 'f.due_date >= ?'; $params[] = $dateFrom; }
         if ($dateTo !== '') { $where[] = 'f.due_date <= ?'; $params[] = $dateTo; }
+        $pageRaw = $_GET['page'] ?? '1';
+        $limitRaw = $_GET['limit'] ?? '25';
+        if (!is_string($pageRaw) || !ctype_digit($pageRaw) || !is_string($limitRaw) || !ctype_digit($limitRaw)) {
+            respondError('Page and limit must be positive integers.', null, 400);
+        }
+        $page = max(1, (int)$pageRaw);
+        $limit = min(100, max(1, (int)$limitRaw));
         $whereSql = implode(' AND ', $where);
+        $count = $pdo->prepare("SELECT COUNT(*) FROM follow_up_tasks f LEFT JOIN users p ON f.patient_id = p.id WHERE $whereSql");
+        $count->execute($params);
+        $total = (int)$count->fetchColumn();
+        $totalPages = max(1, (int)ceil($total / $limit));
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * $limit;
         $stmt = $pdo->prepare("
             SELECT f.id, f.patient_id, f.appointment_id, f.title, f.notes, f.due_date,
                    f.status, f.created_at, f.completed_at,
@@ -68,10 +81,12 @@ try {
             WHERE $whereSql
             ORDER BY CASE f.status WHEN 'open' THEN 0 WHEN 'done' THEN 1 ELSE 2 END,
                      f.due_date IS NULL, f.due_date ASC, f.id DESC
-            LIMIT 200
+            LIMIT $limit OFFSET $offset
         ");
         $stmt->execute($params);
-        respondSuccess('Follow-up tasks retrieved', $stmt->fetchAll());
+        respondSuccess('Follow-up tasks retrieved', $stmt->fetchAll(), 200, [
+            'pagination' => ['page' => $page, 'limit' => $limit, 'total' => $total, 'total_pages' => $totalPages],
+        ]);
         return;
     }
 

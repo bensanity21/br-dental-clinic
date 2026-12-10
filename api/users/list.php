@@ -1,6 +1,6 @@
 <?php
 // api/users/list.php - List users (super-admin); Secretaries may list patients only.
-// GET: ?role=patient|super-admin (optional), ?q=search, ?page=, ?limit=
+// GET: ?role=patient|super-admin (optional), ?q=search, ?date_from=, ?date_to=, ?page=, ?limit=
 // The doctor login role has been removed; clinic dentists live in the
 // `dentists` directory table and are managed from the Availability page.
 require_once '../../includes/auth.php';
@@ -28,6 +28,17 @@ if (!is_string($pageRaw) || !ctype_digit($pageRaw)
 $page = max(1, (int)$pageRaw);
 $limit = min(200, max(1, (int)$limitRaw));
 if (strlen($q) > 100) $q = substr($q, 0, 100);
+$dateFrom = $_GET['date_from'] ?? '';
+$dateTo = $_GET['date_to'] ?? '';
+$validDate = static function ($date): bool {
+    if (!is_string($date)) return false;
+    $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+    return $parsed && $parsed->format('Y-m-d') === $date;
+};
+if (($dateFrom !== '' && !$validDate($dateFrom)) || ($dateTo !== '' && !$validDate($dateTo))
+    || ($dateFrom !== '' && $dateTo !== '' && $dateFrom > $dateTo)) {
+    respondError('Registration date filters must be valid dates in YYYY-MM-DD order.', null, 400);
+}
 
 $where = ['u.archived_at IS NULL'];
 $params = [];
@@ -43,6 +54,8 @@ if ($q !== '') {
     $params[] = $like;
     $params[] = $like;
 }
+if ($dateFrom !== '') { $where[] = 'u.created_at >= ?'; $params[] = $dateFrom . ' 00:00:00'; }
+if ($dateTo !== '') { $where[] = 'u.created_at < DATE_ADD(?, INTERVAL 1 DAY)'; $params[] = $dateTo . ' 00:00:00'; }
 
 $whereSql = implode(' AND ', $where);
 

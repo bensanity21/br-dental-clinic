@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
-  <link rel="stylesheet" href="style.css?v=74">
+  <link rel="stylesheet" href="style.css?v=82">
 </head>
 <body>
   <a class="skip-link" href="#views-viewport">Skip to main content</a>
@@ -28,57 +28,99 @@
             <span data-no-show-warning-copy>Your account has one active no-show warning. If this is incorrect or you need help, contact the clinic.</span>
             <button type="button" class="btn btn-sm btn-outline" data-navigate="patient-contact">Contact clinic</button>
           </div>
-          <div class="welcome-banner">
-            <div class="welcome-copy">
-              <p class="section-kicker">YOUR CARE SPACE</p>
-              <h1>Welcome to BR Dental Clinic</h1>
-              <p>Appointments, clinic information, and dental services in one place.</p>
-              <div class="welcome-actions">
-                <button type="button" class="btn btn-primary" data-navigate="patient-book">Book an appointment</button>
-                <button type="button" class="btn btn-soft" data-navigate="patient-services">Explore services</button>
+          <section class="ph-hero" aria-labelledby="ph-hero-title">
+            <div class="ph-hero__copy">
+              <p class="ph-kicker">Your patient portal</p>
+              <h1 id="ph-hero-title"><span data-ph-greeting>Welcome</span>, <span data-ph-first-name>there</span>!</h1>
+              <p class="ph-hero__lead">We're glad you're here. Book your next visit in a few easy steps and keep your appointments, records and follow-ups in one place.</p>
+              <div class="ph-hero__actions">
+                <button type="button" class="btn btn-primary btn-lg ph-book-btn" data-navigate="patient-book">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M8 2v4M16 2v4M3 9h18M12 12v5M9.5 14.5h5"></path></svg>
+                  Book Appointment
+                </button>
+                <button type="button" class="btn btn-soft btn-lg" data-navigate="patient-appointments">My visits &amp; records</button>
               </div>
             </div>
-            <div class="welcome-clinic-note">
-              <img src="brand-icon.png" alt="" width="40" height="40">
+            <div class="ph-hero__art" aria-hidden="true">
+              <svg viewBox="0 0 320 280" role="presentation" focusable="false">
+                <circle cx="160" cy="140" r="122" class="ph-art-ring"></circle>
+                <circle cx="160" cy="140" r="96" class="ph-art-disc"></circle>
+                <path class="ph-art-tooth" d="M160 78c-14-10-34-14-50-6-20 10-24 34-18 56 5 18 10 30 12 50 2 22 6 44 18 44 12 0 14-22 20-40 4-12 8-18 18-18s14 6 18 18c6 18 8 40 20 40 12 0 16-22 18-44 2-20 7-32 12-50 6-22 2-46-18-56-16-8-36-4-50 6z"></path>
+                <path class="ph-art-shine" d="M118 96c-8 6-10 18-7 30"></path>
+                <g class="ph-art-spark"><path d="M246 70v20M236 80h20"></path><path d="M74 196v14M67 203h14"></path><path d="M240 200v10M235 205h10"></path></g>
+              </svg>
+            </div>
+          </section>
+
+          <section class="ph-section" aria-labelledby="ph-next-title">
+            <div class="ph-section__head">
               <div>
-                <strong>BR Dental Clinic</strong>
-                <span>Paliparan 1, Dasmariñas City</span>
+                <p class="ph-kicker">Coming up</p>
+                <h2 id="ph-next-title">Your next appointment</h2>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" data-navigate="patient-appointments">View all visits</button>
+            </div>
+            <div id="patient-next-appointment" class="ph-next" aria-live="polite">
+              <p class="ph-next__loading">Loading your appointments…</p>
+            </div>
+          </section>
+
+          <section class="ph-section" aria-labelledby="ph-services-title">
+            <div class="ph-section__head">
+              <div>
+                <p class="ph-kicker">What we offer</p>
+                <h2 id="ph-services-title">Dental services</h2>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" data-navigate="patient-services">See all services</button>
+            </div>
+            <div id="patient-home-services" class="ph-services">
+              <p class="ph-next__loading">Loading services…</p>
+            </div>
+          </section>
+
+          <section class="ph-section ph-steps-wrap" aria-labelledby="ph-steps-title">
+            <div class="ph-section__head">
+              <div>
+                <p class="ph-kicker">Simple and quick</p>
+                <h2 id="ph-steps-title">How booking works</h2>
               </div>
             </div>
-          </div>
-
-          <div class="home-section-heading">
-            <div>
-              <p class="section-kicker">CLINIC AT A GLANCE</p>
-              <h2>Plan your visit</h2>
+            <ol class="ph-steps">
+              <li><span class="ph-steps__num">1</span><h3>Choose a service and dentist</h3><p>Pick the treatment you need and the dentist you'd like to see.</p></li>
+              <li><span class="ph-steps__num">2</span><h3>Pick a date and time</h3><p>Choose an open day, then one of the available time slots.</p></li>
+              <li><span class="ph-steps__num">3</span><h3>Your details</h3><p>Check your contact details and choose how you'll pay.</p></li>
+              <li><span class="ph-steps__num">4</span><h3>Review and confirm</h3><p>Confirm your request. It shows as Pending until the clinic approves it.</p></li>
+            </ol>
+            <div class="ph-steps__cta">
+              <button type="button" class="btn btn-primary" data-navigate="patient-book">Start booking</button>
             </div>
-          </div>
-          <div class="cards-grid-3 home-info-grid">
-            <article class="card">
-              <p class="card-eyebrow">FIND US</p>
-              <h3>Clinic location</h3>
-              <p data-clinic="address-block">73 Nyugan Road, Paliparan 1<br>Dasmariñas City, Cavite</p>
-            </article>
-            <article class="card">
-              <p class="card-eyebrow">GET IN TOUCH</p>
-              <h3>Call the clinic</h3>
-              <p><a href="tel:09066636112" data-clinic="phone-link">09066636112</a></p>
-              <p class="text-sub" data-clinic="hours">Please call to confirm opening hours and availability.</p>
-            </article>
-            <article class="card">
-              <p class="card-eyebrow">YOUR DENTIST</p>
-              <h3 id="home-dentist-name">Our dental team</h3>
-              <p class="text-sub" id="home-dentist-role">Loading dentist details…</p>
-            </article>
-          </div>
+          </section>
 
-          <div class="clinic-note-banner mt-4">
-            <div>
-              <h2>Need help with your visit?</h2>
-              <p>Contact the clinic to confirm hours or ask about appointment availability.</p>
+          <section class="ph-section" aria-labelledby="ph-care-title">
+            <div class="ph-section__head">
+              <div>
+                <p class="ph-kicker">Your care</p>
+                <h2 id="ph-care-title">Visits, records and follow-ups</h2>
+              </div>
             </div>
-            <button type="button" class="btn btn-soft" data-navigate="patient-contact">Contact us</button>
-          </div>
+            <div class="ph-care">
+              <button type="button" class="ph-care__card" data-ph-section="patient-visits-heading">
+                <span class="ph-care__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M8 2v4M16 2v4M3 9h18"></path><path d="m9 15 2 2 4-4"></path></svg></span>
+                <strong>Appointments &amp; payments</strong>
+                <span>Upcoming and past visits, payment status, and reschedule or cancel options.</span>
+              </button>
+              <button type="button" class="ph-care__card" data-ph-section="patient-followups-heading">
+                <span class="ph-care__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
+                <strong>Follow-up checkups</strong>
+                <span>Treatment reviews and adjustment visits the clinic has planned for you.</span>
+              </button>
+              <button type="button" class="ph-care__card" data-ph-section="patient-history-heading">
+                <span class="ph-care__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1"></rect><path d="M8 12h8M8 16h5"></path></svg></span>
+                <strong>Clinical history</strong>
+                <span>Visit notes and images recorded by the clinic.</span>
+              </button>
+            </div>
+          </section>
         </section>
 
         <!-- PATIENT: ABOUT US -->
@@ -105,19 +147,8 @@
                 <span class="sr-only">Search services</span>
                 <input type="search" data-services-search placeholder="Search services…" autocomplete="off" aria-label="Search services">
               </label>
-              <label class="services-toolbar__size">
-                Show
-                <select data-services-page-size aria-label="Services per page">
-                  <option value="8" selected>8</option>
-                  <option value="12">12</option>
-                  <option value="all">All</option>
-                </select>
-              </label>
             </div>
-            <div class="services-toolbar__meta">
-              <span class="services-toolbar__range" data-services-range>Showing 0 services</span>
-              <span data-services-top-pagination></span>
-            </div>
+            <nav class="services-toolbar__meta" data-services-top-pagination></nav>
           </div>
           <div id="patient-service-cards" class="service-card-grid" aria-live="polite">
             <p class="service-cards-empty">Loading services…</p>
@@ -467,9 +498,35 @@
         <!-- PATIENT: MY APPOINTMENTS -->
         <section id="view-patient-appointments" class="page-view">
           <div class="page-header">
-            <h1>My Appointments</h1>
-            <p>Track your scheduled, pending, and past clinic visits.</p>
+            <h1>My visits &amp; records</h1>
+            <p>Track your scheduled, pending and past clinic visits, payments, follow-ups and clinical history.</p>
           </div>
+          <nav class="ph-jump" aria-label="Sections on this page">
+            <button type="button" class="ph-jump__link" data-ph-section="patient-visits-heading">Appointments &amp; payments</button>
+            <button type="button" class="ph-jump__link" data-ph-section="patient-followups-heading">Follow-up checkups</button>
+            <button type="button" class="ph-jump__link" data-ph-section="patient-history-heading">Clinical history</button>
+          </nav>
+          <section class="card ph-visits-card" aria-labelledby="patient-visits-heading">
+            <h2 id="patient-visits-heading">Appointments &amp; payments</h2>
+            <p class="text-sub">Pending and approved visits can be rescheduled or cancelled here.</p>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Date & Time</th>
+                    <th>Service Requested</th>
+                    <th>Dentist</th>
+                    <th>Status</th>
+                    <th>Payment</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="patient-appointments-tbody">
+                  <!-- Dynamic content or empty state -->
+                </tbody>
+              </table>
+            </div>
+          </section>
           <section class="card patient-followups-card" aria-labelledby="patient-followups-heading">
             <h2 id="patient-followups-heading">Follow-Up Checkups</h2>
             <p class="text-sub">Upcoming treatment reviews and adjustment visits are listed here separately for easy reference.</p>
@@ -490,27 +547,8 @@
               </div>
             </details>
           </section>
-          <div class="card">
-            <div class="table-scroll">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Date & Time</th>
-                    <th>Service Requested</th>
-                    <th>Dentist</th>
-                    <th>Status</th>
-                    <th>Payment</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody id="patient-appointments-tbody">
-                  <!-- Dynamic content or empty state -->
-                </tbody>
-              </table>
-            </div>
-          </div>
           <div class="page-header mt-4">
-            <h2>Clinical History</h2>
+            <h2 id="patient-history-heading">Clinical history</h2>
             <p>Visit information and images recorded by the clinic.</p>
           </div>
           <div class="card">
@@ -524,6 +562,28 @@
         </section>
 
       </main>
+      <footer class="portal-footer" aria-labelledby="portal-footer-title">
+        <div class="portal-footer__inner">
+          <div class="portal-footer__brand">
+            <img src="brand-icon.png" alt="" width="44" height="44">
+            <div>
+              <h2 id="portal-footer-title" data-clinic="name">BR Dental Clinic</h2>
+              <p>Gentle and thorough dental care for you and your family.</p>
+            </div>
+          </div>
+          <dl class="portal-footer__info">
+            <div><dt>Address</dt><dd data-clinic="address">73 Nyugan Road, Paliparan 1, Dasmariñas City, Cavite</dd></div>
+            <div><dt>Phone</dt><dd><a data-clinic="phone-link" href="tel:09066636112">09066636112</a></dd></div>
+            <div><dt>Hours</dt><dd><span data-clinic="hours-days">Monday to Saturday</span>, <span data-clinic="hours">8:00 AM - 5:00 PM</span></dd></div>
+          </dl>
+          <div class="portal-footer__links">
+            <a class="btn btn-soft btn-sm" data-clinic="map-link" href="https://www.google.com/maps?q=73+Nyugan+Road,+Paliparan+1,+Dasmarinas+City,+Cavite" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
+            <button type="button" class="portal-footer__link" data-navigate="patient-about">About us</button>
+            <button type="button" class="portal-footer__link" data-navigate="patient-contact">Contact</button>
+            <a class="portal-footer__link" href="privacy">Privacy</a>
+          </div>
+        </div>
+      </footer>
     </div>
     <div id="modal-slot">
       <div id="modal-backdrop" class="modal-backdrop hidden" aria-hidden="true">
@@ -542,6 +602,6 @@
   <script type="module" src="scripts/modal.js?v=13"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
   <script type="module" src="scripts/form-drafts.js?v=1"></script>
-  <script type="module" src="scripts/portal.js?v=103"></script>
+  <script type="module" src="scripts/portal.js?v=108"></script>
 </body>
 </html>

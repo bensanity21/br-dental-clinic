@@ -23,6 +23,6 @@ export async function showClinicalRecordDetails(recordId) {
     '<div><dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(String(record[key])) + '</dd></div>'
   ).join('') + '</dl>' + (Number(record.image_count) > 0
     ? '<p class="field-hint">' + Number(record.image_count) + ' X-ray/photo attachment(s) are available from the record list.</p>' : '');
-  await openModal('Clinical Record', body, [{ text: 'Close', class: 'btn-primary', value: false }]);
+  await openModal('Dental Record Details', body, [{ text: 'Close', class: 'btn-primary', value: false }]);
   return true;
 }

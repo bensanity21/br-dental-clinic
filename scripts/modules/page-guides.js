@@ -31,7 +31,7 @@ const GUIDES = {
   },
   'admin-reports': {
     title: 'Reports quick guide',
-    body: 'Choose a date range and report type, then Filter. Export CSV or PDF, or print. Reports cover appointments by status, per service, per dentist, new patients, and cancellations/no-shows.',
+    body: 'Choose a date range and report type, then Filter. Export a locked Excel workbook or a PDF, or print. Reports cover appointments by status, per service, per dentist, new patients, and cancellations/no-shows.',
   },
   'admin-dentists': {
     title: 'Availability quick guide',
@@ -57,7 +57,7 @@ const GUIDES = {
   // ---- Patient portal ----
   'patient-home': {
     title: 'Welcome to your care space',
-    body: 'Book an appointment, explore services, and see clinic location and contact info. Use the sidebar to open Services, Appointments, or Dentists.',
+    body: 'Book an appointment, see your next visit, and explore services. Use the menu at the top to open Services, Dentists, or My Visits & Records.',
   },
   'patient-services': {
     title: 'Services quick guide',

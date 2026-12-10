@@ -3,6 +3,8 @@ import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-c
 import { showClinicalRecordDetails } from './record-view.js?v=1';
 import { setButtonLoading } from '../loading.js?v=1';
 import { statusBadge } from '../status-badge.js?v=1';
+import { createPager } from '../pagination.js?v=1';
+import { renderReceiptHtml, ensureReceiptStyles, printReceipt, downloadReceiptPdf } from '../receipt-view.js?v=1';
 
 /**
  * @param {{
@@ -12,7 +14,10 @@ import { statusBadge } from '../status-badge.js?v=1';
  * }} deps
  */
 export function createAppointments({ el, getRole, refreshNotifications }) {
-  let adminApptPage = 1;
+  const adminApptPager = createPager({
+    bottom: 'admin-appointments-bottom-pagination', top: 'admin-appointments-top-pagination',
+    noun: 'appointments', label: 'Appointment pages', onChange: () => renderAdminAppointments(),
+  });
   let patientAppointmentsRefreshInFlight = false;
 
   function paymentSummary(appointment, allowUpdate = false) {
@@ -81,60 +86,19 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
 
   function renderPaginationNav(nav, pagination, onPage) {
     if (!nav) return;
-    if (!pagination || !pagination.total_pages || pagination.total_pages <= 1) {
-      nav.innerHTML = '';
-      return;
-    }
-    const page = Number(pagination.page) || 1;
-    const pages = Number(pagination.total_pages) || 1;
-    const total = Number(pagination.total) || 0;
-    const numbers = [...new Set([1, pages, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pages))].sort((a, b) => a - b);
-    let previous = 0;
-    const items = numbers.map((n) => {
-      const gap = n - previous > 1 ? '<span class="pagination-ellipsis" aria-hidden="true">…</span>' : '';
-      previous = n;
-      return gap + '<button type="button" class="pagination-page' + (n === page ? ' is-active' : '') + '" data-page="' + n + '"' + (n === page ? ' aria-current="page"' : '') + '>' + n + '</button>';
-    }).join('');
-    nav.innerHTML =
-      '<button type="button" class="pagination-page" data-page="' + Math.max(1, page - 1) + '" aria-label="Previous page"' + (page <= 1 ? ' disabled' : '') + '>‹</button>' +
-      items +
-      '<button type="button" class="pagination-page" data-page="' + Math.min(pages, page + 1) + '" aria-label="Next page"' + (page >= pages ? ' disabled' : '') + '>›</button>' +
-      '<span class="pagination-count">' + total + ' records</span>';
+    const page = Number(pagination?.page) || 1;
+    const pages = Number(pagination?.total_pages) || 1;
+    const total = Number(pagination?.total) || 0;
+    if (!pagination || pages <= 1) { nav.innerHTML = total ? '<span class="text-sub">' + total + ' appointments</span>' : ''; return; }
+    nav.innerHTML = '<button type="button" class="btn btn-sm btn-outline" data-page="' + Math.max(1, page - 1) + '"' + (page <= 1 ? ' disabled' : '') + '>Previous</button>' +
+      '<span class="text-sub">Page ' + page + ' of ' + pages + ' · ' + total + ' appointments</span>' +
+      '<button type="button" class="btn btn-sm btn-outline" data-page="' + Math.min(pages, page + 1) + '"' + (page >= pages ? ' disabled' : '') + '>Next</button>';
     nav.onclick = (event) => {
       const btn = event.target.closest('[data-page]');
       if (!btn || btn.disabled) return;
       const next = Number(btn.getAttribute('data-page'));
       if (next && next !== page) onPage(next);
     };
-  }
-
-  function printPaymentReceipt(receipt) {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      showToast('Allow pop-ups to open the printable receipt.', 'error');
-      return false;
-    }
-    const safe = (value) => escapeHtml(String(value ?? '—'));
-    const amount = Number(receipt.amount);
-    const amountText = Number.isFinite(amount)
-      ? '₱' + amount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      : '—';
-    printWindow.document.write('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Payment receipt</title>' +
-      '<style>body{font:15px/1.55 Arial,sans-serif;color:#17212b;word-spacing:.04em;margin:40px auto;max-width:720px;padding:0 24px}header{text-align:center;border-bottom:2px solid #167b69;padding-bottom:18px;margin-bottom:28px}h1{font-size:24px;margin:0 0 8px}p{margin:10px 0}.label{color:#58656d;display:inline-block;min-width:145px}.total{font-size:21px;font-weight:bold;border-top:1px solid #ccd5d2;margin-top:24px;padding-top:18px}@media print{body{margin:0 auto}}</style></head><body>' +
-      '<header><h1>' + safe(receipt.clinic_name || 'BR Dental Clinic') + '</h1><p>' + safe(receipt.clinic_address) + '</p><p>' + safe(receipt.clinic_phone) + '</p></header>' +
-      '<h2>Payment receipt</h2><p><span class="label">Receipt:</span> BR-' + Number(receipt.payment_id) + '</p>' +
-      '<p><span class="label">Date received:</span> ' + safe(receipt.paid_at) + '</p>' +
-      '<p><span class="label">Patient:</span> ' + safe(receipt.patient_name) + '</p>' +
-      '<p><span class="label">Appointment:</span> ' + safe(receipt.appointment_date) + ' · ' + safe(receipt.time_slot) + '</p>' +
-      '<p><span class="label">Service:</span> ' + safe(receipt.service_name) + '</p>' +
-      '<p><span class="label">Dentist:</span> ' + safe(receipt.dentist_name) + '</p>' +
-      '<p><span class="label">Payment method:</span> ' + safe(receipt.method) + '</p>' +
-      '<p><span class="label">Received by:</span> ' + safe(receipt.verified_by) + '</p>' +
-      '<p class="total">Amount received: ' + amountText + ' ' + safe(receipt.currency || 'PHP') + '</p>' +
-      '<script>window.addEventListener("load",function(){window.print()})<\/script></body></html>');
-    printWindow.opener = null;
-    printWindow.document.close();
-    return true;
   }
 
   async function openPaymentReceipt(appointmentId) {
@@ -144,21 +108,15 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
       return;
     }
     const receipt = result.data || {};
-    const amount = Number(receipt.amount);
-    const amountText = Number.isFinite(amount)
-      ? '₱' + amount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      : '—';
-    const safe = (value) => escapeHtml(String(value ?? '—'));
-    const body = '<section class="card receipt-preview"><p><strong>' + safe(receipt.clinic_name || 'BR Dental Clinic') + '</strong></p>' +
-      '<p>' + safe(receipt.clinic_address) + '</p><p>' + safe(receipt.clinic_phone) + '</p><hr>' +
-      '<p><strong>Receipt BR-' + Number(receipt.payment_id) + '</strong> · ' + safe(receipt.paid_at) + '</p>' +
-      '<p>Patient: ' + safe(receipt.patient_name) + '</p><p>Appointment: ' + safe(receipt.appointment_date) + ' · ' + safe(receipt.time_slot) + '</p>' +
-      '<p>Service: ' + safe(receipt.service_name) + '</p><p>Dentist: ' + safe(receipt.dentist_name) + '</p>' +
-      '<p>Payment method: ' + safe(receipt.method) + '</p><p>Received by: ' + safe(receipt.verified_by) + '</p>' +
-      '<p><strong>Amount received: ' + amountText + ' ' + safe(receipt.currency || 'PHP') + '</strong></p></section>';
-    await openModal('Payment receipt', body, [
+    ensureReceiptStyles();
+    // Print and Download keep the dialog open (they return false).
+    await openModal('Payment receipt', '<div class="receipt-dialog">' + renderReceiptHtml(receipt) + '</div>', [
       { text: 'Close', class: 'btn-outline', value: false },
-      { text: 'Print receipt', class: 'btn-primary', value: () => printPaymentReceipt(receipt) },
+      { text: 'Download PDF', class: 'btn-outline', value: () => { downloadReceiptPdf(appointmentId); showToast('Your receipt PDF download has started.'); return false; } },
+      { text: 'Print receipt', class: 'btn-primary', value: () => {
+        if (!printReceipt(receipt)) showToast('Allow pop-ups to open the printable receipt.', 'error');
+        return false;
+      } },
     ]);
   }
 
@@ -236,7 +194,7 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
   let adminApptFocusId = 0;
 
   function adminAppointmentQuery() {
-    const params = new URLSearchParams({ page: String(adminApptPage), limit: '50', sort: adminApptSort.key, dir: adminApptSort.dir });
+    const params = new URLSearchParams({ ...adminApptPager.params(), sort: adminApptSort.key, dir: adminApptSort.dir });
     const status = el.adminAppointmentFilter?.value || 'ALL';
     if (status !== 'ALL') params.set('status', status);
     const q = document.getElementById('admin-apt-search')?.value.trim() || '';
@@ -273,7 +231,7 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
     let filterTimer;
     const apply = () => {
       clearTimeout(filterTimer);
-      adminApptPage = 1;
+      adminApptPager.reset();
       filterTimer = setTimeout(renderAdminAppointments, 180);
     };
     search?.addEventListener('input', apply);
@@ -284,7 +242,7 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
       const key = button.dataset.sort;
       if (adminApptSort.key === key) adminApptSort.dir = adminApptSort.dir === 'desc' ? 'asc' : 'desc';
       else { adminApptSort.key = key; adminApptSort.dir = 'desc'; }
-      adminApptPage = 1;
+      adminApptPager.reset();
       updateAdminSortHeaders();
       renderAdminAppointments();
     });
@@ -296,21 +254,22 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
     adminApptFocusId = 0;
     if (!res.success) { showToast(res.message || 'Failed to load appointments.', 'error'); return; }
     const focus = res.focus || res.meta?.focus;
-    if (focus?.found) adminApptPage = Number(focus.page) || 1;
+    if (focus?.found) adminApptPager.setPage(focus.page);
     const appts = res.data || [];
     const pagination = res.pagination || res.meta?.pagination || null;
     const visibleAppointments = appts;
     if (el.adminAppointmentsTbody) {
       if (visibleAppointments.length === 0) {
         const emptyMessage = adminAppointmentFiltersActive() ? 'No appointments match these filters.' : 'No appointments found.';
-        el.adminAppointmentsTbody.innerHTML = '<tr><td colspan="7" class="empty-cell">' + emptyMessage + '</td></tr>';
+        el.adminAppointmentsTbody.innerHTML = '<tr><td colspan="8" class="empty-cell">' + emptyMessage + '</td></tr>';
       } else {
         const role = getRole();
         // Colored text links (no border/background); same data-action hooks,
         // so the existing click handler and confirmation dialogs are unchanged.
         const actionLink = (a, action, label, tone) =>
           '<button type="button" class="action-link action-link--' + tone + '" data-id="' + Number(a.id) + '" data-action="' + action + '" aria-label="' + label + ' appointment">' + label + '</button>';
-        el.adminAppointmentsTbody.innerHTML = visibleAppointments.map((a) => {
+        const rowBase = adminApptPager.offset();
+        el.adminAppointmentsTbody.innerHTML = visibleAppointments.map((a, index) => {
           let actions;
           if (a.status === 'Pending') {
             actions = actionLink(a, 'approve', 'Approve', 'green') +
@@ -328,6 +287,7 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
           if (role === 'super-admin') actions += actionLink(a, 'archive', 'Delete', 'red');
           return (
             '<tr data-focus-key="appointment-' + Number(a.id) + '">' +
+            '<td class="row-num">' + (rowBase + index + 1) + '</td>' +
             '<td>' + escapeHtml(a.appointment_date) + ' (' + escapeHtml(a.time_slot) + ')</td>' +
             '<td>' + (role === 'super-admin' ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(a.patient_id) + '">' + escapeHtml(a.patient_name || '') + '</button>' : escapeHtml(a.patient_name || '')) + '</td>' +
             '<td>' + escapeHtml(a.service_name || '') + (a.visit_type ? '<div class="text-sub">' + escapeHtml(a.visit_type) + '</div>' : '') + '</td>' +
@@ -340,10 +300,7 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
         }).join('');
       }
     }
-    renderPaginationNav(document.getElementById('admin-appointments-pagination'), pagination, (page) => {
-      adminApptPage = page;
-      renderAdminAppointments();
-    });
+    adminApptPager.update(pagination, appts.length);
   }
 
   /** Open the page holding one appointment (from a notification): clear the
@@ -357,7 +314,7 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
     adminApptSort.key = 'date';
     adminApptSort.dir = 'desc';
     updateAdminSortHeaders();
-    adminApptPage = 1;
+    adminApptPager.reset();
     adminApptFocusId = Number(id) || 0;
     await renderAdminAppointments();
   }

@@ -493,3 +493,11 @@ final class TestRunner
         return $this->failed === 0 ? 0 : 1;
     }
 }
+
+/** The server-side export protection password, to prove it never ends up inside a file. */
+function exportPasswordForTests(): string
+{
+    require_once dirname(__DIR__) . '/config/config.php';
+    require_once dirname(__DIR__) . '/includes/pdf_document.php';
+    return exportProtectionPassword();
+}

@@ -1,10 +1,10 @@
-// scripts/modules/reports.js - report generation and CSV export.
+// scripts/modules/reports.js - report generation and the locked Excel export.
 //
 // Extracted from portal.js. Everything it needs is imported, so it has no
 // hidden dependency on portal.js internals.
 //
-// The CSV export is generated server-side (api/reports/export.php) so the
-// browser never has to build a file; this module only triggers the download.
+// The Excel export is generated server-side (api/reports/export.php, a
+// protected .xlsx) so the browser never builds a file; this only triggers it.
 
 import { api, showToast, confirmModal, escapeHtml } from '../portal-context.js?v=6';
 
@@ -92,7 +92,7 @@ export async function renderReport() {
   }
 }
 
-/** Download the current report as CSV, after confirmation. */
+/** Download the current report as a locked Excel workbook, after confirmation. */
 export async function exportReportCsv() {
   const from = document.getElementById('report-from')?.value || '';
   const to = document.getElementById('report-to')?.value || '';
@@ -103,8 +103,8 @@ export async function exportReportCsv() {
 
   const confirmed = await confirmModal({
     title: 'Export this report?',
-    message: 'A CSV file for ' + from + ' to ' + to + ' will be downloaded.',
-    confirmLabel: 'Download',
+    message: 'A locked Excel workbook (.xlsx) for ' + from + ' to ' + to + ' will be downloaded.',
+    confirmLabel: 'Download Excel',
   });
   if (!confirmed) return;
 
@@ -118,7 +118,7 @@ export async function exportReportCsv() {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  showToast('Your CSV download has started.');
+  showToast('Your Excel download has started.');
 }
 
 /** Wire the reports panel buttons. Called once from portal.js. */

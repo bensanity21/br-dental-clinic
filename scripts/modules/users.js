@@ -5,51 +5,24 @@
 
 import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=6';
 import { confirmModal } from '../portal-context.js?v=6';
+import { createPager } from '../pagination.js?v=1';
 import { nameError, phoneError, emailError, dobCheck, isoToMdy, bindDigitsOnly, bindDobMask } from '../account-validation.js?v=2';
 
 const ROLE_LABELS = { 'super-admin': 'Super Admin', secretary: 'Secretary', patient: 'Patient' };
-let archivePage = 1;
 let archiveRequest = 0;
-let usersPage = 1;
-const USERS_PAGE_SIZE = 50;
+const usersPager = createPager({
+  bottom: 'admin-users-bottom-pagination', top: 'admin-users-top-pagination',
+  noun: 'accounts', label: 'Account pages', onChange: () => renderAdminUsers(),
+});
+const archivePager = createPager({
+  bottom: 'archive-bottom-pagination', top: 'archive-top-pagination',
+  noun: 'archived records', nounSingular: 'archived record', label: 'Archive pages', onChange: () => renderArchives(),
+});
+// Each archive category (record type) remembers its own page.
+const archivePageByType = new Map();
+let archiveType = null;
 
-function archivePagination(page, pages) {
-  if (pages <= 1) return '';
-  const numbers = [...new Set([1, pages, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pages))].sort((a, b) => a - b);
-  let previous = 0;
-  const links = numbers.map((n) => {
-    const gap = n - previous > 1 ? '<span class="pagination-ellipsis" aria-hidden="true">…</span>' : '';
-    previous = n;
-    return gap + '<button type="button" class="pagination-page' + (n === page ? ' is-active' : '') + '" data-archive-page="' + n + '"' + (n === page ? ' aria-current="page"' : '') + '>' + n + '</button>';
-  }).join('');
-  return '<button type="button" class="pagination-page" data-archive-page="' + Math.max(1, page - 1) + '" aria-label="Previous page"' + (page <= 1 ? ' disabled' : '') + '>‹</button>' + links + '<button type="button" class="pagination-page" data-archive-page="' + Math.min(pages, page + 1) + '" aria-label="Next page"' + (page >= pages ? ' disabled' : '') + '>›</button>';
-}
 
-function usersPaginationMarkup(page, pages, total) {
-  if (pages <= 1) {
-    return total ? '<span class="pagination-count">' + total + ' accounts</span>' : '';
-  }
-  const numbers = [...new Set([1, pages, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pages))].sort((a, b) => a - b);
-  let previous = 0;
-  const links = numbers.map((n) => {
-    const gap = n - previous > 1 ? '<span class="pagination-ellipsis" aria-hidden="true">…</span>' : '';
-    previous = n;
-    return gap + '<button type="button" class="pagination-page' + (n === page ? ' is-active' : '') + '" data-users-page="' + n + '"' + (n === page ? ' aria-current="page"' : '') + '>' + n + '</button>';
-  }).join('');
-  return '<button type="button" class="pagination-page" data-users-page="' + Math.max(1, page - 1) + '" aria-label="Previous page"' + (page <= 1 ? ' disabled' : '') + '>‹</button>' +
-    links +
-    '<button type="button" class="pagination-page" data-users-page="' + Math.min(pages, page + 1) + '" aria-label="Next page"' + (page >= pages ? ' disabled' : '') + '>›</button>' +
-    '<span class="pagination-count">' + total + ' accounts</span>';
-}
-
-function paintUsersPagination(pagination) {
-  const nav = document.getElementById('admin-users-pagination');
-  if (!nav) return;
-  const page = Number(pagination?.page) || 1;
-  const pages = Number(pagination?.total_pages) || 1;
-  const total = Number(pagination?.total) || 0;
-  nav.innerHTML = usersPaginationMarkup(page, pages, total);
-}
 
 // ---------------------------------------------------------------- users list
 
@@ -57,31 +30,36 @@ function paintUsersPagination(pagination) {
 export async function renderAdminUsers() {
   const tbody = document.getElementById('admin-users-body');
   if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="6">Loading users…</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="7">Loading users…</td></tr>';
 
-  const res = await api.get('users/list.php?page=' + usersPage + '&limit=' + USERS_PAGE_SIZE);
+  const params = new URLSearchParams(usersPager.params());
+  const q = document.getElementById('admin-users-search')?.value.trim() || '';
+  const from = document.getElementById('admin-users-date-from')?.value || '';
+  const to = document.getElementById('admin-users-date-to')?.value || '';
+  if (q) params.set('q', q);
+  if (from) params.set('date_from', from);
+  if (to) params.set('date_to', to);
+  const res = await api.get('users/list.php?' + params.toString());
   const pagination = res.meta?.pagination || res.pagination || null;
   if (!res.success) {
-    tbody.innerHTML = '<tr><td colspan="6">Could not load users.</td></tr>';
-    paintUsersPagination(pagination);
+    tbody.innerHTML = '<tr><td colspan="7">Could not load users.</td></tr>';
+    usersPager.update(null);
     showToast(res.message || 'Failed to load users.', 'error');
     return;
   }
 
   const users = res.data || [];
+  if (usersPager.update(pagination, users.length)) return;
   if (!users.length) {
-    const totalPages = Number(pagination?.total_pages) || 1;
-    if (usersPage > totalPages && totalPages >= 1) {
-      usersPage = totalPages;
-      return renderAdminUsers();
-    }
-    tbody.innerHTML = '<tr><td colspan="6">No accounts yet.</td></tr>';
-    paintUsersPagination(pagination);
+    const filtered = ['admin-users-search', 'admin-users-date-from', 'admin-users-date-to'].some((id) => document.getElementById(id)?.value);
+    tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">' + (filtered ? 'No accounts match these filters.' : 'No accounts yet.') + '</td></tr>';
     return;
   }
 
   usersById = new Map(users.map((u) => [Number(u.id), u]));
-  tbody.innerHTML = users.map((u) => '<tr>' +
+  const rowBase = usersPager.offset();
+  tbody.innerHTML = users.map((u, index) => '<tr>' +
+    '<td class="row-num">' + (rowBase + index + 1) + '</td>' +
     '<td>' + escapeHtml(u.full_name) + '</td>' +
     '<td>' + escapeHtml(u.email) + '</td>' +
     '<td>' + escapeHtml(ROLE_LABELS[u.role] || u.role) + '</td>' +
@@ -92,8 +70,6 @@ export async function renderAdminUsers() {
       (u.is_self ? '' : '<button type="button" class="action-link action-link--red" data-user-delete="' + Number(u.id) + '" aria-label="Delete ' + escapeHtml(u.full_name) + '">Delete</button>') +
     '</div></td>' +
     '</tr>').join('');
-
-  paintUsersPagination(pagination);
 }
 
 // ------------------------------------------------------- edit / delete
@@ -271,44 +247,54 @@ export async function renderArchives() {
   const tbody = document.getElementById('admin-archives-tbody');
   if (!tbody) return;
   const requestId = ++archiveRequest;
+  const table = document.getElementById('archive-type-filter')?.value || '';
+  if (archiveType !== null && archiveType !== table) {
+    archivePageByType.set(archiveType, archivePager.page);
+    archivePager.setPage(archivePageByType.get(table) || 1);
+  }
+  archiveType = table;
   const params = new URLSearchParams({
-    page: String(archivePage), limit: '25',
+    ...archivePager.params(),
     q: document.getElementById('archive-search')?.value.trim() || '',
-    table: document.getElementById('archive-type-filter')?.value || '',
+    table,
     date_from: document.getElementById('archive-date-from')?.value || '',
     date_to: document.getElementById('archive-date-to')?.value || '',
   });
   const res = await api.get('archives/list.php?' + params.toString());
   if (requestId !== archiveRequest) return;
-  if (!res.success) { showToast(res.message || 'Failed to load archive.', 'error'); return; }
+  if (!res.success) { showToast(res.message || 'Failed to load archive.', 'error'); archivePager.update(null); return; }
 
   const entries = res.data || [];
-  const pagination = document.getElementById('archive-pagination');
-  const info = res.meta?.pagination;
-  if (info) {
-    archivePage = info.page;
-    if (pagination) pagination.innerHTML = archivePagination(info.page, info.total_pages) + '<span class="pagination-count">' + info.total + ' records</span>';
-  } else if (pagination) pagination.innerHTML = '';
+  if (archivePager.update(res.meta?.pagination, entries.length)) return;
   if (!entries.length) {
-    tbody.innerHTML = '<tr><td colspan="4" class="empty-cell">The archive is empty.</td></tr>';
+    const filtered = ['archive-search', 'archive-type-filter', 'archive-date-from', 'archive-date-to'].some((id) => document.getElementById(id)?.value);
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">' + (filtered ? 'No archived records match these filters.' : 'The archive is empty.') + '</td></tr>';
     return;
   }
 
-  tbody.innerHTML = entries.map((entry) => {
+  const rowBase = archivePager.offset();
+  tbody.innerHTML = entries.map((entry, index) => {
     const record = entry.record_data || {};
     let summary;
     if (entry.original_table === 'appointments') {
-      summary = [record.appointment_date, record.time_slot, 'Patient ID ' + (record.patient_code || record.patient_id || ''), record.status].filter(Boolean).join(' · ');
+      summary = [record.appointment_date, record.time_slot, record.status].filter(Boolean).join(' · ');
     } else if (entry.original_table === 'users') {
-      summary = [record.full_name, record.email].filter(Boolean).join(' · ');
+      summary = record.email || '';
     } else if (entry.original_table === 'services') {
-      summary = record.service_name || '';
+      summary = '';
+    } else if (entry.original_table === 'dentists' || entry.original_table === 'dental_records') {
+      summary = '';
     } else {
       summary = record.full_name || record.treatment_procedure || ('Record ID ' + entry.record_id);
     }
+    const patientName = record.patient_name || (entry.original_table === 'users' ? record.full_name : '') || '—';
+    const dentistName = record.dentist_name || (entry.original_table === 'dentists' ? record.full_name : '') || '—';
+    const serviceName = record.service_name || record.treatment_procedure || record.service_name_snapshot || '—';
     return '<tr>' +
+      '<td class="row-num">' + (rowBase + index + 1) + '</td>' +
       '<td>' + escapeHtml(String(entry.original_table || '').replaceAll('_', ' ')) + '</td>' +
-      '<td>' + escapeHtml(summary) + '</td>' +
+      '<td><strong>Patient: ' + escapeHtml(patientName) + '</strong><div class="text-sub">Selected dentist: ' + escapeHtml(dentistName) + ' · Service performed: ' + escapeHtml(serviceName) + '</div>' +
+        (summary ? '<div class="text-sub">' + escapeHtml(summary) + '</div>' : '') + '</td>' +
       '<td>' + escapeHtml(entry.deleted_at || '') + '</td>' +
       '<td><div class="action-links"><button type="button" class="action-link action-link--green" data-archive-restore="' + Number(entry.id) + '">Restore</button>' +
       (entry.restore_only ? '' : '<button type="button" class="action-link action-link--red" data-archive-purge="' + Number(entry.id) + '">Delete permanently</button>') + '</div></td>' +
@@ -335,14 +321,10 @@ export function initUsers({ onRestored } = {}) {
     if (deleteButton) confirmDeleteUser(deleteButton.dataset.userDelete);
   });
 
-  document.getElementById('admin-users-pagination')?.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-users-page]');
-    if (!button || button.disabled) return;
-    const next = Number(button.getAttribute('data-users-page')) || 1;
-    if (next === usersPage) return;
-    usersPage = next;
-    renderAdminUsers();
-  });
+  let usersFilterTimer;
+  const applyUsersFilters = () => { clearTimeout(usersFilterTimer); usersPager.reset(); usersFilterTimer = setTimeout(renderAdminUsers, 180); };
+  document.getElementById('admin-users-search')?.addEventListener('input', applyUsersFilters);
+  ['admin-users-date-from', 'admin-users-date-to'].forEach((id) => document.getElementById(id)?.addEventListener('change', applyUsersFilters));
 
   const archiveBody = document.getElementById('admin-archives-tbody');
   const search = document.getElementById('archive-search');
@@ -350,14 +332,11 @@ export function initUsers({ onRestored } = {}) {
   const from = document.getElementById('archive-date-from');
   const to = document.getElementById('archive-date-to');
   let filterTimer;
-  const applyFilters = () => { clearTimeout(filterTimer); archivePage = 1; filterTimer = setTimeout(renderArchives, 180); };
-  [search, type, from, to].forEach((control) => control?.addEventListener(control === search ? 'input' : 'change', applyFilters));
-  document.getElementById('archive-pagination')?.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-archive-page]');
-    if (!button || button.disabled) return;
-    archivePage = Number(button.dataset.archivePage) || 1;
-    renderArchives();
-  });
+  // Search and dates start again at page 1 in every category; switching the
+  // record type (category) returns to the page that category was on.
+  const applyFilters = () => { clearTimeout(filterTimer); archivePager.reset(); archivePageByType.clear(); filterTimer = setTimeout(renderArchives, 180); };
+  [search, from, to].forEach((control) => control?.addEventListener(control === search ? 'input' : 'change', applyFilters));
+  type?.addEventListener('change', () => { clearTimeout(filterTimer); renderArchives(); });
   if (!archiveBody) return;
 
   archiveBody.addEventListener('click', async (event) => {

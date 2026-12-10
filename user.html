@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
-  <link rel="stylesheet" href="style.css?v=82">
+  <link rel="stylesheet" href="style.css?v=86">
 </head>
 <body>
   <a class="skip-link" href="#views-viewport">Skip to main content</a>
@@ -571,17 +571,26 @@
               <p>Gentle and thorough dental care for you and your family.</p>
             </div>
           </div>
-          <dl class="portal-footer__info">
-            <div><dt>Address</dt><dd data-clinic="address">73 Nyugan Road, Paliparan 1, Dasmariñas City, Cavite</dd></div>
-            <div><dt>Phone</dt><dd><a data-clinic="phone-link" href="tel:09066636112">09066636112</a></dd></div>
-            <div><dt>Hours</dt><dd><span data-clinic="hours-days">Monday to Saturday</span>, <span data-clinic="hours">8:00 AM - 5:00 PM</span></dd></div>
-          </dl>
-          <div class="portal-footer__links">
-            <a class="btn btn-soft btn-sm" data-clinic="map-link" href="https://www.google.com/maps?q=73+Nyugan+Road,+Paliparan+1,+Dasmarinas+City,+Cavite" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
-            <button type="button" class="portal-footer__link" data-navigate="patient-about">About us</button>
-            <button type="button" class="portal-footer__link" data-navigate="patient-contact">Contact</button>
-            <a class="portal-footer__link" href="privacy">Privacy</a>
+          <nav class="portal-footer__col" aria-labelledby="portal-footer-links">
+            <h3 id="portal-footer-links" class="portal-footer__heading">Pages</h3>
+            <ul class="portal-footer__list">
+              <li><button type="button" class="portal-footer__link" data-navigate="patient-about">About us</button></li>
+              <li><button type="button" class="portal-footer__link" data-navigate="patient-contact">Contact</button></li>
+            </ul>
+          </nav>
+          <div class="portal-footer__col">
+            <h3 class="portal-footer__heading">Contact</h3>
+            <dl class="portal-footer__info">
+              <div><dt>Address</dt><dd data-clinic="address">73 Nyugan Road, Paliparan 1, Dasmariñas City, Cavite</dd></div>
+              <div><dt>Phone</dt><dd><a data-clinic="phone-link" href="tel:09066636112">09066636112</a></dd></div>
+              <div><dt>Hours</dt><dd><span data-clinic="hours-days">Monday to Saturday</span>, <span data-clinic="hours">8:00 AM - 5:00 PM</span></dd></div>
+            </dl>
+            <a class="btn btn-soft btn-sm portal-footer__map" data-clinic="map-link" href="https://www.google.com/maps?q=73+Nyugan+Road,+Paliparan+1,+Dasmarinas+City,+Cavite" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
           </div>
+        </div>
+        <div class="portal-footer__bottom">
+          <p>&copy; <span data-year>2026</span> <span data-clinic="name">BR Dental Clinic</span>. All rights reserved.</p>
+          <a class="portal-footer__link" href="privacy">Privacy</a>
         </div>
       </footer>
     </div>
@@ -602,6 +611,6 @@
   <script type="module" src="scripts/modal.js?v=13"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
   <script type="module" src="scripts/form-drafts.js?v=1"></script>
-  <script type="module" src="scripts/portal.js?v=108"></script>
+  <script type="module" src="scripts/portal.js?v=112"></script>
 </body>
 </html>

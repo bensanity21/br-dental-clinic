@@ -2,9 +2,9 @@
 // Loads clinic details, services and dentists from the public API so the
 // marketing pages never hardcode information that lives in the database.
 
-import { api } from './api.js?v=13';
+import { api } from './api.js?v=14';
 import { escapeHtml } from './escape.js';
-import { readPendingBookingForFlow } from './booking-intent.js?v=3';
+import { readPendingBookingForFlow } from './booking-intent.js?v=4';
 
 /** Escape a value before putting it in HTML (shared helper; public-site alias). */
 export const esc = escapeHtml;
@@ -146,13 +146,23 @@ export function initBookingLinks() {
   document.querySelectorAll('[data-booking-link]').forEach((link) => {
     link.addEventListener('click', async (event) => {
       event.preventDefault();
+      // A link may carry a chosen date/dentist/service (e.g. the dentists page
+      // date picker); keep only those keys and pass them on to the booking form.
+      const chosen = new URLSearchParams();
+      const linkParams = new URL(link.getAttribute('href') || './book', document.baseURI).searchParams;
+      ['date', 'dentist', 'service'].forEach((key) => {
+        const value = linkParams.get(key);
+        if (value && /^[0-9-]{1,10}$/.test(value)) chosen.set(key, value);
+      });
+      const chosenQuery = chosen.toString();
       try {
         const response = await fetch(new URL('./api/auth/me.php', document.baseURI).href, { credentials: 'include', cache: 'no-store' });
         const body = response.ok ? await response.json() : null;
         const role = body?.data?.user?.role;
         if (role === 'patient') {
-          const completeBooking = await readPendingBookingForFlow() ? '&complete_booking=1' : '';
-          window.location.assign(new URL('./patient?view=book' + completeBooking, document.baseURI).href);
+          // A fresh choice from the link wins over an older saved guest choice.
+          const completeBooking = !chosenQuery && await readPendingBookingForFlow() ? '&complete_booking=1' : '';
+          window.location.assign(new URL('./patient?view=book' + completeBooking + (chosenQuery ? '&' + chosenQuery : ''), document.baseURI).href);
           return;
         }
         if (role === 'super-admin') {
@@ -160,7 +170,7 @@ export function initBookingLinks() {
           return;
         }
       } catch { /* Continue to the sign-in flow when the session cannot be checked. */ }
-      window.location.assign(new URL('./book', document.baseURI).href);
+      window.location.assign(new URL('./book' + (chosenQuery ? '?' + chosenQuery : ''), document.baseURI).href);
     });
   });
 }

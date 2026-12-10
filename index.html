@@ -19,7 +19,7 @@
   <meta property="og:image" content="https://YOUR-DOMAIN.example/icon-512.png">
   <meta property="og:locale" content="en_PH">
   <meta name="twitter:card" content="summary">
-  <link rel="stylesheet" href="style.css?v=67">
+  <link rel="stylesheet" href="style.css?v=74">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -51,11 +51,10 @@
 
   <main id="main">
     <!-- HERO -->
-    <section class="site-hero">
-      <div class="site-hero-inner">
-        <div>
-          <p class="site-eyebrow">Dasmari&ntilde;as City, Cavite</p>
-          <h1>Gentle dental care for the whole family</h1>
+    <section class="site-hero home-hero" aria-labelledby="home-hero-title">
+      <div class="home-hero-inner">
+        <div class="home-hero-copy">
+          <h1 id="home-hero-title">Dasmari&ntilde;as, Cavite &ndash; Gentle Dental Care for the Whole Family</h1>
           <p class="site-hero-lead">
             <span data-clinic="name">BR Dental Clinic</span> offers cleaning, fillings,
             extractions, dentures, crowns and orthodontic treatment in
@@ -63,144 +62,124 @@
             Book online and keep track of every visit from your own account.
           </p>
           <div class="site-hero-actions">
-            <a class="btn btn-primary" href="book" data-booking-link>Book an appointment</a>
-            <a class="btn btn-outline" href="services">View services</a>
+            <a class="btn btn-primary btn-book btn-lg" href="book" data-booking-link>
+              <svg class="btn-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"></rect><path d="M8 2.5v4M16 2.5v4M3 10h18"></path></svg>
+              Book an Appointment
+            </a>
+            <a class="btn btn-outline btn-lg" href="services">View Services</a>
           </div>
           <p class="site-hero-note">
             Already a patient? <a href="login">Sign in to your account</a>
           </p>
         </div>
 
-        <aside class="site-hero-card" aria-labelledby="hero-card-title">
-          <h2 id="hero-card-title">Clinic hours</h2>
-          <ul class="site-hero-list">
-            <li>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
-              <span><strong data-clinic="hours-days">Monday to Saturday</strong><br><span data-clinic="hours">8:00 AM - 5:00 PM</span></span>
-            </li>
-            <li>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 16.9v2a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 1.1 3.2 2 2 0 0 1 3.1 1h2a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.6a2 2 0 0 1-.5 2.1L6.1 8.5a16 16 0 0 0 6 6l1.1-1.1a2 2 0 0 1 2.1-.5c.8.3 1.7.5 2.6.6a2 2 0 0 1 1.7 2z"></path></svg>
-              <span><strong>Call us</strong><br><a data-clinic="phone-link" href="tel:09066636112">09066636112</a></span>
-            </li>
-            <li>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 6-9 12-9 12s-9-6-9-12a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-              <span><strong>Visit us</strong><br><span data-clinic="address">73 Nyugan Road, Paliparan 1, Dasmari&ntilde;as City, Cavite</span></span>
-            </li>
+        <aside class="hours-card" aria-labelledby="hero-hours-title">
+          <div class="hours-card-head">
+            <span class="hours-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
+            <h2 id="hero-hours-title">Clinic Hours</h2>
+          </div>
+          <ul class="hours-list" data-clinic-hours>
+            <li class="hours-row"><span class="hours-day">Monday</span><span class="hours-time">8:00 AM - 5:00 PM</span></li>
+            <li class="hours-row"><span class="hours-day">Tuesday</span><span class="hours-time">8:00 AM - 5:00 PM</span></li>
+            <li class="hours-row"><span class="hours-day">Wednesday</span><span class="hours-time">8:00 AM - 5:00 PM</span></li>
+            <li class="hours-row"><span class="hours-day">Thursday</span><span class="hours-time">8:00 AM - 5:00 PM</span></li>
+            <li class="hours-row"><span class="hours-day">Friday</span><span class="hours-time">8:00 AM - 5:00 PM</span></li>
+            <li class="hours-row"><span class="hours-day">Saturday</span><span class="hours-time">8:00 AM - 5:00 PM</span></li>
+            <li class="hours-row is-closed"><span class="hours-day">Sunday</span><span class="hours-time">Closed</span></li>
           </ul>
+          <p class="hours-card-foot">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16.9v2a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 1.1 3.2 2 2 0 0 1 3.1 1h2a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.6a2 2 0 0 1-.5 2.1L6.1 8.5a16 16 0 0 0 6 6l1.1-1.1a2 2 0 0 1 2.1-.5c.8.3 1.7.5 2.6.6a2 2 0 0 1 1.7 2z"></path></svg>
+            <span>Call us: <a data-clinic="phone-link" href="tel:09066636112">09066636112</a></span>
+          </p>
         </aside>
-        <ul class="site-hero-highlights" aria-label="Online booking benefits">
-          <li><span class="site-highlight-mark" aria-hidden="true">âœ“</span><span><strong>See prices upfront</strong><small>Browse treatments and pricing online</small></span></li>
-          <li><span class="site-highlight-mark" aria-hidden="true">âœ“</span><span><strong>Choose an available time</strong><small>Check appointment slots before booking</small></span></li>
-          <li><span class="site-highlight-mark" aria-hidden="true">âœ“</span><span><strong>Keep visits together</strong><small>Review appointments and treatment history</small></span></li>
+        <ul class="home-hero-points" aria-label="Online booking benefits">
+          <li><strong>See prices upfront</strong><span>Browse treatments and pricing online</span></li>
+          <li><strong>Choose an available time</strong><span>Check appointment slots before booking</span></li>
+          <li><strong>Keep visits together</strong><span>Review appointments and treatment history</span></li>
         </ul>
       </div>
     </section>
 
-    <!-- WHY -->
-    <section class="site-section" aria-labelledby="why-title">
-      <div class="site-section-head">
-        <h2 id="why-title">Why patients choose us</h2>
-        <p>A small clinic with one focus: careful, unhurried dental care and records you can actually keep track of.</p>
-      </div>
-      <div class="site-grid site-grid--3">
-        <article class="site-card">
-          <div class="site-card-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M8 2v4M16 2v4M3 10h18"></path></svg>
-          </div>
-          <h3>Book online anytime</h3>
-          <p>Choose your service, dentist, date and time slot. You only see times that are actually free.</p>
-        </article>
-        <article class="site-card">
-          <div class="site-card-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-          </div>
-          <h3>Your records, kept private</h3>
-          <p>Personal and clinical details are encrypted. Only you and your dentist can open your record.</p>
-        </article>
-        <article class="site-card">
-          <div class="site-card-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"></path></svg>
-          </div>
-          <h3>One dentist you know</h3>
-          <p>Check your dentist's working days before you book, so you always get the person you expect.</p>
-        </article>
-      </div>
-    </section>
-
-    <!-- SERVICES PREVIEW -->
-    <div class="site-section--tint">
-      <section class="site-section" aria-labelledby="services-title">
-        <div class="site-section-head">
+    <!-- SERVICES -->
+    <section class="home-band home-band--services" aria-labelledby="services-title">
+      <div class="home-container">
+        <div class="home-section-head">
           <h2 id="services-title">Our treatments</h2>
           <p>Nine treatments available at the clinic, with prices shown upfront.</p>
         </div>
-        <div class="site-grid site-grid--3" id="home-services">
-          <p class="text-sub">Loading servicesâ€¦</p>
+        <div class="home-services-grid" id="home-services">
+          <p class="text-sub">Loading services&hellip;</p>
         </div>
-        <p class="text-center mt-xl">
-          <a class="btn btn-outline" href="services">See all services and prices</a>
+        <p class="home-section-more">
+          <a class="btn btn-outline btn-lg" href="services">See all services and prices</a>
         </p>
-      </section>
-    </div>
-
-    <!-- HOURS + CONTACT -->
-    <section class="site-section" aria-labelledby="visit-title">
-      <div class="site-section-head">
-        <h2 id="visit-title">Visit the clinic</h2>
-        <p>Walk-ins are welcome, but booking ahead saves you a wait.</p>
       </div>
-      <div class="site-grid site-grid--2">
-        <article class="site-card">
-          <h3>Clinic details</h3>
-          <ul class="site-info-list mt-md">
-            <li>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 6-9 12-9 12s-9-6-9-12a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-              <span>
-                <span class="site-info-label">Address</span>
-                <span class="site-info-value" data-clinic="address">73 Nyugan Road, Paliparan 1, Dasmari&ntilde;as City, Cavite</span>
-              </span>
-            </li>
-            <li>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 16.9v2a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 1.1 3.2 2 2 0 0 1 3.1 1h2a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.6a2 2 0 0 1-.5 2.1L6.1 8.5a16 16 0 0 0 6 6l1.1-1.1a2 2 0 0 1 2.1-.5c.8.3 1.7.5 2.6.6a2 2 0 0 1 1.7 2z"></path></svg>
-              <span>
-                <span class="site-info-label">Phone</span>
-                <span class="site-info-value"><a data-clinic="phone-link" href="tel:09066636112">09066636112</a></span>
-              </span>
-            </li>
-            <li>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
-              <span>
-                <span class="site-info-label">Opening hours</span>
-                <span class="site-info-value"><span data-clinic="hours-days">Monday to Saturday</span>, <span data-clinic="hours">8:00 AM - 5:00 PM</span></span>
-              </span>
-            </li>
-          </ul>
-        </article>
-        <div class="site-map">
-          <iframe
-            data-clinic="map-embed"
-            title="Map showing the location of BR Dental Clinic"
-            src="https://www.google.com/maps?q=73+Nyugan+Road,+Paliparan+1,+Dasmarinas+City,+Cavite&output=embed"
-            loading="lazy"
-            referrerpolicy="no-referrer-when-downgrade"
-            allowfullscreen></iframe>
+    </section>
+
+    <!-- VISIT THE CLINIC -->
+    <section class="home-band" aria-labelledby="visit-title">
+      <div class="home-container">
+        <div class="home-section-head">
+          <h2 id="visit-title">Visit the clinic</h2>
+          <p>Walk-ins are welcome, but booking ahead saves you a wait.</p>
+        </div>
+        <div class="home-visit">
+          <article class="home-visit-details">
+            <h3>Clinic details</h3>
+            <ul class="site-info-list">
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 6-9 12-9 12s-9-6-9-12a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                <span>
+                  <span class="site-info-label">Address</span>
+                  <span class="site-info-value" data-clinic="address">73 Nyugan Road, Paliparan 1, Dasmari&ntilde;as City, Cavite</span>
+                </span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 16.9v2a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 1.1 3.2 2 2 0 0 1 3.1 1h2a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.6a2 2 0 0 1-.5 2.1L6.1 8.5a16 16 0 0 0 6 6l1.1-1.1a2 2 0 0 1 2.1-.5c.8.3 1.7.5 2.6.6a2 2 0 0 1 1.7 2z"></path></svg>
+                <span>
+                  <span class="site-info-label">Phone</span>
+                  <span class="site-info-value"><a data-clinic="phone-link" href="tel:09066636112">09066636112</a></span>
+                </span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+                <span>
+                  <span class="site-info-label">Opening hours</span>
+                  <span class="site-info-value"><span data-clinic="hours-days">Monday to Saturday</span>, <span data-clinic="hours">8:00 AM - 5:00 PM</span></span>
+                </span>
+              </li>
+            </ul>
+          </article>
+          <div class="site-map home-visit-map">
+            <iframe
+              data-clinic="map-embed"
+              title="Map showing the location of BR Dental Clinic"
+              src="https://www.google.com/maps?q=73+Nyugan+Road,+Paliparan+1,+Dasmarinas+City,+Cavite&output=embed"
+              loading="lazy"
+              referrerpolicy="no-referrer-when-downgrade"
+              allowfullscreen></iframe>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- CTA -->
-    <section class="site-cta" aria-labelledby="cta-title">
-      <h2 id="cta-title">Ready to book your visit?</h2>
-      <p>Create a free patient account and pick a time that works for you.</p>
-      <div class="site-cta-actions">
-        <a class="btn btn-primary" href="signup">Create an account</a>
-        <a class="btn btn-outline" href="login">Sign in</a>
+    <!-- READY TO BOOK -->
+    <section class="cta-band" aria-labelledby="cta-title">
+      <div class="home-container cta-band-inner">
+        <div>
+          <h2 id="cta-title">Ready to book your visit?</h2>
+          <p>Create a free patient account and pick a time that works for you.</p>
+        </div>
+        <a class="btn btn-book btn-book--light btn-lg" href="book" data-booking-link>
+          <svg class="btn-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"></rect><path d="M8 2.5v4M16 2.5v4M3 10h18"></path></svg>
+          Book Now
+        </a>
       </div>
     </section>
   </main>
   <footer class="site-footer" id="site-footer-slot"></footer>
 
-  <script type="module" src="scripts/layout.js?v=2"></script>
-  <script type="module" src="scripts/site-home.js?v=3"></script>
+  <script type="module" src="scripts/layout.js?v=3"></script>
+  <script type="module" src="scripts/site-home.js?v=4"></script>
 </body>
 </html>

@@ -57,7 +57,7 @@ export function mountSiteChrome() {
         </nav>
         <div class="site-nav-actions">
           <a class="btn btn-outline" href="./login">Sign in</a>
-          <a class="btn btn-primary" href="./book" data-booking-link>Book now</a>
+          <a class="btn btn-primary btn-book" href="./book" data-booking-link><svg class="btn-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"></rect><path d="M8 2.5v4M16 2.5v4M3 10h18"></path></svg>Book Now</a>
         </div>
       </div>
     </header>`;

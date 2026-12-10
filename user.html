@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
-  <link rel="stylesheet" href="style.css?v=67">
+  <link rel="stylesheet" href="style.css?v=74">
 </head>
 <body>
   <a class="skip-link" href="#views-viewport">Skip to main content</a>
@@ -164,24 +164,35 @@
 
         <!-- PATIENT: BOOK APPOINTMENT -->
         <section id="view-patient-book" class="page-view">
-          <div class="page-header">
-            <h1>Book an Appointment</h1>
-            <p>Submit a visit request with your preferred service and date.</p>
+          <div class="bk-shell bk-shell--portal" data-bk-root>
+          <div class="page-header bk-shell-head">
+            <div>
+              <h1>Book an Appointment</h1>
+              <p>Submit a visit request with your preferred service and date.</p>
+            </div>
+            <button type="button" class="bk-close" data-bk-close aria-label="Close booking">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+            </button>
           </div>
-          <div class="patient-booking-layout">
+          <div class="patient-booking-layout bk-layout">
             <div class="card patient-booking-form-card">
-              <form id="booking-form" novalidate>
-              <div class="booking-form-intro">
-                <p class="section-kicker">APPOINTMENT REQUEST</p>
-                <h2>Appointment details</h2>
-                <p class="text-sub">Choose a service, dentist, date, and time that work for you.</p>
-              </div>
+              <form id="booking-form" class="bk-form" data-booking-steps novalidate>
+              <ol class="bk-progress" aria-label="Booking steps">
+                <li><button type="button" data-bk-goto="0"><span class="bk-progress-num">1</span><span class="bk-progress-text">Service &amp; Dentist</span></button></li>
+                <li><button type="button" data-bk-goto="1"><span class="bk-progress-num">2</span><span class="bk-progress-text">Date &amp; Time</span></button></li>
+                <li><button type="button" data-bk-goto="2"><span class="bk-progress-num">3</span><span class="bk-progress-text">Your Details</span></button></li>
+                <li><button type="button" data-bk-goto="3"><span class="bk-progress-num">4</span><span class="bk-progress-text">Review &amp; Confirm</span></button></li>
+              </ol>
+
+              <section class="bk-step" data-step="0" aria-labelledby="pbk-step-1-title">
+              <h2 class="bk-step-title" id="pbk-step-1-title">Choose a service and dentist</h2>
               <div class="form-group">
                 <label for="book-service">Select Service <span class="req">*</span></label>
                 <select id="book-service" required>
                   <option value="">-- Choose a Service --</option>
                 </select>
                 <span class="field-error" id="book-service-error"></span>
+                <div class="bk-choice-grid" data-bk-choices="book-service"></div>
               </div>
 
               <div class="form-group">
@@ -189,25 +200,36 @@
                 <select id="book-dentist" required>
                   <option value="">-- Choose a Dentist --</option>
                 </select>
+                <span class="field-error" id="book-dentist-error"></span>
+                <div class="bk-choice-grid bk-choice-grid--people" data-bk-choices="book-dentist"></div>
               </div>
+              </section>
 
-              <div class="grid-2col">
+              <section class="bk-step" data-step="1" aria-labelledby="pbk-step-2-title" hidden>
+              <h2 class="bk-step-title" id="pbk-step-2-title">Pick a date and time</h2>
+              <div class="bk-datetime">
                 <div class="form-group">
                   <label for="book-date">Preferred Date <span class="req">*</span></label>
                   <input type="date" id="book-date" required>
+                  <div data-bk-calendar></div>
                   <span class="field-error" id="book-date-error"></span>
                 </div>
                 <div class="form-group">
                   <label for="book-time">Preferred Time Slot <span class="req">*</span></label>
+                  <p class="bk-date-chosen" data-bk-date-text aria-live="polite"></p>
 
                   <select id="book-time" required disabled>
                     <option value="">-- Choose date and dentist first --</option>
                   </select>
+                  <div class="bk-times" data-bk-times></div>
 
                   <span class="field-error" id="book-time-error"></span>
                 </div>
               </div>
+              </section>
 
+              <section class="bk-step" data-step="2" aria-labelledby="pbk-step-3-title" hidden>
+              <h2 class="bk-step-title" id="pbk-step-3-title">Your details</h2>
               <div class="form-group">
                 <label for="book-notes">Additional Notes / Symptoms (Optional)</label>
                 <textarea id="book-notes" rows="3" placeholder="Describe any dental pain or notes for the clinic..."></textarea>
@@ -244,12 +266,24 @@
                 </div>
                 <p class="field-hint">This is a preference only. Payment is recorded after clinic staff confirms receipt.</p>
               </div>
+              </section>
 
-              <button type="submit" class="btn btn-primary booking-submit">Submit Booking Request</button>
+              <section class="bk-step" data-step="3" aria-labelledby="pbk-step-4-title" hidden>
+              <h2 class="bk-step-title" id="pbk-step-4-title">Review and confirm</h2>
+              <p class="text-sub">Check your request before sending it to the clinic.</p>
+              <dl class="bk-review" data-bk-review></dl>
+              </section>
+
+              <div class="bk-nav">
+                <button type="button" class="btn btn-outline btn-lg" data-bk-back hidden>Back</button>
+                <button type="button" class="btn btn-primary btn-lg bk-next" data-bk-next>Next</button>
+                <button type="submit" class="btn btn-primary btn-book btn-lg booking-submit" hidden>Submit Booking Request</button>
+              </div>
               </form>
             </div>
-            <aside class="card booking-summary-card" aria-labelledby="booking-summary-heading">
-              <div class="booking-summary-sticky">
+            <aside class="card booking-summary-card bk-summary-wrap" aria-labelledby="booking-summary-heading">
+              <details class="booking-summary-sticky bk-summary-details" open>
+                <summary class="bk-summary-toggle"><span>Booking summary</span></summary>
                 <p class="section-kicker">YOUR VISIT</p>
                 <h2 id="booking-summary-heading">Booking Summary</h2>
                 <dl class="booking-summary-list">
@@ -265,8 +299,10 @@
                   <strong>What happens next?</strong>
                   <p>Your request will be sent to the clinic for confirmation. You can review or manage it from My Appointments.</p>
                 </div>
-              </div>
+              </details>
             </aside>
+          </div>
+          <div class="bk-success card" data-bk-success hidden tabindex="-1"></div>
           </div>
         </section>
 
@@ -506,6 +542,6 @@
   <script type="module" src="scripts/modal.js?v=13"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
   <script type="module" src="scripts/form-drafts.js?v=1"></script>
-  <script type="module" src="scripts/portal.js?v=100"></script>
+  <script type="module" src="scripts/portal.js?v=103"></script>
 </body>
 </html>

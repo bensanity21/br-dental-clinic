@@ -4,7 +4,7 @@
 // the server enforces that too, this is only for the message.
 
 import { bindPasswordToggles, clearFieldErrors, setAuthAlert, showFieldError } from './helpers.js';
-import { api } from './api.js?v=13';
+import { api } from './api.js?v=14';
 
 bindPasswordToggles();
 

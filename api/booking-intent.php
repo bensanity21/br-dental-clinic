@@ -28,7 +28,10 @@ if ($method === 'GET') {
 }
 
 if ($method === 'DELETE') {
-    requireRole(['patient']); // Also validates the authenticated session CSRF token.
+    // Patients: session + CSRF. Guests may clear their own session's choice
+    // (discarding a booking) under the same guard their save used.
+    if (!empty($_SESSION['user_id'])) requireRole(['patient']); // Also validates the authenticated session CSRF token.
+    else requireSameOriginJsonMutation();
     unset($_SESSION['pending_booking_intent_enc'], $_SESSION['pending_booking_intent_expires']);
     respondSuccess('Saved booking choice cleared.');
 }

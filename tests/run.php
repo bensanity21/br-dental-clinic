@@ -247,6 +247,57 @@ try {
         $t->eq(true, $r['success'] ?? null, 'patient can clear a saved booking choice with CSRF protection');
         $guestChoice->post('api/auth/logout.php');
 
+        // A guest who discards a booking clears the choice saved in their own session.
+        $discardingGuest = new TestClient('guest-discard');
+        $discardingGuest->post('api/booking-intent.php', $choice);
+        [$s, $r] = $discardingGuest->delete('api/booking-intent.php');
+        $t->eq(true, $r['success'] ?? null, 'guest can clear the booking choice saved in their own session');
+        [$s, $r] = $discardingGuest->get('api/booking-intent.php');
+        $t->eq(null, $r['data']['booking'] ?? null, 'cleared guest choice is gone');
+
+        // Booking calendar: which dates can be chosen, using the slot rules.
+        $calTz = new DateTimeZone('Asia/Manila');
+        $calToday = new DateTimeImmutable('today', $calTz);
+        $calClient = new TestClient('calendar');
+        [$s, $r] = $calClient->get('api/appointments/calendar.php?month=' . $calToday->format('Y-m'));
+        $calDates = $r['data']['dates'] ?? [];
+        $t->eq((int)$calToday->format('t'), count($calDates), 'calendar returns every day of the month');
+        $yesterday = $calToday->modify('-1 day');
+        if ($yesterday->format('Y-m') === $calToday->format('Y-m')) {
+            $t->eq(['available' => false, 'reason' => 'past'], $calDates[$yesterday->format('Y-m-d')] ?? null, 'calendar disables past dates');
+        }
+        $nextMonth = $calToday->modify('first day of next month');
+        [$s, $r] = $calClient->get('api/appointments/calendar.php?month=' . $nextMonth->format('Y-m'));
+        $nextDates = $r['data']['dates'] ?? [];
+        $sunday = $nextMonth->modify('sunday this week') < $nextMonth ? $nextMonth->modify('next sunday') : $nextMonth->modify('sunday this week');
+        $t->eq(false, $nextDates[$sunday->format('Y-m-d')]['available'] ?? null, 'calendar disables days the clinic is closed (Sunday)');
+        $calDentist = (int)testPdoFor(TEST_DB)->query("SELECT id FROM dentists ORDER BY id LIMIT 1")->fetchColumn();
+        $openDay = null;
+        foreach ($nextDates as $day => $info) { if ($info['available']) { $openDay = $day; break; } }
+        $t->ok($openDay !== null, 'calendar offers at least one open date next month');
+        if ($openDay !== null) {
+            [$s, $r] = $calClient->get('api/appointments/slots.php?date=' . $openDay . '&dentist_id=' . $calDentist);
+            $anyDentistFree = false;
+            foreach (testPdoFor(TEST_DB)->query('SELECT id FROM dentists')->fetchAll(PDO::FETCH_COLUMN) as $dId) {
+                [, $sr] = $calClient->get('api/appointments/slots.php?date=' . $openDay . '&dentist_id=' . (int)$dId);
+                foreach ($sr['data']['slots'] ?? [] as $slot) { if (!empty($slot['available'])) { $anyDentistFree = true; break 2; } }
+            }
+            $t->ok($anyDentistFree, 'an available calendar date really has a free time slot');
+        }
+        // A dentist day off makes that date unavailable for that dentist only.
+        if ($openDay !== null) {
+            testPdoFor(TEST_DB)->prepare('INSERT INTO dentist_days_off (dentist_id, off_date, reason) VALUES (?, ?, ?)')->execute([$calDentist, $openDay, 'Calendar test']);
+            [$s, $r] = $calClient->get('api/appointments/calendar.php?month=' . $nextMonth->format('Y-m') . '&dentist_id=' . $calDentist);
+            $t->eq(['available' => false, 'reason' => 'off'], $r['data']['dates'][$openDay] ?? null, 'calendar disables a dentist\'s day off for that dentist');
+            testPdoFor(TEST_DB)->prepare('DELETE FROM dentist_days_off WHERE dentist_id = ? AND off_date = ? AND reason = ?')->execute([$calDentist, $openDay, 'Calendar test']);
+        }
+        [$s] = $calClient->get('api/appointments/calendar.php?month=' . $calToday->modify('-2 months')->format('Y-m'));
+        $t->eq(400, $s, 'calendar refuses months in the past');
+        [$s] = $calClient->get('api/appointments/calendar.php?month=2026-13');
+        $t->eq(400, $s, 'calendar refuses an invalid month');
+        [$s] = $calClient->get('api/appointments/calendar.php?month=' . $calToday->format('Y-m') . '&dentist_id=999999');
+        $t->eq(404, $s, 'calendar refuses an unknown dentist');
+
         testClearRateLimits();
         $patient = new TestClient('patient');
         $patient->login('jane@test.com', 'TestPass123!');

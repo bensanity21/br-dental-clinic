@@ -115,10 +115,13 @@ export async function clearPendingBookingOnServer() {
       credentials: 'include', cache: 'no-store', headers: { Accept: 'application/json' },
     });
     const sessionBody = sessionResponse.ok ? await sessionResponse.json() : null;
-    if (!sessionBody?.success || !sessionBody?.data?.csrf_token) return false;
+    const csrfToken = sessionBody?.success ? String(sessionBody?.data?.csrf_token || '') : '';
+    // Signed-in patients send their CSRF token; guests clear their own
+    // session's choice with a same-origin JSON request, like the save.
     const response = await fetch(new URL('./api/booking-intent.php', document.baseURI), {
       method: 'DELETE', credentials: 'include', cache: 'no-store',
-      headers: { 'X-CSRF-Token': String(sessionBody.data.csrf_token) },
+      headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : { 'Content-Type': 'application/json' },
+      ...(csrfToken ? {} : { body: '{}' }),
     });
     return response.ok;
   } catch { return false; }

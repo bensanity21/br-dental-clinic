@@ -1,10 +1,10 @@
 /* style.css - stylesheet entry point for BR Dental Clinic.
  *
- * The sheet is split into five files that load in this exact order, because the
+ * The sheet is split into six files that load in this exact order, because the
  * cascade depends on it: tokens/utilities, then the auth screens, then the portal
  * shell and views, then the public marketing site, then the late refinements that
- * intentionally retune rules from the earlier files (that last file must stay
- * last).
+ * intentionally retune rules from the earlier files, then redesign.css (the
+ * public-site and booking redesign), which must stay last.
  *
  * @import is used deliberately instead of five <link> tags: the imported sheets
  * are fetched in parallel and applied as a single style sheet, so the browser has
@@ -16,3 +16,4 @@
 @import url("css/portal.css?v=17");
 @import url("css/public.css?v=9");
 @import url("css/refinements.css?v=20");
+@import url("css/redesign.css?v=7");

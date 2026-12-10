@@ -1,5 +1,6 @@
 // scripts/signup-page.js - Registration + post-signup "Check Your Email" flow
-import { bindPasswordToggles, clearFieldErrors, setAuthAlert, showFieldError, validateEmail } from "./helpers.js";
+import { bindPasswordToggles, clearFieldErrors, setAuthAlert, showFieldError } from "./helpers.js";
+import { nameError, phoneError, emailError, dobCheck, bindDigitsOnly, bindDobMask } from "./account-validation.js?v=2";
 import { api, redirectIfSignedIn } from "./api.js?v=13";
 import { showToast } from "./toast.js";
 
@@ -20,6 +21,38 @@ const checkPanel = document.getElementById('check-email-panel');
 const checkEmailEl = document.getElementById('check-email-address');
 const checkAlert = document.getElementById('check-email-alert');
 const resendBtn = document.getElementById('btn-resend-verification');
+
+// Field rules (shared with the server): masks stop bad characters while
+// typing or pasting, and each field is checked when the user leaves it.
+const FIELD_RULES = {
+  'signup-fullname': (v) => nameError(v, 'Full name', 100),
+  'signup-email': (v) => emailError(v),
+  'signup-phone': (v) => phoneError(v, 'Phone number'),
+  'signup-emergency-person': (v) => nameError(v, 'Emergency contact person', 150),
+  'signup-emergency-phone': (v) => phoneError(v, 'Emergency contact number'),
+  'signup-dob': (v) => dobCheck(v).error,
+};
+// Server field names -> input ids, for errors the server reports.
+const SERVER_FIELDS = {
+  full_name: 'signup-fullname', email: 'signup-email', phone_number: 'signup-phone',
+  emergency_contact: 'signup-emergency-person', emergency_contact_phone: 'signup-emergency-phone',
+  home_address: 'signup-address', date_of_birth: 'signup-dob', password: 'signup-password',
+  privacy_policy_accepted: 'signup-privacy-consent',
+};
+bindDigitsOnly(document.getElementById('signup-phone'), 11);
+bindDigitsOnly(document.getElementById('signup-emergency-phone'), 11);
+bindDobMask(document.getElementById('signup-dob'));
+Object.entries(FIELD_RULES).forEach(([id, rule]) => {
+  const input = document.getElementById(id);
+  const check = () => {
+    const message = input.value.trim() ? rule(input.value) : '';
+    showFieldError(id, message);
+    input.setAttribute('aria-invalid', message ? 'true' : 'false');
+  };
+  input?.addEventListener('blur', check);
+  // Once a field shows an error, re-check as the user fixes it.
+  input?.addEventListener('input', () => { if (input.getAttribute('aria-invalid') === 'true') check(); });
+});
 
 let pendingEmail = '';
 let cooldownTimer = null;
@@ -114,26 +147,14 @@ if (form) {
     const confirmPassword = document.getElementById("signup-confirm-password").value.trim();
 
     let valid = true;
-    const validPhone = (value) => /^\+?[0-9 ()\-\.]{7,20}$/.test(value)
-      && value.replace(/\D/g, '').length >= 7 && value.replace(/\D/g, '').length <= 15;
-    if (!fullname) { showFieldError("signup-fullname", "Full name is required."); valid = false; }
-    if (!validateEmail(email)) { showFieldError("signup-email", "Valid email address is required."); valid = false; }
-    if (!validPhone(phone)) { showFieldError("signup-phone", "Enter a valid phone number."); valid = false; }
-    if (emergencyContact.length < 2 || emergencyContact.length > 150 || /[\x00-\x1F\x7F]/.test(emergencyContact)) {
-      showFieldError("signup-emergency-person", "Enter an emergency contact name (2 to 150 characters)."); valid = false;
-    }
-    if (!validPhone(emergencyPhone)) { showFieldError("signup-emergency-phone", "Enter a valid emergency contact phone number."); valid = false; }
+    Object.entries(FIELD_RULES).forEach(([id, rule]) => {
+      const input = document.getElementById(id);
+      const message = rule(input?.value || '');
+      input?.setAttribute('aria-invalid', message ? 'true' : 'false');
+      if (message) { showFieldError(id, message); valid = false; }
+    });
     if (address.length < 5 || address.length > 255 || /[\x00-\x1F\x7F]/.test(address)) {
       showFieldError("signup-address", "Enter a complete address (5 to 255 characters)."); valid = false;
-    }
-    const today = new Date();
-    const todayText = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
-    const parsedDob = /^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth) ? new Date(dateOfBirth + 'T00:00:00') : null;
-    const normalizedDob = parsedDob && !Number.isNaN(parsedDob.getTime())
-      ? [parsedDob.getFullYear(), String(parsedDob.getMonth() + 1).padStart(2, '0'), String(parsedDob.getDate()).padStart(2, '0')].join('-')
-      : '';
-    if (!normalizedDob || normalizedDob !== dateOfBirth || dateOfBirth > todayText) {
-      showFieldError("signup-dob", "Enter a valid date of birth that is not in the future."); valid = false;
     }
     if (!privacyConsent?.checked) {
       showFieldError('signup-privacy-consent', 'You must agree to the Privacy Policy to create an account.');
@@ -168,7 +189,13 @@ if (form) {
         showCheckEmail(returnedEmail);
         showToast('Registration received. Check your inbox and Spam/Junk folder for next steps.');
       } else {
-        setAuthAlert(res.message || "Failed to create account.", "danger");
+        // Show each server-reported field error under its field.
+        const fields = res.data?.fields && typeof res.data.fields === 'object' ? res.data.fields : {};
+        Object.entries(fields).forEach(([field, message]) => {
+          const id = SERVER_FIELDS[field];
+          if (id) { showFieldError(id, String(message)); document.getElementById(id)?.setAttribute('aria-invalid', 'true'); }
+        });
+        setAuthAlert(Object.keys(fields).length ? 'Please fix the highlighted fields.' : (res.message || "Failed to create account."), "danger");
       }
     } catch (err) {
       console.error("Signup error:", err);

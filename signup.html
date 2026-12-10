@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://YOUR-DOMAIN.example/icon-512.png">
   <meta property="og:locale" content="en_PH">
   <meta name="twitter:card" content="summary">
-  <link rel="stylesheet" href="style.css?v=66">
+  <link rel="stylesheet" href="style.css?v=67">
 </head>
 <body>
   <a class="skip-link" href="#auth-screen">Skip to main content</a>
@@ -56,19 +56,19 @@
         <form id="signup-form" class="auth-form auth-form--signup" novalidate>
           <div class="form-group">
             <label for="signup-fullname">Full Name <span class="req">*</span></label>
-            <input type="text" id="signup-fullname" name="fullname" required placeholder="Enter your full name">
+            <input type="text" id="signup-fullname" name="fullname" autocomplete="name" maxlength="100" required placeholder="Enter your full name" aria-describedby="signup-fullname-error">
             <span class="field-error" id="signup-fullname-error"></span>
           </div>
 
           <div class="form-group">
             <label for="signup-email">Email Address <span class="req">*</span></label>
-            <input type="email" id="signup-email" name="email" autocomplete="email" required placeholder="name@example.com">
+            <input type="email" id="signup-email" name="email" autocomplete="email" required placeholder="name@gmail.com or name@yahoo.com" aria-describedby="signup-email-error">
             <span class="field-error" id="signup-email-error"></span>
           </div>
 
           <div class="form-group">
             <label for="signup-phone">Phone Number <span class="req">*</span></label>
-            <input type="tel" id="signup-phone" name="phone_number" autocomplete="tel" inputmode="tel" maxlength="20" required placeholder="e.g. 0917 123 4567" aria-describedby="signup-phone-error">
+            <input type="tel" id="signup-phone" name="phone_number" autocomplete="tel" inputmode="numeric" maxlength="11" required placeholder="e.g. 09171234567" aria-describedby="signup-phone-error">
             <span class="field-error" id="signup-phone-error"></span>
           </div>
 
@@ -79,8 +79,8 @@
           </div>
 
           <div class="form-group">
-            <label for="signup-emergency-phone">Emergency Contact Phone <span class="req">*</span></label>
-            <input type="tel" id="signup-emergency-phone" name="emergency_contact_phone" autocomplete="off" inputmode="tel" maxlength="20" required placeholder="e.g. 0917 123 4567" aria-describedby="signup-emergency-phone-error">
+            <label for="signup-emergency-phone">Emergency Contact Number <span class="req">*</span></label>
+            <input type="tel" id="signup-emergency-phone" name="emergency_contact_phone" autocomplete="off" inputmode="numeric" maxlength="11" required placeholder="e.g. 09171234567" aria-describedby="signup-emergency-phone-error">
             <span class="field-error" id="signup-emergency-phone-error"></span>
           </div>
 
@@ -92,7 +92,7 @@
 
           <div class="form-group">
             <label for="signup-dob">Date of Birth <span class="req">*</span></label>
-            <input type="date" id="signup-dob" name="date_of_birth" autocomplete="bday" required aria-describedby="signup-dob-error">
+            <input type="text" id="signup-dob" name="date_of_birth" autocomplete="bday" inputmode="numeric" maxlength="10" placeholder="MM/DD/YYYY" required aria-describedby="signup-dob-error">
             <span class="field-error" id="signup-dob-error"></span>
           </div>
 
@@ -167,6 +167,6 @@
   <script type="module" src="scripts/api.js?v=13"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
   <script type="module" src="scripts/form-drafts.js?v=1"></script>
-  <script type="module" src="scripts/signup-page.js?v=9"></script>
+  <script type="module" src="scripts/signup-page.js?v=11"></script>
 </body>
 </html>

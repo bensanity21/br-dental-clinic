@@ -706,51 +706,190 @@ try {
         // Self-registration always lands as patient.
         testClearRateLimits();
         $anon = new TestClient('anon');
-        [$s, $r] = $anon->post('api/signup.php', [
-            'fullName' => 'Long Password',
-            'email' => 'signup-long-' . bin2hex(random_bytes(4)) . '@test.local',
-            'password' => str_repeat("\xC3\xA9", 37),
-        ]);
+        $signupPayload = static function (array $overrides = []): array {
+            return array_merge([
+                'fullName' => 'Maria Dela Cruz-Santos',
+                'email' => 'signup-' . bin2hex(random_bytes(4)) . '@gmail.com',
+                'password' => 'TestPass123!',
+                'phone_number' => '09171234567',
+                'emergency_contact' => "Jose O'Brien Jr.",
+                'emergency_contact_phone' => '09181234567',
+                'home_address' => '12 Sample Road, Dasmarinas',
+                'date_of_birth' => '06/15/1990',
+                'privacy_policy_accepted' => true,
+            ], $overrides);
+        };
+        [$s, $r] = $anon->post('api/signup.php', $signupPayload(['password' => str_repeat("\xC3\xA9", 37)]));
         $t->eq(400, $s, 'public signup rejects a password over 72 characters');
         $t->ok(str_contains((string)($r['message'] ?? ''), '72 characters'), 'signup explains the character limit');
 
-        $consentEmail = 'consent-' . bin2hex(random_bytes(4)) . '@test.local';
-        [$s, $r] = $anon->post('api/signup.php', [
-            'fullName' => 'Consent Required',
-            'email' => $consentEmail,
-            'password' => 'TestPass123!',
-            'phone_number' => '+639171234567',
-            'emergency_contact' => 'Emergency Contact',
-            'emergency_contact_phone' => '+639181234567',
-            'home_address' => '12 Sample Road, Dasmarinas',
-            'date_of_birth' => '1990-06-15',
-            'privacy_policy_accepted' => false,
-        ]);
+        // Every sign-up rule is enforced by the server, reported per field.
+        $invalidSignups = [
+            ['full_name', ['fullName' => 'Juan 3rd'], 'full name with a number'],
+            ['full_name', ['fullName' => 'Juan@Cruz'], 'full name with a symbol'],
+            ['full_name', ['fullName' => "  - . '  "], 'full name made only of spaces and punctuation'],
+            ['emergency_contact', ['emergency_contact' => 'Ana #1'], 'emergency contact with special characters'],
+            ['phone_number', ['phone_number' => '0917123456'], 'phone number with 10 digits'],
+            ['phone_number', ['phone_number' => '091712345678'], 'phone number with 12 digits'],
+            ['phone_number', ['phone_number' => '0917-123-456'], 'phone number with symbols'],
+            ['phone_number', ['phone_number' => '+639171234567'], 'phone number in +63 form'],
+            ['emergency_contact_phone', ['emergency_contact_phone' => '0918abc4567'], 'emergency number with letters'],
+            ['email', ['email' => 'someone@outlook.com'], 'email on another domain'],
+            ['email', ['email' => 'someone@gmail.co'], 'incomplete gmail address'],
+            ['email', ['email' => '@gmail.com'], 'email without a name'],
+            ['email', ['email' => 'someone@yahoo.com.ph'], 'yahoo address with an extra suffix'],
+            ['date_of_birth', ['date_of_birth' => '1990-06-15'], 'date of birth in YYYY-MM-DD form'],
+            ['date_of_birth', ['date_of_birth' => '6/15/1990'], 'incomplete date of birth'],
+            ['date_of_birth', ['date_of_birth' => '06/15/19900'], 'too-long date of birth'],
+            ['date_of_birth', ['date_of_birth' => '02/30/2000'], 'date of birth that does not exist'],
+            ['date_of_birth', ['date_of_birth' => '12/31/' . ((int)date('Y') + 1)], 'date of birth in the future'],
+            ['date_of_birth', ['date_of_birth' => '01/01/' . ((int)date('Y') - 121)], 'age over 120'],
+        ];
+        foreach ($invalidSignups as [$field, $override, $label]) {
+            testClearRateLimits();
+            [$s, $r] = $anon->post('api/signup.php', $signupPayload($override));
+            $t->ok($s === 422 && isset($r['data']['fields'][$field]), 'signup rejects ' . $label . ' (error on ' . $field . ')');
+        }
+        testClearRateLimits();
+        [$s, $r] = $anon->post('api/signup.php', $signupPayload(['fullName' => 'Juan 3rd', 'phone_number' => '123', 'email' => 'x@hotmail.com']));
+        $t->ok(count($r['data']['fields'] ?? []) === 3, 'signup reports every invalid field at once');
+
+        testClearRateLimits();
+        $consentEmail = 'consent-' . bin2hex(random_bytes(4)) . '@gmail.com';
+        [$s, $r] = $anon->post('api/signup.php', $signupPayload(['email' => $consentEmail, 'privacy_policy_accepted' => false]));
         $t->eq(422, $s, 'signup refuses registration without privacy policy consent');
         $consentLookup = testPdoFor(TEST_DB)->prepare('SELECT id FROM users WHERE email = ?');
         $consentLookup->execute([$consentEmail]);
         $t->eq(false, $consentLookup->fetchColumn(), 'signup without consent creates no account');
 
-        $signupEmail = 'self' . time() . '@test.local';
-        [$s, $r] = $anon->post('api/signup.php', [
-            'fullName' => 'Self Signup',
+        testClearRateLimits();
+        $signupEmail = 'Self' . time() . '@GMAIL.com';
+        [$s, $r] = $anon->post('api/signup.php', $signupPayload([
+            'fullName' => 'Señora Peña-Ñuñez',
             'email'    => $signupEmail,
-            'password' => 'TestPass123!',
-            'phone_number' => '+639171234567',
-            'emergency_contact' => 'Emergency Contact',
-            'emergency_contact_phone' => '+639181234567',
-            'home_address' => '12 Sample Road, Dasmarinas',
-            'date_of_birth' => '1990-06-15',
-            'privacy_policy_accepted' => true,
             'role'     => 'super-admin', // ignored: the server hard-codes patient
-        ]);
-        $t->eq(true, $r['success'] ?? null, 'public signup succeeds');
-        $check = testPdoFor(TEST_DB)->prepare("SELECT role, privacy_policy_version, privacy_consent_at FROM users WHERE email = ?");
+        ]));
+        $t->eq(true, $r['success'] ?? null, 'public signup succeeds (accents, ñ, upper-case Gmail domain)');
+        $check = testPdoFor(TEST_DB)->prepare("SELECT id, role, privacy_policy_version, privacy_consent_at, patient_code FROM users WHERE email = ?");
         $check->execute([$signupEmail]);
         $created = $check->fetch(PDO::FETCH_ASSOC);
         $t->eq('patient', $created['role'] ?? null, 'public signup forces role=patient even when admin is requested');
         $t->eq('2026-12-01', $created['privacy_policy_version'] ?? null, 'signup records the accepted policy version');
         $t->ok(!empty($created['privacy_consent_at']), 'signup records a database consent timestamp');
+        $t->ok(!empty($created['patient_code']), 'signup assigns a patient ID');
+        [$s, $r] = $admin->get('api/users/patient-profile.php?id=' . (int)($created['id'] ?? 0));
+        $t->eq('1990-06-15', $r['data']['date_of_birth'] ?? null, 'MM/DD/YYYY date of birth is stored in the existing YYYY-MM-DD form');
+        $t->eq('09171234567', $r['data']['phone_number'] ?? null, 'phone number is stored and shown as entered');
+
+        // ---- Admin: edit accounts (Sign Up rules, changed fields only) ----
+        $editPdo = testPdoFor(TEST_DB);
+        $legacyEmail = 'legacy-' . bin2hex(random_bytes(3)) . '@test.local'; // predates the Gmail/Yahoo rule
+        [, $r] = $admin->post('api/users/create.php', ['full_name' => 'Legacy 2nd Patient', 'email' => $legacyEmail, 'password' => 'LegacyPatientPass1!', 'role' => 'patient']);
+        $legacyId = (int)($r['data']['user_id'] ?? 0);
+        testClearRateLimits();
+        [$s, $r] = (new TestClient('legacy-login'))->post('api/login.php', ['email' => $legacyEmail, 'password' => 'LegacyPatientPass1!']);
+        $t->eq(true, $r['success'] ?? null, 'an account that predates the new rules can still sign in');
+        [$s, $r] = $admin->patch('api/users/update.php', ['id' => $legacyId, 'full_name' => "Ana-Maria O'Neil Jr."]);
+        $t->eq(true, $r['success'] ?? null, 'editing one valid field saves even though untouched old data breaks the new rules');
+        $q = $editPdo->prepare('SELECT full_name, email FROM users WHERE id = ?');
+        $q->execute([$legacyId]);
+        $legacyRow = $q->fetch(PDO::FETCH_ASSOC);
+        $t->eq(["Ana-Maria O'Neil Jr.", $legacyEmail], [$legacyRow['full_name'] ?? null, $legacyRow['email'] ?? null], 'only the changed field was saved; old email left as it was');
+        $badEdits = [
+            ['full_name', ['full_name' => 'Ana 2'], 'a name with a number'],
+            ['email', ['email' => 'ana@outlook.com'], 'an email on another domain'],
+            ['phone_number', ['phone_number' => '0917abc4567'], 'a phone number with letters'],
+            ['emergency_contact', ['emergency_contact' => 'Mom!'], 'an emergency contact with a symbol'],
+            ['emergency_contact_phone', ['emergency_contact_phone' => '12345'], 'a short emergency number'],
+            ['date_of_birth', ['date_of_birth' => '02/30/2000'], 'a date of birth that does not exist'],
+        ];
+        foreach ($badEdits as [$field, $change, $label]) {
+            [$s, $r] = $admin->patch('api/users/update.php', ['id' => $legacyId] + $change);
+            $t->ok($s === 422 && isset($r['data']['fields'][$field]), 'edit rejects ' . $label);
+        }
+        [$s, $r] = $admin->patch('api/users/update.php', ['id' => $legacyId, 'email' => 'Ana.Fixed@Yahoo.com', 'phone_number' => '09179876543',
+            'emergency_contact' => 'Pedro Peña', 'emergency_contact_phone' => '09170001111', 'date_of_birth' => '01/02/1985']);
+        $t->eq(true, $r['success'] ?? null, 'edit saves several valid changes');
+        [$s, $r] = $admin->get('api/users/patient-profile.php?id=' . $legacyId);
+        $t->eq(['Ana.Fixed@Yahoo.com', '1985-01-02', 'Pedro Peña', '09170001111'],
+            [$r['data']['email'] ?? null, $r['data']['date_of_birth'] ?? null, $r['data']['emergency_contact'] ?? null, $r['data']['emergency_contact_phone'] ?? null],
+            'edited details are stored (date of birth in YYYY-MM-DD, private fields decrypted correctly)');
+        [$s] = $admin->patch('api/users/update.php', ['id' => 1, 'full_name' => 'Super Admin']);
+        $t->eq(200, $s, 'admin accounts can be edited');
+        [$s] = $admin->patch('api/users/update.php', ['id' => 1, 'role' => 'patient']);
+        $t->eq(403, $s, 'an admin account role cannot be changed');
+        testClearRateLimits();
+        $janeClient = new TestClient('jane-edit');
+        $janeClient->login('jane@test.com', 'TestPass123!');
+        [$s] = $janeClient->patch('api/users/update.php', ['id' => $legacyId, 'full_name' => 'Hacker Name']);
+        $t->eq(403, $s, 'a non-admin cannot edit accounts');
+        [$s] = $janeClient->delete('api/users/delete.php', ['id' => $legacyId, 'table' => 'users']);
+        $t->eq(403, $s, 'a non-admin cannot delete accounts');
+
+        // ---- Admin: delete = deactivate ----
+        $adminId = (int)$editPdo->query("SELECT id FROM users WHERE email = 'admin@brdental.com'")->fetchColumn();
+        [$s, $r] = $admin->delete('api/users/delete.php', ['id' => $adminId, 'table' => 'users']);
+        $t->eq(400, $s, 'an admin cannot delete their own account');
+        $secondAdminEmail = 'second-admin-' . bin2hex(random_bytes(3)) . '@test.local';
+        $editPdo->prepare("INSERT INTO users (full_name, email, password_hash, role, mfa_enabled_at) VALUES ('Second Admin', ?, ?, 'super-admin', NOW())")
+            ->execute([$secondAdminEmail, password_hash('SecondAdminPass1!', PASSWORD_BCRYPT)]);
+        $secondAdminId = (int)$editPdo->lastInsertId();
+        [$s, $r] = $admin->delete('api/users/delete.php', ['id' => $secondAdminId, 'table' => 'users']);
+        $t->eq(true, $r['success'] ?? null, 'an admin can delete (deactivate) another admin while one admin remains');
+        testClearRateLimits();
+        [$s, $r] = (new TestClient('second-admin'))->post('api/login.php', ['email' => $secondAdminEmail, 'password' => 'SecondAdminPass1!']);
+        $t->eq(403, $s, 'a deleted admin cannot sign in');
+        $editPdo->prepare("UPDATE users SET archived_at = NOW() WHERE role = 'super-admin' AND id <> ?")->execute([$adminId]);
+        $activeAdmins = (int)$editPdo->query("SELECT COUNT(*) FROM users WHERE role = 'super-admin' AND archived_at IS NULL")->fetchColumn();
+        $t->eq(1, $activeAdmins, 'only one active admin remains (the signed-in one, which is protected by the self rule)');
+        [$s, $r] = $admin->delete('api/users/delete.php', ['id' => $legacyId, 'table' => 'users']);
+        $t->eq(true, $r['success'] ?? null, 'admin deletes (deactivates) a patient account');
+        $q = $editPdo->prepare('SELECT archived_at IS NOT NULL FROM users WHERE id = ?');
+        $q->execute([$legacyId]);
+        $t->eq(1, (int)$q->fetchColumn(), 'the deleted account row is kept, only deactivated');
+        [$s, $r] = $admin->get('api/users/list.php?q=' . rawurlencode('Ana-Maria'));
+        $t->eq(0, count($r['data'] ?? []), 'a deleted account is hidden from the account list');
+        [$s] = $admin->patch('api/users/update.php', ['id' => $legacyId, 'full_name' => 'Should Fail']);
+        $t->eq(409, $s, 'a deleted account cannot be edited until it is restored');
+        [$s, $r] = $admin->get('api/users/list.php');
+        $selfRow = array_values(array_filter($r['data'] ?? [], fn($u) => (int)$u['id'] === $adminId))[0] ?? [];
+        $t->eq(true, $selfRow['is_self'] ?? null, 'the account list marks the signed-in admin so Delete is hidden there');
+
+        // ---- Backfill existing patients to the new patient ID format ----
+        $bfPdo = testPdoFor(TEST_DB);
+        $bfPdo->exec("UPDATE users SET created_at = '2026-03-01 10:00:00' WHERE email = 'jane@test.com'");
+        $janeId = (int)$bfPdo->query("SELECT id FROM users WHERE email = 'jane@test.com'")->fetchColumn();
+        $janeAppointments = (int)$bfPdo->query("SELECT COUNT(*) FROM appointments WHERE patient_id = $janeId")->fetchColumn();
+        $existingCodes = $bfPdo->query("SELECT patient_code FROM users WHERE patient_code IS NOT NULL")->fetchAll(PDO::FETCH_COLUMN);
+        $previousDbName = getenv('DB_NAME');
+        putenv('DB_NAME=' . TEST_DB);
+        $runBackfill = static function (string $flags) use (&$bfOut): int {
+            $bfOut = [];
+            exec('"' . PHP_BINARY . '" ' . testShellArg(testProjectRoot() . '/tools/backfill-patient-codes.php') . ' --skip-backup ' . $flags . ' 2>&1', $bfOut, $code);
+            return $code;
+        };
+        $t->eq(0, $runBackfill('--dry-run'), 'backfill dry run succeeds');
+        $q = $bfPdo->prepare('SELECT patient_code FROM users WHERE id = ?');
+        $q->execute([$janeId]);
+        $t->eq(null, $q->fetchColumn() ?: null, 'dry run changes nothing');
+        $t->eq(0, $runBackfill(''), 'backfill succeeds', implode(' | ', array_slice($bfOut, -3)));
+        $mapLine = array_values(array_filter($bfOut, fn($l) => str_starts_with($l, 'Old-to-new ID list: ')))[0] ?? '';
+        $mapFile = trim(substr($mapLine, strlen('Old-to-new ID list: ')));
+        $q->execute([$janeId]);
+        $janeCode = (string)$q->fetchColumn();
+        $t->ok(str_starts_with($janeCode, '2026'), 'existing patient gets a code for the year the account was created (' . $janeCode . ')');
+        $t->ok(!in_array($janeCode, $existingCodes, true), 'backfilled ID does not collide with existing new-format IDs');
+        $dupes = (int)$bfPdo->query("SELECT COUNT(*) FROM (SELECT patient_code FROM users WHERE patient_code IS NOT NULL GROUP BY patient_code HAVING COUNT(*) > 1) x")->fetchColumn();
+        $t->eq(0, $dupes, 'every patient ID is unique');
+        $t->eq(0, (int)$bfPdo->query("SELECT COUNT(*) FROM users WHERE role = 'patient' AND patient_code IS NULL")->fetchColumn(), 'every patient now has a new-format ID');
+        $t->eq($janeAppointments, (int)$bfPdo->query("SELECT COUNT(*) FROM appointments WHERE patient_id = $janeId")->fetchColumn(), 'appointments still link to the same patient');
+        $t->ok($mapFile !== '' && is_file($mapFile) && str_contains((string)file_get_contents($mapFile), $janeCode), 'old-to-new ID mapping file lists the new ID');
+        $before = $bfPdo->query("SELECT id, patient_code FROM users ORDER BY id")->fetchAll(PDO::FETCH_KEY_PAIR);
+        $t->eq(0, $runBackfill(''), 'running the backfill a second time succeeds');
+        $t->ok(in_array('Nothing to do.', $bfOut, true), 'second run reports nothing to do');
+        $t->eq($before, $bfPdo->query("SELECT id, patient_code FROM users ORDER BY id")->fetchAll(PDO::FETCH_KEY_PAIR), 'second run changes nothing');
+        if ($mapFile !== '' && is_file($mapFile) && str_contains($mapFile, 'patient-id-map-')) unlink($mapFile);
+        $previousDbName === false ? putenv('DB_NAME') : putenv('DB_NAME=' . $previousDbName);
     }
 
     // ------------------------------------------------------------- reports

@@ -5,7 +5,8 @@
 // page, focusRow() waits for the row, scrolls it into view and highlights it
 // for a few seconds.
 
-const HIGHLIGHT_MS = 4000;
+const HIGHLIGHT_MS = 3500;
+const FADE_MS = 900;
 const WAIT_MS = 4000;
 
 export function focusKey(type, id) {
@@ -25,10 +26,19 @@ export function focusRow(key) {
       const row = visibleRow(key);
       if (row) {
         row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        row.classList.remove('is-focus-highlight');
-        void row.offsetWidth; // restart the animation if it is already running
+        // Move keyboard focus to the row (not in the tab order) so keyboard
+        // and screen-reader users land on it; CSS shows a quiet focus ring.
+        if (!row.hasAttribute('tabindex')) row.setAttribute('tabindex', '-1');
+        row.focus({ preventScroll: true });
+        clearTimeout(Number(row.dataset.focusTimer) || 0);
+        row.classList.remove('is-focus-fading');
         row.classList.add('is-focus-highlight');
-        setTimeout(() => row.classList.remove('is-focus-highlight'), HIGHLIGHT_MS);
+        // Hold the tint, then fade it out smoothly (see css/portal.css).
+        row.dataset.focusTimer = String(setTimeout(() => {
+          row.classList.add('is-focus-fading');
+          row.classList.remove('is-focus-highlight');
+          row.dataset.focusTimer = String(setTimeout(() => row.classList.remove('is-focus-fading'), FADE_MS));
+        }, HIGHLIGHT_MS));
         resolve(true);
         return;
       }

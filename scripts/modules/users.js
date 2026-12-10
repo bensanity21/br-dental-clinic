@@ -5,6 +5,7 @@
 
 import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=6';
 import { confirmModal } from '../portal-context.js?v=6';
+import { nameError, phoneError, emailError, dobCheck, isoToMdy, bindDigitsOnly, bindDobMask } from '../account-validation.js?v=2';
 
 const ROLE_LABELS = { 'super-admin': 'Super Admin', secretary: 'Secretary', patient: 'Patient' };
 let archivePage = 1;
@@ -56,12 +57,12 @@ function paintUsersPagination(pagination) {
 export async function renderAdminUsers() {
   const tbody = document.getElementById('admin-users-body');
   if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="5">Loading users…</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="6">Loading users…</td></tr>';
 
   const res = await api.get('users/list.php?page=' + usersPage + '&limit=' + USERS_PAGE_SIZE);
   const pagination = res.meta?.pagination || res.pagination || null;
   if (!res.success) {
-    tbody.innerHTML = '<tr><td colspan="5">Could not load users.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6">Could not load users.</td></tr>';
     paintUsersPagination(pagination);
     showToast(res.message || 'Failed to load users.', 'error');
     return;
@@ -74,20 +75,143 @@ export async function renderAdminUsers() {
       usersPage = totalPages;
       return renderAdminUsers();
     }
-    tbody.innerHTML = '<tr><td colspan="5">No accounts yet.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6">No accounts yet.</td></tr>';
     paintUsersPagination(pagination);
     return;
   }
 
+  usersById = new Map(users.map((u) => [Number(u.id), u]));
   tbody.innerHTML = users.map((u) => '<tr>' +
     '<td>' + escapeHtml(u.full_name) + '</td>' +
     '<td>' + escapeHtml(u.email) + '</td>' +
     '<td>' + escapeHtml(ROLE_LABELS[u.role] || u.role) + '</td>' +
     '<td>' + escapeHtml(u.phone_number || 'Not provided') + '</td>' +
     '<td>' + escapeHtml((u.created_at || '').slice(0, 10)) + '</td>' +
+    '<td><div class="action-links">' +
+      '<button type="button" class="action-link action-link--blue" data-user-edit="' + Number(u.id) + '" aria-label="Edit ' + escapeHtml(u.full_name) + '">Edit</button>' +
+      (u.is_self ? '' : '<button type="button" class="action-link action-link--red" data-user-delete="' + Number(u.id) + '" aria-label="Delete ' + escapeHtml(u.full_name) + '">Delete</button>') +
+    '</div></td>' +
     '</tr>').join('');
 
   paintUsersPagination(pagination);
+}
+
+// ------------------------------------------------------- edit / delete
+
+let usersById = new Map();
+
+/** The ID shown to staff: the patient ID when the account has one. */
+function accountIdLabel(user) {
+  return user.patient_code ? String(user.patient_code) : '#' + Number(user.id);
+}
+
+function editField(id, label, value, attrs = '') {
+  return '<div class="form-group"><label for="' + id + '">' + label + '</label>' +
+    '<input type="text" id="' + id + '" value="' + escapeHtml(value ?? '') + '" ' + attrs + ' aria-describedby="' + id + '-error">' +
+    '<span class="field-error" id="' + id + '-error"></span></div>';
+}
+
+/** Edit an account. Only changed fields are sent, so old data in untouched
+ *  fields never blocks saving; changed fields use the Sign Up rules. */
+async function openEditUserModal(id) {
+  const user = usersById.get(Number(id));
+  if (!user) return;
+  const isPatient = user.role === 'patient';
+  let original = { full_name: user.full_name || '', email: user.email || '', phone_number: user.phone_number || '' };
+  if (isPatient) {
+    const profile = await api.get('users/patient-profile.php?id=' + Number(user.id));
+    if (!profile.success) { showToast(profile.message || 'Could not load this account.', 'error'); return; }
+    const p = profile.data || {};
+    original = {
+      ...original,
+      emergency_contact: p.emergency_contact || '',
+      emergency_contact_phone: p.emergency_contact_phone || '',
+      date_of_birth: isoToMdy(p.date_of_birth || ''),
+    };
+  }
+  const fields = [
+    ['full_name', 'edit-user-name', 'Full name', (v) => nameError(v, 'Full name', 100), 'maxlength="100"'],
+    ['email', 'edit-user-email', 'Email address', (v) => emailError(v), 'maxlength="150" autocomplete="off"'],
+    ['phone_number', 'edit-user-phone', 'Phone number', (v) => phoneError(v, 'Phone number'), 'placeholder="09171234567"'],
+  ];
+  if (isPatient) {
+    fields.push(
+      ['emergency_contact', 'edit-user-emergency', 'Emergency contact person', (v) => nameError(v, 'Emergency contact person', 150), 'maxlength="150"'],
+      ['emergency_contact_phone', 'edit-user-emergency-phone', 'Emergency contact number', (v) => phoneError(v, 'Emergency contact number'), 'placeholder="09171234567"'],
+      ['date_of_birth', 'edit-user-dob', 'Date of birth', (v) => dobCheck(v).error, 'placeholder="MM/DD/YYYY"'],
+    );
+  }
+  const body = '<p class="text-sub">' + escapeHtml((ROLE_LABELS[user.role] || user.role) + ' · ID ' + accountIdLabel(user)) +
+    '. Only the fields you change are checked and saved.</p>' +
+    fields.map(([key, inputId, label, , attrs]) => editField(inputId, label, original[key], attrs)).join('');
+
+  const opened = openModal('Edit account · ID ' + accountIdLabel(user), body, [
+    { text: 'Cancel', value: false, class: 'btn-outline' },
+    {
+      text: 'Save changes',
+      class: 'btn-primary',
+      value: async () => {
+        const payload = { id: Number(user.id) };
+        let valid = true;
+        fields.forEach(([key, inputId, , rule]) => {
+          const input = document.getElementById(inputId);
+          const value = (input?.value || '').trim();
+          const errorEl = document.getElementById(inputId + '-error');
+          if (errorEl) errorEl.textContent = '';
+          input?.setAttribute('aria-invalid', 'false');
+          if (value === String(original[key] || '').trim()) return; // untouched
+          const message = rule(value);
+          if (message) {
+            if (errorEl) errorEl.textContent = message;
+            input?.setAttribute('aria-invalid', 'true');
+            valid = false;
+            return;
+          }
+          payload[key] = value;
+        });
+        if (!valid) return false;
+        if (Object.keys(payload).length === 1) { showToast('No changes to save.', 'info'); return true; }
+        const res = await api.patch('users/update.php', payload);
+        if (!res.success) {
+          const serverFields = res.data?.fields && typeof res.data.fields === 'object' ? res.data.fields : {};
+          let shown = false;
+          fields.forEach(([key, inputId]) => {
+            if (!serverFields[key]) return;
+            const errorEl = document.getElementById(inputId + '-error');
+            if (errorEl) { errorEl.textContent = String(serverFields[key]); shown = true; }
+            document.getElementById(inputId)?.setAttribute('aria-invalid', 'true');
+          });
+          if (!shown) showToast(res.message || 'Could not save the changes.', 'error');
+          return false;
+        }
+        showToast('Account updated.');
+        await renderAdminUsers();
+        return true;
+      },
+    },
+  ]);
+  // Same typing masks as Sign Up.
+  bindDigitsOnly(document.getElementById('edit-user-phone'), 11);
+  bindDigitsOnly(document.getElementById('edit-user-emergency-phone'), 11);
+  bindDobMask(document.getElementById('edit-user-dob'));
+  await opened;
+}
+
+/** Delete = deactivate: the account is hidden and cannot sign in; its data stays. */
+async function confirmDeleteUser(id) {
+  const user = usersById.get(Number(id));
+  if (!user) return;
+  const confirmed = await confirmModal({
+    title: 'Delete account?',
+    message: 'Delete ' + (user.full_name || 'this account') + ' (ID ' + accountIdLabel(user) + ')? The account will be deactivated: it is hidden and can no longer sign in. Its appointments, records and payments are kept, and it can be restored from Archived Records.',
+    danger: true,
+    confirmLabel: 'Delete account',
+  });
+  if (!confirmed) return;
+  const res = await api.del('users/delete.php', { id: Number(user.id), table: 'users' });
+  if (!res.success) { showToast(res.message || 'Could not delete this account.', 'error'); return; }
+  showToast('Account deleted (deactivated).');
+  await renderAdminUsers();
 }
 
 /** Open the create-account modal. Only patient login accounts can be created. */
@@ -174,7 +298,7 @@ export async function renderArchives() {
     const record = entry.record_data || {};
     let summary;
     if (entry.original_table === 'appointments') {
-      summary = [record.appointment_date, record.time_slot, 'Patient ID ' + (record.patient_id ?? ''), record.status].filter(Boolean).join(' · ');
+      summary = [record.appointment_date, record.time_slot, 'Patient ID ' + (record.patient_code || record.patient_id || ''), record.status].filter(Boolean).join(' · ');
     } else if (entry.original_table === 'users') {
       summary = [record.full_name, record.email].filter(Boolean).join(' · ');
     } else if (entry.original_table === 'services') {
@@ -203,6 +327,13 @@ export async function renderArchives() {
 export function initUsers({ onRestored } = {}) {
   const createButton = document.getElementById('btn-create-user');
   if (createButton) createButton.addEventListener('click', openCreateUserModal);
+
+  document.getElementById('admin-users-body')?.addEventListener('click', (event) => {
+    const editButton = event.target.closest('[data-user-edit]');
+    if (editButton) { openEditUserModal(editButton.dataset.userEdit); return; }
+    const deleteButton = event.target.closest('[data-user-delete]');
+    if (deleteButton) confirmDeleteUser(deleteButton.dataset.userDelete);
+  });
 
   document.getElementById('admin-users-pagination')?.addEventListener('click', (event) => {
     const button = event.target.closest('[data-users-page]');

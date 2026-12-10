@@ -68,6 +68,8 @@ require_once '../../includes/phone.php';
 try {
 foreach ($users as &$listedUser) {
     $listedUser['phone_number'] = phoneForDisplay($listedUser['phone_number']);
+    // Lets the page hide Delete on the signed-in admin's own row.
+    $listedUser['is_self'] = (int)$listedUser['id'] === (int)($user['id'] ?? 0);
 }
 unset($listedUser);
 

@@ -104,22 +104,22 @@ if (strcasecmp($password, $email) === 0) {
     respondError("Your password must not be the same as your email address.", null, 422);
 }
 
-// Check if email already exists
-$checkStmt = $pdo->prepare("SELECT id FROM users WHERE email = ?");
-$checkStmt->execute([$email]);
+// Keep pending registrations separate from actual users, while preventing
+// duplicate email attempts against either storage area.
+$checkStmt = $pdo->prepare("SELECT id FROM users WHERE email = ? UNION ALL SELECT id FROM pending_patient_signups WHERE email = ? LIMIT 1");
+$checkStmt->execute([$email, $email]);
 if ($checkStmt->fetch()) {
     respondSuccess($signupAccepted['message'], $signupAccepted['data']);
 }
 
-// ---- Create the account -------------------------------------------------
+// ---- Stage the signup until mailbox ownership is verified ---------------
 try {
     $pdo->beginTransaction();
     $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
     $phoneStored = phoneForStorage($phone);
-    // Role is hard-coded: the client cannot ask for a privileged account.
-    $insertStmt = $pdo->prepare("INSERT INTO users
-        (full_name, email, password_hash, phone_number, phone_number_hash, emergency_contact, emergency_contact_phone, home_address, date_of_birth, role, email_verified_at, privacy_policy_version, privacy_consent_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'patient', NULL, ?, CURRENT_TIMESTAMP)");
+    $insertStmt = $pdo->prepare("INSERT INTO pending_patient_signups
+        (full_name, email, password_hash, phone_number, phone_number_hash, emergency_contact, emergency_contact_phone, home_address, date_of_birth, privacy_policy_version, privacy_consent_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)");
     $insertStmt->execute([
         $fullName,
         $email,
@@ -132,10 +132,8 @@ try {
         encryptData($dateOfBirth),
         PRIVACY_POLICY_VERSION,
     ]);
-    $newUserId = (int)$pdo->lastInsertId();
-    require_once '../includes/patient_code.php';
-    assignPatientCode($pdo, $newUserId);
-    $verificationToken = createEmailVerificationToken($pdo, $newUserId);
+    $pendingSignupId = (int)$pdo->lastInsertId();
+    $verificationToken = createPendingEmailVerificationToken($pdo, $pendingSignupId);
     clearLoginRateLimits($pdo, $email);
     $pdo->commit();
 } catch (Throwable $e) {
@@ -158,16 +156,5 @@ try {
     // the raw token or the generated verification URL.
     error_log('Signup verification email could not be issued (status=exception).');
 }
-
-require_once "../includes/activity.php";
-logActivity(
-    $pdo,
-    'user.signup',
-    'users',
-    $newUserId,
-    'New patient account awaiting email verification.',
-    null,
-    ['id' => $newUserId, 'name' => 'Patient', 'role' => 'patient']
-);
 
 respondSuccess($signupAccepted['message'], $signupAccepted['data']);

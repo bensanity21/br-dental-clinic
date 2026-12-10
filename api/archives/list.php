@@ -64,7 +64,7 @@ $archives = $stmt->fetchAll();
 // (such as password_hash) or private clinical/contact fields to the browser.
 $displayFields = [
     'users' => ['full_name', 'email', 'role'],
-    'services' => ['service_name'],
+    'services' => ['service_name', 'description', 'price', 'duration_minutes', 'is_active'],
     'appointments' => ['appointment_date', 'time_slot', 'patient_id', 'dentist_id', 'service_id', 'status'],
     'dental_records' => ['patient_id', 'patient_name', 'dentist_id', 'treatment_procedure'],
     'dentists' => ['full_name'],
@@ -111,6 +111,15 @@ foreach ($archives as &$a) {
         $liveCheck = $pdo->prepare('SELECT archived_at FROM users WHERE id = ? LIMIT 1');
         $liveCheck->execute([(int)$a['record_id']]);
         $a['restore_only'] = !empty($liveCheck->fetchColumn());
+    }
+    if ($a['original_table'] === 'services') {
+        $liveCheck = $pdo->prepare('SELECT id FROM services WHERE id = ? LIMIT 1');
+        $liveCheck->execute([(int)$a['record_id']]);
+        if ($liveCheck->fetchColumn()) {
+            $useCheck = $pdo->prepare('SELECT COUNT(*) FROM appointments WHERE service_id = ?');
+            $useCheck->execute([(int)$a['record_id']]);
+            $a['restore_only'] = (int)$useCheck->fetchColumn() > 0;
+        }
     }
 }
 unset($a);

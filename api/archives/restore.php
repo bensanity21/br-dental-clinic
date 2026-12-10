@@ -44,6 +44,42 @@ if ($table === 'users') {
     }
 }
 
+// Recently archived services retain their row so historical appointments keep
+// valid service references. Restore that row in place instead of inserting a
+// duplicate service ID.
+if ($table === 'services') {
+    $live = $pdo->prepare('SELECT id FROM services WHERE id = ? LIMIT 1');
+    $live->execute([(int)$archived['record_id']]);
+    if ($live->fetchColumn()) {
+        $serviceData = json_decode($archived['record_data'], true);
+        if (!is_array($serviceData) || !$serviceData) respondError('Archived service data is invalid.', null, 400);
+        $allowed = ['service_name', 'description', 'price', 'duration_minutes', 'image_name', 'is_active'];
+        $fields = [];
+        $values = [];
+        $columnCheck = $pdo->prepare('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?');
+        foreach ($allowed as $column) {
+            if (!array_key_exists($column, $serviceData)) continue;
+            $columnCheck->execute(['services', $column]);
+            if ($columnCheck->fetchColumn()) { $fields[] = "`$column` = ?"; $values[] = $serviceData[$column]; }
+        }
+        if (!$fields) respondError('Archived service data is invalid.', null, 400);
+        $pdo->beginTransaction();
+        try {
+            $values[] = (int)$archived['record_id'];
+            $pdo->prepare('UPDATE services SET ' . implode(', ', $fields) . ' WHERE id = ?')->execute($values);
+            $pdo->prepare('DELETE FROM archives WHERE id = ?')->execute([$archiveId]);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            error_log('Service archive restore failed: ' . $e->getMessage());
+            respondError('Failed to restore record.', null, 500);
+        }
+        logActivity($pdo, 'archive.restore', 'archives', (int)$archiveId,
+            "Service #{$archived['record_id']} restored from archive.");
+        respondSuccess('Service restored from archive');
+    }
+}
+
 $dataRow = json_decode($archived['record_data'], true);
 if (!is_array($dataRow) || !$dataRow) { respondError('Archived record data is invalid.', null, 400); }
 unset($dataRow['id']); // let MySQL re-assign

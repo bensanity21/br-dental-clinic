@@ -1,12 +1,18 @@
 // scripts/modules/services.js - service catalog, cards, admin CRUD forms.
 // UX: search + page-size + top/bottom pagination, compact cards, scroll-to-top.
 import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=6';
-import { serviceMediaHtml, bindServiceMediaFallback } from '../service-media.js?v=1';
+import { serviceMediaHtml, bindServiceMediaFallback } from '../service-media.js?v=3';
+import { serviceImage } from '../service-images.js?v=1';
 import { statusBadge } from '../status-badge.js?v=1';
 import { createPager } from '../pagination.js?v=1';
 
 // Cards: 9 per page (a 3-column grid), with 9 / 18 / 36 to choose from.
 const CARD_PAGE_SIZES = [9, 18, 36];
+const SERVICE_CATALOG_STORAGE_KEY = 'br-dental-service-catalog-updated';
+
+function notifyServiceCatalogChanged() {
+  try { localStorage.setItem(SERVICE_CATALOG_STORAGE_KEY, String(Date.now())); } catch { /* storage can be disabled */ }
+}
 
 /**
  * @param {{
@@ -27,24 +33,6 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
   function getState(container) {
     if (!stateByContainer.has(container)) stateByContainer.set(container, defaultState());
     return stateByContainer.get(container);
-  }
-
-  function serviceIllustration(name) {
-    const normalized = String(name || '').toLowerCase();
-    // Order matters: partial/complete before generic "denture"; impacted molar before "extract".
-    if (normalized.includes('partial') && normalized.includes('denture')) return 'assets/services/partial-dentures.jpg';
-    if (normalized.includes('complete') && normalized.includes('denture')) return 'assets/services/complete-dentures.jpg';
-    if (normalized.includes('denture')) return 'assets/services/complete-dentures.jpg';
-    if (normalized.includes('impacted') || normalized.includes('molar')) return 'assets/services/removal-of-impacted-molar.webp';
-    if (normalized.includes('extract')) return 'assets/services/tooth-extraction.jpg';
-    if (normalized.includes('clean') || normalized.includes('prophy')) return 'assets/services/dental-cleaning.jpg';
-    if (normalized.includes('fill') || normalized.includes('composite')) return 'assets/services/composite-filling.jpg';
-    if (normalized.includes('crown')) return 'assets/services/dental-crowns.jpg';
-    if (normalized.includes('fluoride')) return 'assets/services/fluoride-application.jpg';
-    if (normalized.includes('ortho') || normalized.includes('brace')) return 'assets/services/orthodontic-treatment.jpg';
-    if (normalized.includes('whiten')) return 'assets/services/whitening.svg';
-    if (normalized.includes('root canal')) return 'assets/services/root-canal.svg';
-    return 'assets/services/general-care.svg';
   }
 
   function scrollServicesToTop(container) {
@@ -132,7 +120,7 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
       container.innerHTML = rows.map((service) => {
         const name = escapeHtml(service.service_name || 'Dental service');
         // Patients see only the image saved with the service; admin keeps its preview.
-        const image = service.image_url || service.image_path || serviceIllustration(service.service_name);
+        const image = service.image_url || service.image_path || serviceImage(service.service_name);
         const minutes = Number(service.duration_minutes);
         const durationText = Number.isFinite(minutes) && minutes > 0
           ? (minutes >= 60
@@ -185,12 +173,12 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
   async function deleteService(id) {
     const confirmed = await confirmModal({
       title: 'Archive Service',
-      message: 'Move this service to the archive? If it is already used by appointments it will be set to inactive instead, so past records stay intact.',
+      message: 'Move this service to the archive? It will be hidden from patients while existing appointment history stays intact.',
       danger: true,
     });
     if (!confirmed) return;
     const res = await api.del('services/manage.php', { id });
-    if (res.success) { showToast(res.message || 'Service removed.'); await renderServices(); }
+    if (res.success) { notifyServiceCatalogChanged(); showToast(res.message || 'Service removed.'); await renderServices(); }
     else { showToast(res.message || 'Failed to archive service.', 'error'); }
   }
 
@@ -262,6 +250,7 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
         if (!imageResponse.success) imageFailure = ' The service was saved, but its image upload failed: ' + (imageResponse.message || 'please retry from Edit Service.');
       }
     }
+    notifyServiceCatalogChanged();
     showToast((isEdit ? 'Service updated successfully.' : 'Service added successfully.') + imageFailure, imageFailure ? 'error' : 'success');
     await renderServices();
   }

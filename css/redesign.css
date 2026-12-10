@@ -578,7 +578,7 @@
 .bk-page .guest-booking-auth { display: none; }
 
 /* Discard dialog */
-.bk-dialog { width: min(92vw, 420px); padding: var(--s-3); border: 0; border-radius: var(--radius-card); box-shadow: var(--shadow-raise); color: var(--text-main); }
+.bk-dialog { position: fixed; inset: 0; margin: auto; width: min(92vw, 420px); max-height: min(90vh, 720px); overflow: auto; padding: var(--s-3); border: 0; border-radius: var(--radius-card); box-shadow: var(--shadow-raise); color: var(--text-main); }
 .bk-dialog::backdrop { background: rgba(15, 30, 26, 0.45); }
 .bk-dialog h2 { margin: 0 0 var(--s-1); font-size: 1.2rem; }
 .bk-dialog p { margin: 0 0 var(--s-3); color: var(--text-muted); line-height: 1.55; }
@@ -800,7 +800,9 @@ html[data-theme="dark"] .pager-size select { background: #182220; color: var(--t
   color: var(--text-main);
   text-align: left;
   cursor: pointer;
+  text-decoration: none;
 }
+.patient-topbar__brand:hover { text-decoration: none; }
 .patient-topbar__brand img { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; }
 .patient-topbar__brand strong { display: block; color: var(--teal-dark); font-size: 1.02rem; line-height: 1.15; }
 .patient-topbar__brand small { display: block; color: var(--text-muted); font-size: 0.74rem; font-weight: 600; letter-spacing: 0.02em; }
@@ -1202,12 +1204,12 @@ html[data-theme="dark"] .service-media.is-placeholder { background: linear-gradi
 .portal-footer { margin-top: auto; border-top: 1px solid var(--border-color); background: var(--white); }
 .portal-footer__inner {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.6fr) minmax(0, 1.6fr);
+  grid-template-columns: minmax(250px, 1.1fr) minmax(120px, 0.5fr) minmax(480px, 1.8fr);
   align-items: start;
-  gap: var(--s-4) var(--s-6);
+  gap: var(--s-4) clamp(24px, 3vw, 48px);
   max-width: 1240px;
   margin: 0 auto;
-  padding: var(--s-6) clamp(16px, 4vw, 40px) var(--s-4);
+  padding: var(--s-5) clamp(16px, 4vw, 40px) var(--s-4);
 }
 .portal-footer__brand { display: flex; gap: var(--s-2); align-items: flex-start; }
 .portal-footer__brand img { flex: none; border-radius: 10px; }
@@ -1215,7 +1217,8 @@ html[data-theme="dark"] .service-media.is-placeholder { background: linear-gradi
 .portal-footer__brand p { margin: 0; max-width: 30ch; color: var(--text-muted); font-size: 0.9rem; line-height: 1.55; }
 .portal-footer__heading { margin: 0 0 var(--s-2); color: var(--text-main); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .portal-footer__list { display: grid; gap: var(--s-1); margin: 0; padding: 0; list-style: none; }
-.portal-footer__info { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2) var(--s-3); margin: 0 0 var(--s-2); }
+.portal-footer__info { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.65fr) minmax(0, 1fr); gap: var(--s-2) clamp(12px, 1.4vw, 20px); margin: 0 0 var(--s-2); }
+.portal-footer__info > div { min-width: 0; }
 .portal-footer__info dt { margin-bottom: 4px; color: var(--text-muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .portal-footer__info dd { margin: 0; font-size: 0.92rem; line-height: 1.5; }
 .portal-footer__info a { color: var(--teal-dark); font-weight: 700; }
@@ -1253,6 +1256,8 @@ html[data-theme="dark"] .service-media.is-placeholder { background: linear-gradi
 @media (max-width: 1023.98px) {
   .portal-footer__inner { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .portal-footer__brand { grid-column: 1 / -1; }
+  .portal-footer__info { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .portal-footer__info > div:first-child { grid-column: 1 / -1; }
 }
 @media (max-width: 639.98px) {
   .portal-footer__inner { grid-template-columns: minmax(0, 1fr); gap: var(--s-4); padding-top: var(--s-4); }
@@ -1263,22 +1268,6 @@ html[data-theme="dark"] .service-media.is-placeholder { background: linear-gradi
   .portal-footer__link, .portal-footer__map { transition: none; }
 }
 
-/* Patient portal: row opened from a notification gets a soft brand glow and
-   clears the sticky top bar when scrolled to. */
+/* Keep notification targets clear of the patient portal's sticky top bar.
+   Highlight colors and fade timing are shared with staff portals in portal.css. */
 .app-shell--patient [data-focus-key] { scroll-margin-top: calc(var(--navbar-h) + 24px); scroll-margin-bottom: 24px; }
-.app-shell--patient tr.is-focus-highlight > td,
-.app-shell--patient tr.is-focus-fading > td { transition: background-color 0.2s ease, box-shadow 0.8s ease; }
-.app-shell--patient tr.is-focus-highlight > td {
-  background-color: color-mix(in srgb, var(--teal-light) 85%, var(--white));
-  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--teal-primary) 35%, transparent),
-              inset 0 -2px 0 color-mix(in srgb, var(--teal-primary) 35%, transparent),
-              0 0 18px color-mix(in srgb, var(--teal-primary) 22%, transparent);
-}
-.app-shell--patient tr.is-focus-highlight > td:first-child {
-  box-shadow: inset 3px 0 0 var(--teal-primary),
-              inset 0 2px 0 color-mix(in srgb, var(--teal-primary) 35%, transparent),
-              inset 0 -2px 0 color-mix(in srgb, var(--teal-primary) 35%, transparent);
-}
-@media (prefers-reduced-motion: reduce) {
-  .app-shell--patient tr.is-focus-highlight > td, .app-shell--patient tr.is-focus-fading > td { transition: none; }
-}

@@ -12,7 +12,7 @@ $user = currentUser();
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 if (!$id) respondError('A valid patient ID is required.', null, 400);
 
-$stmt = $pdo->prepare("SELECT id, full_name, email, phone_number, emergency_contact, emergency_contact_phone, home_address, date_of_birth, created_at, suspended_at, suspension_reason, patient_code, archived_at FROM users WHERE id = ? AND role = 'patient' LIMIT 1");
+$stmt = $pdo->prepare("SELECT id, full_name, email, phone_number, emergency_contact, emergency_contact_phone, home_address, date_of_birth, created_at, email_verified_at, suspended_at, suspension_reason, patient_code, archived_at FROM users WHERE id = ? AND role = 'patient' AND email_verified_at IS NOT NULL LIMIT 1");
 $stmt->execute([$id]);
 $profile = $stmt->fetch();
 if (!$profile) respondError('Patient not found.', null, 404);

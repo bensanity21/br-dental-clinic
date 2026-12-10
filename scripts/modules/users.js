@@ -287,17 +287,28 @@ export async function renderArchives() {
     } else {
       summary = record.full_name || record.treatment_procedure || ('Record ID ' + entry.record_id);
     }
+    const isService = entry.original_table === 'services';
     const patientName = record.patient_name || (entry.original_table === 'users' ? record.full_name : '') || '—';
+    const patientId = Number(record.patient_id || (entry.original_table === 'users' && record.role === 'patient' ? entry.record_id : 0));
     const dentistName = record.dentist_name || (entry.original_table === 'dentists' ? record.full_name : '') || '—';
     const serviceName = record.service_name || record.treatment_procedure || record.service_name_snapshot || '—';
+    const recordCell = isService
+      ? '<strong>Service: ' + escapeHtml(record.service_name || 'Dental service') + '</strong>' +
+        '<div class="text-sub">Price: ₱' + Number(record.price || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) +
+        ' · Duration: ' + (Number(record.duration_minutes) > 0 ? Number(record.duration_minutes) + ' minutes' : 'Not specified') +
+        ' · ' + (Number(record.is_active) === 0 ? 'Inactive before archive' : 'Active before archive') + '</div>' +
+        (record.description ? '<div class="text-sub">' + escapeHtml(record.description) + '</div>' : '')
+      : '<strong>Patient: ' + (patientId > 0
+        ? '<button type="button" class="text-link-button archive-patient-link" data-patient-profile="' + patientId + '">' + escapeHtml(patientName) + '</button>'
+        : escapeHtml(patientName)) + '</strong><div class="text-sub">Selected dentist: ' + escapeHtml(dentistName) + ' · Service performed: ' + escapeHtml(serviceName) + '</div>' +
+        (summary ? '<div class="text-sub">' + escapeHtml(summary) + '</div>' : '');
     return '<tr>' +
       '<td class="row-num">' + (rowBase + index + 1) + '</td>' +
       '<td>' + escapeHtml(String(entry.original_table || '').replaceAll('_', ' ')) + '</td>' +
-      '<td><strong>Patient: ' + escapeHtml(patientName) + '</strong><div class="text-sub">Selected dentist: ' + escapeHtml(dentistName) + ' · Service performed: ' + escapeHtml(serviceName) + '</div>' +
-        (summary ? '<div class="text-sub">' + escapeHtml(summary) + '</div>' : '') + '</td>' +
+      '<td>' + recordCell + '</td>' +
       '<td>' + escapeHtml(entry.deleted_at || '') + '</td>' +
-      '<td><div class="action-links"><button type="button" class="action-link action-link--green" data-archive-restore="' + Number(entry.id) + '">Restore</button>' +
-      (entry.restore_only ? '' : '<button type="button" class="action-link action-link--red" data-archive-purge="' + Number(entry.id) + '">Delete permanently</button>') + '</div></td>' +
+      '<td><div class="action-links"><button type="button" class="action-link action-link--green" data-archive-restore="' + Number(entry.id) + '" data-archive-table="' + escapeHtml(entry.original_table || '') + '">Restore</button>' +
+      (entry.restore_only ? '' : '<button type="button" class="action-link action-link--red" data-archive-purge="' + Number(entry.id) + '" data-archive-table="' + escapeHtml(entry.original_table || '') + '">Delete permanently</button>') + '</div></td>' +
       '</tr>';
   }).join('');
 }
@@ -354,6 +365,9 @@ export function initUsers({ onRestored } = {}) {
 
       const res = await api.post('archives/restore.php', { id });
       if (!res.success) { showToast(res.message || 'Could not restore this record.', 'error'); return; }
+      if (restoreButton.dataset.archiveTable === 'services') {
+        try { localStorage.setItem('br-dental-service-catalog-updated', String(Date.now())); } catch { /* storage can be disabled */ }
+      }
       showToast('Record restored.');
       await renderArchives();
       if (typeof onRestored === 'function') await onRestored();
@@ -373,6 +387,9 @@ export function initUsers({ onRestored } = {}) {
       // The API requires the literal word DELETE as a second safeguard.
       const res = await api.post('archives/hard-delete.php', { id, confirm: 'DELETE' });
       if (!res.success) { showToast(res.message || 'Could not permanently delete this record.', 'error'); return; }
+      if (purgeButton.dataset.archiveTable === 'services') {
+        try { localStorage.setItem('br-dental-service-catalog-updated', String(Date.now())); } catch { /* storage can be disabled */ }
+      }
       showToast('Archived record permanently deleted.');
       await renderArchives();
     }

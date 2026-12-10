@@ -2,7 +2,7 @@
 // includes/payment.php - Validate a preferred payment method at booking.
 // Selecting a method is not evidence of payment; staff record receipts separately.
 
-function validateBookingPayment(array $data): array
+function validateBookingPayment(array $data, bool $requireExactlyTenDigits = false): array
 {
     $method = $data['payment_method'] ?? 'Cash'; // Cash preserves compatibility with older callers.
     if ($method === 'E-Cash') $method = 'E-Wallet'; // accept the previous form value during rollout
@@ -26,6 +26,12 @@ function validateBookingPayment(array $data): array
         '+81' => [10, 11, '/^\d{10,11}$/'],
         '+971' => [9, 9, '/^\d{9}$/'],
     ];
+    if ($requireExactlyTenDigits) {
+        if (!isset($lengths[$countryCode]) || !preg_match('/^\d{10}$/', $mobile)) {
+            throw new InvalidArgumentException('Enter exactly 10 digits for the E-Wallet mobile number.');
+        }
+        return ['method' => 'E-Wallet', 'country_code' => $countryCode, 'mobile_number' => $mobile];
+    }
     $mobile = preg_replace('/[\s()-]/', '', $mobile);
     if (!isset($lengths[$countryCode]) || !preg_match($lengths[$countryCode][2], $mobile)
         || strlen($mobile) < $lengths[$countryCode][0] || strlen($mobile) > $lengths[$countryCode][1]) {

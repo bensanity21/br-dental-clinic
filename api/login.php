@@ -45,6 +45,22 @@ try {
     $stmt->execute([$email]);
     $user = $stmt->fetch();
 
+    if (!$user) {
+        $pendingStmt = $pdo->prepare('SELECT password_hash FROM pending_patient_signups WHERE email = ? LIMIT 1');
+        $pendingStmt->execute([$email]);
+        $pending = $pendingStmt->fetch();
+        if ($pending && password_verify($password, $pending['password_hash'])) {
+            clearLoginRateLimits($pdo, $email);
+            $pdo->prepare('DELETE FROM login_attempts WHERE email = ? AND ip_address = ?')->execute([$email, $ip]);
+            $pdo->commit();
+            respondError(
+                'Your email is not verified yet. Please check your inbox or click Resend Verification.',
+                ['requires_email_verification' => true],
+                200
+            );
+        }
+    }
+
     if (!$user || !password_verify($password, $user['password_hash'])) {
         recordLoginRateLimitFailure($pdo, $rateLimit['keys']);
         $pdo->commit();

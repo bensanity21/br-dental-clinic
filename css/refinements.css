@@ -350,6 +350,18 @@ html[data-theme="dark"] #view-admin-patients .text-link-button:hover {
 #view-admin-appointments .text-link-button, #view-admin-dashboard .text-link-button { color: #111827; font-weight: 650; text-decoration: none; }
 #view-admin-appointments .text-link-button:hover, #view-admin-dashboard .text-link-button:hover { color: #111827; opacity: 0.72; text-decoration: none; }
 #view-admin-appointments .text-link-button:focus-visible, #view-admin-dashboard .text-link-button:focus-visible { outline-color: #6b7280; }
+#view-admin-followups .text-link-button { color: #111827; font-weight: 650; text-decoration: none; }
+#view-admin-followups .text-link-button:hover { color: #111827; opacity: 0.72; text-decoration: none; }
+#view-admin-followups .text-link-button:focus-visible { outline-color: #6b7280; }
+#view-admin-transactions .transaction-patient-link,
+#view-admin-transactions .transaction-service-link { color: #111827; text-decoration: none; }
+#view-admin-transactions .transaction-patient-link:hover,
+#view-admin-transactions .transaction-service-link:hover { color: #111827; opacity: 0.72; text-decoration: none; }
+#view-admin-transactions .transaction-patient-link:focus-visible,
+#view-admin-transactions .transaction-service-link:focus-visible { outline-color: #6b7280; }
+#view-admin-archives .archive-patient-link { color: #111827; text-decoration: none; }
+#view-admin-archives .archive-patient-link:hover { color: #111827; opacity: 0.72; text-decoration: none; }
+#view-admin-archives .archive-patient-link:focus-visible { outline-color: #6b7280; }
 @media (max-width: 760px) {
   .service-pagination { justify-content: center; }
   .sidebar-header { padding: 0.9rem 1rem; }

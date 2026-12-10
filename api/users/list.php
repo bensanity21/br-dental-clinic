@@ -40,7 +40,7 @@ if (($dateFrom !== '' && !$validDate($dateFrom)) || ($dateTo !== '' && !$validDa
     respondError('Registration date filters must be valid dates in YYYY-MM-DD order.', null, 400);
 }
 
-$where = ['u.archived_at IS NULL'];
+$where = ['u.archived_at IS NULL', "(u.role <> 'patient' OR u.email_verified_at IS NOT NULL)"];
 $params = [];
 if ($roleFilter && in_array($roleFilter, ['patient', 'super-admin'], true)) {
     $where[] = 'u.role = ?';

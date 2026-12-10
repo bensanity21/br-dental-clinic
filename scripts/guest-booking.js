@@ -1,9 +1,9 @@
 // Guest booking capture; the server only creates an appointment after patient sign-in.
 import { api } from './api.js?v=14';
-import { initSiteNav, initBookingLinks, loadClinicInfo, stampYear } from './site.js?v=12';
-import { readPendingBookingForFlow, persistPendingBooking, clearPendingBookingOnServer } from './booking-intent.js?v=4';
+import { initSiteNav, initBookingLinks, loadClinicInfo, stampYear } from './site.js?v=13';
+import { GUEST_BOOKING_DRAFT_KEY, readPendingBookingForFlow, persistPendingBooking, clearPendingBookingOnServer, clearGuestBookingDraft } from './booking-intent.js?v=4';
 import { setButtonLoading } from './loading.js?v=1';
-import { createBookingSteps } from './booking-steps.js?v=3';
+import { createBookingSteps } from './booking-steps.js?v=5';
 
 initSiteNav();
 initBookingLinks();
@@ -24,6 +24,33 @@ const paymentMobile = document.getElementById('guest-payment-mobile');
 let loadingSlots = false;
 let submitting = false;
 let requestSequence = 0;
+
+function readFormDraft() {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(GUEST_BOOKING_DRAFT_KEY) || 'null');
+    return value && typeof value === 'object' ? value : null;
+  } catch { return null; }
+}
+
+function saveFormDraft() {
+  if (!form) return;
+  const draft = {};
+  form.querySelectorAll('input[id], select[id], textarea[id]').forEach((field) => {
+    if (field.type === 'checkbox') draft[field.id] = field.checked;
+    else draft[field.id] = field.value;
+  });
+  try { sessionStorage.setItem(GUEST_BOOKING_DRAFT_KEY, JSON.stringify(draft)); } catch { /* storage may be disabled */ }
+}
+
+function setFieldValue(field, value) {
+  if (!field || value === undefined || value === null) return;
+  if (field.type === 'checkbox') field.checked = value === true;
+  else field.value = String(value);
+  field.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+form?.addEventListener('input', saveFormDraft);
+form?.addEventListener('change', saveFormDraft);
 
 function setStatus(message, isError = false) {
   if (!status) return;
@@ -114,18 +141,37 @@ async function loadChoices() {
   }
 
   const pending = await readPendingBookingForFlow();
-  if (pending) {
-    serviceSelect.value = String(pending.service_id);
-    dentistSelect.value = String(pending.dentist_id);
-    dateInput.value = pending.appointment_date;
-    if (services.some((service) => String(service.id) === String(pending.service_id))
-      && dentists.some((dentist) => String(dentist.id) === String(pending.dentist_id))) {
-      await refreshSlots();
-      if (Array.from(timeSelect.options).some((option) => option.value === pending.time_slot)) {
-        timeSelect.value = pending.time_slot;
+  const draft = readFormDraft();
+  if (draft) {
+    setFieldValue(serviceSelect, draft['guest-book-service']);
+    setFieldValue(dentistSelect, draft['guest-book-dentist']);
+    setFieldValue(dateInput, draft['guest-book-date']);
+    setFieldValue(paymentMethod, draft['guest-payment-method']);
+    setFieldValue(paymentCountry, draft['guest-payment-country']);
+    setFieldValue(paymentMobile, draft['guest-payment-mobile']);
+    setFieldValue(document.getElementById('guest-payment-ack'), draft['guest-payment-ack']);
+  } else if (pending) {
+    setFieldValue(serviceSelect, pending.service_id);
+    setFieldValue(dentistSelect, pending.dentist_id);
+    setFieldValue(dateInput, pending.appointment_date);
+    setFieldValue(paymentMethod, pending.payment_method || 'Cash');
+    setFieldValue(paymentCountry, pending.payment_country_code);
+    setFieldValue(paymentMobile, pending.payment_mobile_number);
+    setFieldValue(document.getElementById('guest-payment-ack'), pending.payment_acknowledged);
+  }
+  if ((draft || pending) && serviceSelect.value && dentistSelect.value && dateInput.value) {
+    await refreshSlots();
+    const desiredTime = draft?.['guest-book-time'] || pending?.time_slot || '';
+    if (Array.from(timeSelect.options).some((option) => option.value === desiredTime)) {
+      timeSelect.value = desiredTime;
+      timeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      if (pending && String(pending.service_id) === serviceSelect.value
+        && String(pending.dentist_id) === dentistSelect.value
+        && pending.appointment_date === dateInput.value && pending.time_slot === desiredTime) {
         authPanel?.classList.remove('hidden');
       }
     }
+    saveFormDraft();
   }
 
   const role = await signedInRole();
@@ -205,9 +251,13 @@ loadChoices();
 // ---------------------------------------------------------------------------
 // Step-by-step presentation (scripts/booking-steps.js). The form above keeps
 // all of its own logic; this only adds steps, cards, calendar and chips.
+const savedDraft = readFormDraft();
 const prefill = Object.fromEntries(['date', 'dentist', 'service']
   .map((key) => [key, new URLSearchParams(window.location.search).get(key) || ''])
-  .filter(([, value]) => /^[0-9-]{1,10}$/.test(value)));
+  .filter(([key, value]) => /^[0-9-]{1,10}$/.test(value)
+    && !(savedDraft && Object.prototype.hasOwnProperty.call(savedDraft, {
+      date: 'guest-book-date', dentist: 'guest-book-dentist', service: 'guest-book-service',
+    }[key]))));
 
 const steps = createBookingSteps({
   form,
@@ -224,11 +274,18 @@ const steps = createBookingSteps({
     if (cameFromSite) window.history.back();
     else window.location.assign(new URL('./', document.baseURI).href);
   },
+  onDiscard: () => {
+    authPanel?.classList.add('hidden');
+    setStatus('');
+  },
 });
 
 // Discarding the booking (close/Escape -> Discard resets the form) also forgets
 // a choice that was already saved for sign-in.
-form?.addEventListener('reset', () => { clearPendingBookingOnServer(); });
+form?.addEventListener('reset', () => {
+  clearGuestBookingDraft();
+  clearPendingBookingOnServer();
+});
 
 // The existing "choice saved" panel is this page's success screen.
 if (steps && authPanel) {

@@ -19,7 +19,7 @@ if ($confirm !== 'DELETE') {
     respondError('Type "DELETE" to confirm permanent deletion.', null, 400);
 }
 
-$stmt = $pdo->prepare('SELECT original_table, record_id FROM archives WHERE id = ?');
+$stmt = $pdo->prepare('SELECT original_table, record_id, record_data FROM archives WHERE id = ?');
 $stmt->execute([$archiveId]);
 $archive = $stmt->fetch();
 if (!$archive) { respondError('Archived record not found.', null, 404); }
@@ -32,6 +32,26 @@ if ($archive['original_table'] === 'users') {
     }
 }
 
+$serviceImageName = null;
+$liveServiceExists = false;
+if ($archive['original_table'] === 'services') {
+    $serviceStmt = $pdo->prepare('SELECT * FROM services WHERE id = ? LIMIT 1');
+    $serviceStmt->execute([(int)$archive['record_id']]);
+    $liveService = $serviceStmt->fetch(PDO::FETCH_ASSOC);
+    $liveServiceExists = (bool)$liveService;
+    $serviceImageName = $liveService['image_name'] ?? null;
+    if ($liveService) {
+        $used = $pdo->prepare('SELECT COUNT(*) FROM appointments WHERE service_id = ?');
+        $used->execute([(int)$archive['record_id']]);
+        if ((int)$used->fetchColumn() > 0) {
+            respondError('This service is retained by appointment history and can only be restored.', null, 409);
+        }
+    } else {
+        $snapshot = json_decode($archive['record_data'], true);
+        $serviceImageName = is_array($snapshot) ? ($snapshot['image_name'] ?? null) : null;
+    }
+}
+
 $imageNames = [];
 if ($archive['original_table'] === 'dental_records') {
     $images = $pdo->prepare('SELECT storage_name FROM clinical_record_images WHERE record_id = ?');
@@ -39,6 +59,9 @@ if ($archive['original_table'] === 'dental_records') {
     $imageNames = $images->fetchAll(PDO::FETCH_COLUMN);
 }
 $pdo->beginTransaction();
+if ($archive['original_table'] === 'services' && $liveServiceExists) {
+    $pdo->prepare('DELETE FROM services WHERE id = ?')->execute([(int)$archive['record_id']]);
+}
 $pdo->prepare('DELETE FROM archives WHERE id = ?')->execute([$archiveId]);
 if ($archive['original_table'] === 'dental_records') {
     $pdo->prepare('DELETE FROM clinical_record_images WHERE record_id = ?')->execute([(int)$archive['record_id']]);
@@ -51,6 +74,10 @@ foreach ($imageNames as $storageName) {
         $path = __DIR__ . '/../../private-storage/clinical-images/' . $storageName;
         if (is_file($path)) @unlink($path);
     }
+}
+if ($archive['original_table'] === 'services' && is_string($serviceImageName) && preg_match('/^[a-f0-9]{64}$/', $serviceImageName)) {
+    $path = __DIR__ . '/../../private-storage/service-images/' . $serviceImageName;
+    if (is_file($path)) @unlink($path);
 }
 respondSuccess('Record permanently deleted');
 } catch (Throwable $e) {

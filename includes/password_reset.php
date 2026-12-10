@@ -258,8 +258,6 @@ function sendResetLink(string $email, string $link): bool
         . "<p><a href=\"$safeLink\" style=\"display:inline-block;padding:12px 20px;"
         . "background:#0F766E;color:#ffffff;text-decoration:none;border-radius:6px\">"
         . "Choose a new password</a></p>"
-        . "<p style=\"color:#6B7280;font-size:14px\">Or copy this address into your browser:<br>"
-        . "<span style=\"word-break:break-all\">$safeLink</span></p>"
         . "<p style=\"color:#6B7280;font-size:14px\">The link works once and expires in "
         . "$minutes minutes. If you did not ask for this, ignore this email - your password "
         . "will not change.</p>"

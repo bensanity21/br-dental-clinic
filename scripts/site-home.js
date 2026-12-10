@@ -3,7 +3,7 @@
 import {
   esc, peso, duration, loadClinicInfo, loadServices, serviceImage,
   initSiteNav, initBookingLinks, stampYear,
-} from './site.js?v=12';
+} from './site.js?v=14';
 import { renderAllClinicHours } from './clinic-hours.js?v=1';
 
 initSiteNav();
@@ -26,7 +26,7 @@ async function renderPreview() {
   grid.innerHTML = services.slice(0, PREVIEW_COUNT).map((service) => {
     const name = esc(service.service_name);
     return '<article class="site-card site-service-card home-service-card">' +
-      '<img src="' + esc(serviceImage(service.service_name)) + '" alt="" loading="lazy">' +
+      '<img src="' + esc(service.image_url || service.image_path || serviceImage(service.service_name)) + '" alt="" loading="lazy">' +
       '<div class="site-service-body">' +
         '<h3>' + name + '</h3>' +
         '<p>' + esc(service.description || '') + '</p>' +
@@ -40,3 +40,6 @@ async function renderPreview() {
 }
 
 renderPreview();
+window.addEventListener('storage', (event) => {
+  if (event.key === 'br-dental-service-catalog-updated') renderPreview();
+});

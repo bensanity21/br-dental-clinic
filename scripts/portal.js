@@ -11,7 +11,7 @@ import { setLanguage, t } from './i18n.js?v=6';
 import { escapeHtml } from './escape.js';
 import { renderReport, initReports } from './modules/reports.js?v=3';
 import { renderActivityLog, initActivityLog } from './modules/activity.js?v=3';
-import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=11';
+import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=12';
 import { renderAdminRecords, initRecords, focusAdminRecord } from './modules/records.js?v=17';
 import { focusRow, focusKey } from './focus-record.js?v=3';
 import { renderAdminDentists, initAvailability } from './modules/availability.js?v=4';
@@ -22,17 +22,18 @@ import {
 import { createNotifications } from './modules/notifications.js?v=3';
 import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=2';
 import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=3';
-import { createAppointments } from './modules/appointments.js?v=13';
-import { createBooking } from './modules/booking.js?v=7';
-import { createBookingSteps } from './booking-steps.js?v=3';
-import { createServices } from './modules/services.js?v=9';
+import { createAppointments } from './modules/appointments.js?v=17';
+import { createBooking } from './modules/booking.js?v=12';
+import { createBookingSteps } from './booking-steps.js?v=5';
+import { patientBookingFormDraftKey, clearPatientBookingFormDraftForUser } from './booking-intent.js?v=6';
+import { createServices } from './modules/services.js?v=12';
 import { createDentists } from './modules/dentists.js?v=4';
-import { createDashboard } from './modules/dashboard.js?v=7';
-import { renderFollowUps, initFollowUps } from './modules/followups.js?v=8';
-import { renderTransactions, initTransactions } from './modules/transactions.js?v=6';
+import { createDashboard } from './modules/dashboard.js?v=8';
+import { renderFollowUps, initFollowUps } from './modules/followups.js?v=9';
+import { renderTransactions, initTransactions } from './modules/transactions.js?v=7';
 import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=6';
 import { applyAppearance } from './appearance.js?v=1';
-import { createPatientHome } from './modules/patient-home.js?v=2';
+import { createPatientHome } from './modules/patient-home.js?v=5';
 
 let currentUser = null;
 let role = '';
@@ -52,6 +53,52 @@ function paintNoShowWarning(strikeValue) {
 let dentistInfo = null;
 let notificationsApi = null;
 let servicesApi = null;
+let patientBookingDraftStep = 0;
+let patientBookingDraftEnabled = false;
+
+function savePatientBookingDraft(step = patientBookingDraftStep) {
+  if (!patientBookingDraftEnabled || role !== 'patient') return;
+  const form = document.getElementById('booking-form');
+  if (!form) return;
+  patientBookingDraftStep = Number.isInteger(Number(step)) ? Number(step) : 0;
+  const fields = {};
+  form.querySelectorAll('input[id], select[id], textarea[id]').forEach((field) => {
+    fields[field.id] = field.type === 'checkbox' ? field.checked : field.value;
+  });
+  const hasValues = Boolean(fields['book-service'] || fields['book-dentist'] || fields['book-date'] || fields['book-time']
+    || String(fields['book-notes'] || '').trim() || String(fields['book-payment-mobile'] || '').trim()
+    || fields['book-payment-ack'] || (fields['book-payment-method'] && fields['book-payment-method'] !== 'Cash'));
+  if (!hasValues && patientBookingDraftStep === 0) { clearPatientBookingFormDraftForUser(currentUser?.id); return; }
+  try { sessionStorage.setItem(patientBookingFormDraftKey(currentUser?.id), JSON.stringify({ fields, step: patientBookingDraftStep })); }
+  catch { /* session storage may be disabled */ }
+}
+
+async function restorePatientBookingDraft() {
+  let draft;
+  try { draft = JSON.parse(sessionStorage.getItem(patientBookingFormDraftKey(currentUser?.id)) || 'null'); }
+  catch { return; }
+  if (!draft?.fields || typeof draft.fields !== 'object') return;
+  const form = document.getElementById('booking-form');
+  if (!form) return;
+  patientBookingDraftStep = Math.max(0, Math.min(3, Number(draft.step) || 0));
+  Object.entries(draft.fields).forEach(([id, value]) => {
+    const field = document.getElementById(id);
+    if (!field || value === undefined || value === null) return;
+    if (field.type === 'checkbox') field.checked = value === true;
+    else if (!(field instanceof HTMLSelectElement) || [...field.options].some((option) => option.value === String(value))) field.value = String(value);
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await bookingApi.refreshBookingSlots();
+  const time = document.getElementById('book-time');
+  const requestedTime = draft.fields['book-time'];
+  if (time && requestedTime && [...time.options].some((option) => option.value === String(requestedTime) && !option.disabled)) {
+    time.value = String(requestedTime);
+    time.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  bookingSteps?.refresh();
+  bookingSteps?.showStep(patientBookingDraftStep, { focus: false });
+  bookingApi.updateBookingSummary();
+}
 
 async function loadSession() {
   const res = await api.get('auth/me.php');
@@ -107,11 +154,13 @@ notificationsApi = createNotifications({ el });
 const appointmentsApi = createAppointments({
   el,
   getRole: () => role,
+  getPatientId: () => currentUser?.id,
   refreshNotifications: () => renderNotifications(),
 });
 
 const bookingApi = createBooking({
   getServiceCatalog: () => (servicesApi ? servicesApi.getCatalog() : []),
+  getPatientId: () => currentUser?.id,
   onBooked: async (bookingResult) => {
     // Success screen in place of the automatic jump; the button below still
     // opens My Appointments with the new appointment highlighted.
@@ -164,7 +213,15 @@ const bookingSteps = document.getElementById('booking-form') ? createBookingStep
     return picked;
   })(),
   onClose: () => switchView('patient-home'),
+  onStepChange: (step) => savePatientBookingDraft(step),
+  onDiscard: () => {
+    clearPatientBookingFormDraftForUser(currentUser?.id);
+    bookingApi.updateBookingSummary();
+    bookingApi.refreshBookingSlots();
+  },
 }) : null;
+document.getElementById('booking-form')?.addEventListener('input', () => savePatientBookingDraft());
+document.getElementById('booking-form')?.addEventListener('change', () => savePatientBookingDraft());
 
 // Created after bookingApi so updateBookingSummary can call back into it.
 servicesApi = createServices({
@@ -243,9 +300,12 @@ async function initApp() {
       await switchView(requestedView, { push: false });
     } else if (role === 'secretary') await switchView('admin-appointments', { push: false });
     else if (activeView) await switchView(activeView.id.replace('view-', ''), { push: false });
+    patientBookingDraftEnabled = role === 'patient';
+    if (role === 'patient' && requestedView === 'patient-book') await restorePatientBookingDraft();
     if (role === 'patient' && completePendingBooking && requestedView === 'patient-book') {
       await bookingApi.completePendingGuestBooking();
     }
+    if (role === 'patient') appointmentsApi.resumeRescheduleApt();
   } catch (err) {
     console.error('Init error:', err);
     showToast('Application failed to load. Please refresh and try again.', 'error');
@@ -415,10 +475,10 @@ ${navItem('admin-activity', 'Activity Log', ICONS.activity)}
       '<li><a href="#" class="nav-link' + (active ? ' active' : '') + extra + '" data-view="' + view + '">' + label + '</a></li>';
     navbarSlot.innerHTML = `
     <header class="top-navbar patient-topbar" id="top-navbar">
-      <button type="button" class="patient-topbar__brand" data-navigate="patient-home" aria-label="BR Dental Clinic portal home">
+      <a href="./" class="patient-topbar__brand" aria-label="BR Dental Clinic home">
         <img src="brand-icon.png" alt="" width="40" height="40">
         <span><strong data-clinic="name">BR Dental Clinic</strong><small>Patient portal</small></span>
-      </button>
+      </a>
       <nav class="patient-nav" id="app-sidebar" aria-label="Main navigation">
         <div class="patient-nav__head"><strong>Menu</strong><button type="button" class="btn-icon" id="sidebar-close-btn" aria-label="Close navigation menu" aria-controls="app-sidebar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></div>
         <ul>
@@ -822,6 +882,11 @@ function bindEvents() {
 
   appointmentsApi.bindAdminAppointmentFilters();
   servicesApi.bindServiceCards();
+  window.addEventListener('storage', async (event) => {
+    if (event.key !== 'br-dental-service-catalog-updated') return;
+    await renderServices();
+    if (role === 'patient') await patientHome.renderHomeServices();
+  });
   dashboardApi.bindDashboard();
   // Reports buttons are wired by modules/reports.js.
   initReports();
@@ -1235,6 +1300,7 @@ function bindEvents() {
   // Archive buttons are wired by modules/users.js.
   initUsers({
     onRestored: async () => {
+      await renderServices();
       await renderAdminAppointments();
       await renderAdminTodayAppointments();
       await renderAdminRecords();

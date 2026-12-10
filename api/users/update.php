@@ -48,7 +48,12 @@ try {
             $chk = $pdo->prepare('SELECT id FROM users WHERE email = ? AND id <> ?');
             $chk->execute([$v, $id]);
             if ($chk->fetch()) $fieldErrors['email'] = 'That email address is already in use.';
-            else $changes['email'] = $v;
+            else {
+                $pending = $pdo->prepare('SELECT id FROM pending_patient_signups WHERE email = ? LIMIT 1');
+                $pending->execute([$v]);
+                if ($pending->fetch()) $fieldErrors['email'] = 'That email address is already in use.';
+                else $changes['email'] = $v;
+            }
         }
     }
     if (($v = $textField('phone_number')) !== null) {

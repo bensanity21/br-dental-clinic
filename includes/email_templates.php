@@ -89,14 +89,6 @@ function brEmailMutedNote(string $text): string
         . htmlspecialchars($text, ENT_QUOTES, 'UTF-8') . '</p>';
 }
 
-function brEmailFallbackLink(string $url): string
-{
-    $u = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
-    return '<p style="margin:4px 0 0;font-size:12px;line-height:1.6;color:#8A97A3;word-break:break-all;">'
-        . 'Button not working? Copy and paste this link into your browser:<br>'
-        . '<a href="' . $u . '" style="color:#137360;">' . $u . '</a></p>';
-}
-
 /** Verification email: subject + HTML + plain text. */
 function brVerificationEmail(string $firstName, string $verifyUrl): array
 {
@@ -107,8 +99,7 @@ function brVerificationEmail(string $firstName, string $verifyUrl): array
         . brEmailParagraph($greet)
         . brEmailParagraph('Welcome to BR Dental Clinic! To protect your patient records and finish setting up your account, please confirm your email address by clicking the button below.')
         . brEmailCtaButton($verifyUrl, 'Verify Email Address')
-        . brEmailMutedNote('For your security, this verification link will expire in 30 minutes. If you didn’t create a BR Dental Clinic account, you can safely ignore this email.')
-        . brEmailFallbackLink($verifyUrl);
+        . brEmailMutedNote('For your security, this verification link will expire in 30 minutes. If you didn’t create a BR Dental Clinic account, you can safely ignore this email.');
 
     $html = brEmailShell($inner, 'Confirm your email to activate your BR Dental Clinic patient account.');
     $text = "Hi {$greet}\n\n"

@@ -70,7 +70,7 @@ if ($method === 'GET') {
         }
         $limit = min(100, max(1, (int)$limitRaw));
         $q = mb_substr(trim($qRaw), 0, 100);
-        $conditions = [];
+        $conditions = ["NOT EXISTS (SELECT 1 FROM archives ar WHERE ar.original_table = 'services' AND ar.record_id = services.id)"];
         $args = [];
         if ($q !== '') {
             $conditions[] = '(service_name LIKE ? OR description LIKE ?)';
@@ -94,6 +94,7 @@ if ($method === 'GET') {
         SELECT id, service_name, description, price, duration_minutes, is_active,
                " . serviceImageUrlSelect($pdo) . "
         FROM services
+        WHERE NOT EXISTS (SELECT 1 FROM archives ar WHERE ar.original_table = 'services' AND ar.record_id = services.id)
         ORDER BY is_active DESC, service_name ASC
     ");
     respondSuccess('Services retrieved', $stmt->fetchAll());
@@ -193,30 +194,24 @@ if ($method === 'DELETE') {
     if ((!is_int($id) && !(is_string($id) && ctype_digit($id))) || (int)$id < 1) respondError('Service ID must be a positive integer.', null, 400);
     $id = (int)$id;
 
-    $stmt = $pdo->prepare('SELECT id, service_name, description, price, duration_minutes, is_active FROM services WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT * FROM services WHERE id = ? FOR UPDATE');
     $stmt->execute([$id]);
     $service = $stmt->fetch();
     if (!$service) respondError('Service not found.', null, 404);
 
-    $stmt = $pdo->prepare('SELECT COUNT(*) FROM appointments WHERE service_id = ?');
-    $stmt->execute([$id]);
-    $inUse = (int)$stmt->fetchColumn();
-
-    if ($inUse > 0) {
-        // Still referenced by appointments: deactivate instead of archiving,
-        // so those appointments keep a valid service row.
-        $pdo->prepare('UPDATE services SET is_active = 0 WHERE id = ?')->execute([$id]);
-        logActivity($pdo, 'service.deactivate', 'services', (int)$id,
-            "Service \"{$service['service_name']}\" set inactive because $inUse appointment(s) use it.",
-            ['appointments' => $inUse]);
-        respondSuccess('This service is used by ' . $inUse . ' appointment(s), so it was set to inactive instead of being archived.');
-    }
-
     $pdo->beginTransaction();
     try {
+        $existingArchive = $pdo->prepare("SELECT id FROM archives WHERE original_table = 'services' AND record_id = ? LIMIT 1 FOR UPDATE");
+        $existingArchive->execute([$id]);
+        if ($existingArchive->fetchColumn()) {
+            $pdo->rollBack();
+            respondError('This service is already in the archive.', null, 409);
+        }
+        // Keep the service row so existing appointments retain their foreign
+        // key. The archive entry hides it from the live catalog until restored.
+        $pdo->prepare('UPDATE services SET is_active = 0 WHERE id = ?')->execute([$id]);
         $pdo->prepare('INSERT INTO archives (original_table, record_id, record_data, deleted_by) VALUES (?, ?, ?, ?)')
             ->execute(['services', $id, json_encode($service, JSON_UNESCAPED_UNICODE), $_SESSION['user_id']]);
-        $pdo->prepare('DELETE FROM services WHERE id = ?')->execute([$id]);
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();

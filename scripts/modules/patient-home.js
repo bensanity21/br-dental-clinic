@@ -6,7 +6,7 @@
 // loads: appointments/mine.php and the active service catalog.
 import { api } from '../api.js?v=14';
 import { escapeHtml } from '../escape.js';
-import { serviceMediaHtml, bindServiceMediaFallback } from '../service-media.js?v=1';
+import { serviceMediaHtml, bindServiceMediaFallback } from '../service-media.js?v=3';
 
 const ACTIVE_STATUSES = ['Pending', 'Approved'];
 const HOME_SERVICE_COUNT = 6;
@@ -163,5 +163,5 @@ export function createPatientHome({ getUser, getCatalog, loadServices, onBookSer
     await Promise.all([renderNextAppointment(), renderHomeServices()]);
   }
 
-  return { render, renderNextAppointment, openVisitsSection };
+  return { render, renderNextAppointment, renderHomeServices, openVisitsSection };
 }

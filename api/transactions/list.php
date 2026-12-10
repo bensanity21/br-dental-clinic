@@ -73,12 +73,14 @@ $pages = max(1, (int)ceil($total / $limit));
 $page = min($page, $pages);
 $offset = ($page - 1) * $limit;
 $stmt = $pdo->prepare("SELECT t.id, t.appointment_id, t.dental_record_id, t.patient_id, u.full_name AS patient_name,
-        t.service_id, t.service_name, t.currency, t.base_amount, t.discount_amount, t.discount_reason, t.status,
+        t.service_id, t.service_name, s.description AS service_description, s.duration_minutes AS service_duration_minutes,
+        s.is_active AS service_is_active, t.currency, t.base_amount, t.discount_amount, t.discount_reason, t.status,
         t.created_at, t.updated_at, a.appointment_date, a.time_slot, a.visit_type,
         COALESCE((SELECT SUM(i.amount) FROM clinic_transaction_addons i WHERE i.transaction_id = t.id), 0) AS addons_total,
         COALESCE((SELECT SUM(p.amount) FROM clinic_transaction_payments p WHERE p.transaction_id = t.id), 0) AS amount_paid
     FROM clinic_transactions t JOIN users u ON u.id = t.patient_id
     LEFT JOIN appointments a ON a.id = t.appointment_id
+    LEFT JOIN services s ON s.id = t.service_id
     $whereSql
     ORDER BY t.created_at DESC, t.id DESC LIMIT $limit OFFSET $offset");
 $stmt->execute($params);

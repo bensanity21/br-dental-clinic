@@ -22,6 +22,21 @@ function createEmailVerificationToken(PDO $pdo, int $userId): string
     return $rawToken;
 }
 
+/** Create a verification token for a staged signup, before it is a user account. */
+function createPendingEmailVerificationToken(PDO $pdo, int $pendingSignupId): string
+{
+    if (!$pdo->inTransaction()) {
+        throw new LogicException('Email verification tokens must be created in a transaction.');
+    }
+    $pdo->prepare('UPDATE email_verifications SET used_at = NOW() WHERE pending_signup_id = ? AND used_at IS NULL')
+        ->execute([$pendingSignupId]);
+    $rawToken = bin2hex(random_bytes(32));
+    $pdo->prepare('INSERT INTO email_verifications (user_id, pending_signup_id, token_hash, expires_at)
+        VALUES (NULL, ?, ?, DATE_ADD(NOW(), INTERVAL ' . EMAIL_VERIFICATION_TTL_MINUTES . ' MINUTE))')
+        ->execute([$pendingSignupId, hash('sha256', $rawToken)]);
+    return $rawToken;
+}
+
 function emailVerificationLink(string $rawToken): string
 {
     $base = defined('APP_BASE_URL') ? APP_BASE_URL : '';

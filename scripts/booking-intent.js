@@ -1,6 +1,8 @@
 // Short-lived booking intent carried through guest authentication. The browser
 // storage copy is a convenience; an encrypted PHP session copy is the fallback.
 export const PENDING_BOOKING_KEY = 'br-dental-clinic-pending-booking';
+export const GUEST_BOOKING_DRAFT_KEY = 'br-dental-clinic-guest-booking-draft';
+export const PATIENT_BOOKING_FORM_DRAFT_KEY = 'br-dental-clinic-patient-booking-form-draft';
 const PENDING_TTL_MS = 30 * 60 * 1000;
 const isValidTimeSlot = (value) => /^(?:(?:[01]\d|2[0-3]):[0-5]\d|(?:0?[1-9]|1[0-2]):[0-5]\d\s?(?:AM|PM))$/i.test(value);
 
@@ -128,3 +130,31 @@ export async function clearPendingBookingOnServer() {
 }
 
 export function clearPendingBooking() { removePending(); }
+
+export function clearGuestBookingDraft() {
+  try { window.sessionStorage.removeItem(GUEST_BOOKING_DRAFT_KEY); } catch { /* storage may be disabled */ }
+}
+
+export function clearPatientBookingFormDraft() {
+  try {
+    const storage = window.sessionStorage;
+    for (let i = storage.length - 1; i >= 0; i -= 1) {
+      const key = storage.key(i);
+      if (key && key.startsWith(PATIENT_BOOKING_FORM_DRAFT_KEY + ':')) storage.removeItem(key);
+    }
+  } catch { /* storage may be disabled */ }
+}
+
+export function patientBookingFormDraftKey(userId) {
+  const id = Number(userId);
+  return Number.isSafeInteger(id) && id > 0
+    ? PATIENT_BOOKING_FORM_DRAFT_KEY + ':' + id
+    : PATIENT_BOOKING_FORM_DRAFT_KEY + ':anonymous';
+}
+
+export function clearPatientBookingFormDraftForUser(userId) {
+  try {
+    const id = Number(userId);
+    if (Number.isSafeInteger(id) && id > 0) window.sessionStorage.removeItem(patientBookingFormDraftKey(id));
+  } catch { /* storage may be disabled */ }
+}

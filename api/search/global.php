@@ -54,7 +54,7 @@ if ($user['role'] === 'super-admin') {
 
     $stmt = $pdo->prepare(
         "SELECT id, full_name, email FROM users
-         WHERE role = 'patient' AND archived_at IS NULL AND (full_name LIKE ? OR email LIKE ?)
+         WHERE role = 'patient' AND email_verified_at IS NOT NULL AND archived_at IS NULL AND (full_name LIKE ? OR email LIKE ?)
          ORDER BY full_name ASC LIMIT 20"
     );
     $stmt->execute([$like, $like]);

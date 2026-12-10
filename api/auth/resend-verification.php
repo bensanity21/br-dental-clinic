@@ -34,6 +34,40 @@ if ($rate['limited']) {
 }
 
 $generic = 'If this address belongs to an unverified patient account and email delivery succeeds, a new link will be sent. Check your inbox and Spam/Junk folder. Links expire after 30 minutes.';
+$pendingLookup = $pdo->prepare('SELECT id FROM pending_patient_signups WHERE email = ? LIMIT 1');
+$pendingLookup->execute([$email]);
+$pendingId = (int)$pendingLookup->fetchColumn();
+if ($pendingId > 0) {
+    try {
+        $pdo->beginTransaction();
+        $pendingStmt = $pdo->prepare('SELECT id, full_name, email FROM pending_patient_signups WHERE id = ? FOR UPDATE');
+        $pendingStmt->execute([$pendingId]);
+        $pending = $pendingStmt->fetch();
+        if (!$pending) {
+            $pdo->rollBack();
+            respondSuccess($generic, ['cooldown_seconds' => 60]);
+        }
+        $recent = $pdo->prepare('SELECT COUNT(*) FROM email_verifications
+            WHERE pending_signup_id = ? AND created_at > (NOW() - INTERVAL 60 MINUTE)');
+        $recent->execute([$pendingId]);
+        if ((int)$recent->fetchColumn() >= EMAIL_VERIFICATION_MAX_SENDS_PER_HOUR) {
+            $pdo->rollBack();
+            respondSuccess($generic, ['cooldown_seconds' => 60]);
+        }
+        $token = createPendingEmailVerificationToken($pdo, $pendingId);
+        $sent = sendEmailVerification((string)$pending['email'], $token, $pending['full_name'] ?? null) === 'sent';
+        if ($sent) $pdo->commit();
+        else {
+            $pdo->rollBack();
+            error_log('Pending signup verification resend was not accepted by SMTP.');
+        }
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('Pending signup verification resend failed.');
+    }
+    respondSuccess($generic, ['cooldown_seconds' => 60]);
+}
+
 $lookup = $pdo->prepare("SELECT id FROM users WHERE email = ? AND role = 'patient' LIMIT 1");
 $lookup->execute([$email]);
 $userId = (int)$lookup->fetchColumn();

@@ -2,7 +2,7 @@
 import {
   esc, peso, duration, loadClinicInfo, loadServices, serviceImage,
   initSiteNav, initBookingLinks, stampYear,
-} from './site.js?v=12';
+} from './site.js?v=14';
 
 initSiteNav();
 initBookingLinks();
@@ -33,7 +33,7 @@ function paintServices() {
   list.innerHTML = visible.map((service) => {
     const name = esc(service.service_name);
     return '<article class="site-card site-service-card">' +
-      '<img src="' + esc(serviceImage(service.service_name)) + '" alt="" loading="lazy">' +
+      '<img src="' + esc(service.image_url || service.image_path || serviceImage(service.service_name)) + '" alt="" loading="lazy">' +
       '<div class="site-service-body">' +
         '<h3>' + name + '</h3>' +
         '<p>' + esc(service.description || 'Ask the clinic for more information about this treatment.') + '</p>' +
@@ -68,3 +68,6 @@ list?.addEventListener('click', (event) => {
 });
 
 renderServices();
+window.addEventListener('storage', (event) => {
+  if (event.key === 'br-dental-service-catalog-updated') renderServices();
+});

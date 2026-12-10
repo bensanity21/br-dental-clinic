@@ -203,6 +203,7 @@ export function createBookingSteps(config) {
     if (nextButton) nextButton.hidden = isLast;
     if (submitButton) submitButton.hidden = !isLast;
     if (isLast) renderReview();
+    config.onStepChange?.(current);
     if (focus) {
       const heading = steps[current].querySelector('.bk-step-title');
       heading?.setAttribute('tabindex', '-1');
@@ -510,15 +511,16 @@ export function createBookingSteps(config) {
   async function requestClose() {
     if (root.classList.contains('is-success') || !isDirty()) { config.onClose?.(); return; }
     const ok = await confirm({
-      title: 'Discard this booking?',
-      message: 'The details you entered will be cleared.',
+      title: 'Discard booking',
+      message: 'Discard booking',
       confirmLabel: 'Discard',
       cancelLabel: 'Keep editing',
       danger: true,
     });
     if (!ok) return;
     resetFlow();
-    config.onClose?.();
+    if (typeof config.onDiscard === 'function') config.onDiscard();
+    else config.onClose?.();
   }
 
   function resetFlow() {
@@ -628,5 +630,6 @@ export function createBookingSteps(config) {
     startOver,
     refresh() { renderChoices(serviceSelect); renderChoices(dentistSelect); renderTimes(); renderSummary(); calendar?.refresh(); },
     get snapshot() { return snapshot; },
+    get currentStep() { return current; },
   };
 }

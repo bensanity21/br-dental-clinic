@@ -14,7 +14,7 @@ try {
     $stmt = $pdo->query("
         SELECT id, full_name, email, phone_number, emergency_contact, date_of_birth, created_at
         FROM users
-        WHERE role = 'patient' AND archived_at IS NULL
+        WHERE role = 'patient' AND email_verified_at IS NOT NULL AND archived_at IS NULL
         ORDER BY full_name ASC, id ASC
         LIMIT 500
     ");

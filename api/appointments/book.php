@@ -41,7 +41,7 @@ if (mb_strlen($notes, 'UTF-8') > 10000) {
     respondError('Notes must be 10,000 characters or fewer.', null, 422);
 }
 try {
-    $payment = validateBookingPayment($data);
+    $payment = validateBookingPayment($data, true);
 } catch (InvalidArgumentException $e) {
     respondError($e->getMessage(), null, 422);
 }

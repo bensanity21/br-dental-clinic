@@ -60,8 +60,8 @@ export async function renderTransactions() {
         '</div>';
       return '<tr>' +
         '<td class="row-num">' + (rowBase + index + 1) + '</td>' +
-        '<td><strong>' + escapeHtml(row.patient_name || '—') + '</strong><div class="text-sub">' + escapeHtml(row.appointment_date || '—') + (row.time_slot ? ' · ' + escapeHtml(row.time_slot) : '') + ' · #'+ Number(row.appointment_id) + '</div></td>' +
-        '<td>' + escapeHtml(row.service_name || '—') + (row.visit_type ? '<div class="text-sub">' + escapeHtml(row.visit_type) + '</div>' : '') + '</td>' +
+        '<td><button type="button" class="text-link-button transaction-patient-link" data-patient-profile="' + Number(row.patient_id) + '">' + escapeHtml(row.patient_name || '—') + '</button><div class="text-sub">' + escapeHtml(row.appointment_date || '—') + (row.time_slot ? ' · ' + escapeHtml(row.time_slot) : '') + ' · #'+ Number(row.appointment_id) + '</div></td>' +
+        '<td><button type="button" class="text-link-button transaction-service-link" data-tx-service="' + Number(row.id) + '">' + escapeHtml(row.service_name || '—') + '</button>' + (row.visit_type ? '<div class="text-sub">' + escapeHtml(row.visit_type) + '</div>' : '') + '</td>' +
         '<td>' + money(row.base_amount, row.currency) + '</td>' +
         '<td>' + money(row.addons_total, row.currency) + '</td>' +
         '<td>' + money(row.discount_amount, row.currency) + (row.discount_reason ? '<div class="text-sub">' + escapeHtml(row.discount_reason) + '</div>' : '') + '</td>' +
@@ -75,6 +75,25 @@ export async function renderTransactions() {
     loading = false;
     if (renderQueued) { renderQueued = false; renderTransactions(); }
   }
+}
+
+async function showServiceDetails(transactionId) {
+  const item = lastRows.find((entry) => Number(entry.id) === transactionId);
+  if (!item) { showToast('Could not load this service.', 'error'); return; }
+  const details = [
+    ['Service', item.service_name || '—'],
+    ['Description', item.service_description || 'Service description is not available.'],
+    ['Duration', item.service_duration_minutes ? item.service_duration_minutes + ' minutes' : 'Not specified'],
+    ['Service status', item.service_is_active === null || item.service_is_active === undefined
+      ? 'Historical service details'
+      : (Number(item.service_is_active) === 1 ? 'Active' : 'Inactive')],
+    ['Visit type', item.visit_type || 'Standard visit'],
+    ['Recorded base price', money(item.base_amount, item.currency)],
+  ];
+  const body = '<dl class="patient-profile-modal-list">' + details.map(([label, value]) =>
+    '<div><dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(String(value)) + '</dd></div>'
+  ).join('') + '</dl>';
+  await openModal('Service details', body, [{ text: 'Close', class: 'btn-outline', value: false }]);
 }
 
 async function editTransaction(id) {
@@ -204,9 +223,11 @@ export function initTransactions({ getRole }) {
   document.getElementById('btn-manage-transaction-addons')?.addEventListener('click', manageAddons);
   if (role !== 'super-admin') document.getElementById('btn-manage-transaction-addons')?.remove();
   document.getElementById('transactions-tbody')?.addEventListener('click', async (event) => {
+    const service = event.target.closest('[data-tx-service]');
     const edit = event.target.closest('[data-tx-edit]');
     const pay = event.target.closest('[data-tx-pay]');
     const history = event.target.closest('[data-tx-history]');
+    if (service) { await showServiceDetails(Number(service.dataset.txService)); return; }
     if (edit) await editTransaction(Number(edit.dataset.txEdit));
     if (pay) await recordPayment(Number(pay.dataset.txPay));
     if (history) await paymentHistory(Number(history.dataset.txHistory));

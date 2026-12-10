@@ -1,6 +1,7 @@
 // scripts/modules/dashboard.js - admin KPI dashboard, patient table, profile modal.
 import { api, showToast, openModal, confirmModal, escapeHtml } from '../portal-context.js?v=6';
 import { createPager } from '../pagination.js?v=1';
+import { statusBadge } from '../status-badge.js?v=1';
 
 /**
  * @param {{
@@ -77,6 +78,7 @@ export function createDashboard({ el, getRole }) {
       ['Patient ID', profile.patient_code || profile.id], ['Full name', profile.full_name], ['Email', profile.email], ['Phone', profile.phone_number],
       ['Emergency contact person', profile.emergency_contact], ['Emergency contact phone', profile.emergency_contact_phone], ['Address', profile.home_address],
       ['Date of birth', profile.date_of_birth], ['Registered', profile.created_at],
+      ['Email verification', statusBadge('active', 'Verified Account')],
     ];
     const next = profile.next_appointment;
     const latest = profile.latest_record;
@@ -89,7 +91,7 @@ export function createDashboard({ el, getRole }) {
       ...(profile.suspension_reason ? [['Suspension reason', profile.suspension_reason]] : []),
     ];
     const list = (items) => '<dl class="patient-profile-modal-list">' + items.map(([label, value]) =>
-      '<div><dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(display(value)) + '</dd></div>'
+      '<div><dt>' + escapeHtml(label) + '</dt><dd>' + (label === 'Email verification' ? value : escapeHtml(display(value))) + '</dd></div>'
     ).join('') + '</dl>';
     const body = '<div class="patient-profile-modal-layout"><section class="patient-profile-modal-section"><h3>Profile details</h3>' + list(fields) + '</section>' +
       '<section class="patient-profile-modal-section"><h3>Visit summary</h3>' + list(summary) + '</section></div>';
@@ -125,12 +127,11 @@ export function createDashboard({ el, getRole }) {
     let searchTimer;
     if (search) search.addEventListener('input', () => { patientsPager.reset(); clearTimeout(searchTimer); searchTimer = setTimeout(renderAdminPatients, 180); });
 
-    const profileTables = [el.adminPatientsTbody, el.adminAppointmentsTbody, el.adminTodayTbody].filter(Boolean);
-    profileTables.forEach((table) => table.addEventListener('click', (event) => {
+    document.addEventListener('click', (event) => {
       const trigger = event.target.closest('[data-patient-profile]');
       if (!trigger) return;
       showPatientProfileModal(trigger.dataset.patientProfile);
-    }));
+    });
   }
 
   return {

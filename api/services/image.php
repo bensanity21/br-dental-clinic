@@ -73,6 +73,6 @@ $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);
 if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) respondError('Image not found.', null, 404);
 header('Content-Type: ' . $mime);
 header('Content-Length: ' . (string)filesize($path));
-header('Cache-Control: private, max-age=300');
+header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
 readfile($path);

@@ -157,7 +157,7 @@ try {
     $requiredTables = [
         'users', 'appointments', 'dental_records', 'dentists', 'services',
         'sessions', 'notifications', 'activity_logs', 'archives',
-        'password_resets', 'email_verifications', 'mfa_recovery_codes',
+        'password_resets', 'email_verifications', 'pending_patient_signups', 'mfa_recovery_codes',
         'login_rate_limits', 'admin_ip_allowlist', 'clinic_settings',
         'clinic_schedules', 'dentist_availability', 'follow_up_tasks',
     ];

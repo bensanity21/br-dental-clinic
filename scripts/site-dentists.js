@@ -2,7 +2,7 @@
 // appointment date picker.
 import {
   esc, initials, loadClinicInfo, loadDentists, initSiteNav, initBookingLinks, stampYear,
-} from './site.js?v=12';
+} from './site.js?v=13';
 import { renderAllClinicHours } from './clinic-hours.js?v=1';
 import { createBookingCalendar, formatLongDate } from './booking-calendar.js?v=1';
 

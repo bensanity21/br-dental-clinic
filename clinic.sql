@@ -421,12 +421,32 @@ CREATE TABLE `users` (
   KEY `idx_users_email_verified` (`email_verified_at`)
 ) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `pending_patient_signups`;
+CREATE TABLE `pending_patient_signups` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `full_name` varchar(100) NOT NULL,
+  `email` varchar(150) NOT NULL,
+  `password_hash` varchar(255) NOT NULL,
+  `phone_number` varchar(255) DEFAULT NULL,
+  `phone_number_hash` char(64) DEFAULT NULL,
+  `emergency_contact` text DEFAULT NULL,
+  `emergency_contact_phone` varchar(255) DEFAULT NULL,
+  `home_address` text DEFAULT NULL,
+  `date_of_birth` text DEFAULT NULL,
+  `privacy_policy_version` varchar(32) DEFAULT NULL,
+  `privacy_consent_at` datetime DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_pending_patient_email` (`email`),
+  KEY `idx_pending_patient_created` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 DROP TABLE IF EXISTS `email_verifications`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `email_verifications` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-  `user_id` int(10) unsigned NOT NULL,
+  `user_id` int(10) unsigned DEFAULT NULL,
+  `pending_signup_id` int(10) unsigned DEFAULT NULL,
   `token_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'SHA-256 of the emailed token; raw token is never stored',
   `expires_at` datetime NOT NULL,
   `used_at` datetime DEFAULT NULL,
@@ -434,8 +454,10 @@ CREATE TABLE `email_verifications` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_email_verifications_token` (`token_hash`),
   KEY `idx_email_verifications_user_created` (`user_id`,`created_at`),
+  KEY `idx_email_verifications_pending_created` (`pending_signup_id`,`created_at`),
   KEY `idx_email_verifications_expiry` (`expires_at`),
-  CONSTRAINT `fk_email_verifications_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+  CONSTRAINT `fk_email_verifications_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_email_verifications_pending_signup` FOREIGN KEY (`pending_signup_id`) REFERENCES `pending_patient_signups` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `mfa_recovery_codes`;

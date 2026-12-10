@@ -50,7 +50,9 @@ async function renderFollowUpTasks() {
   const rowBase = tasksPager.offset();
   tbody.innerHTML = rows.map((row, index) => {
     const due = row.due_date ? escapeHtml(row.due_date) : '—';
-    const patient = escapeHtml(row.patient_name || '—');
+    const patient = row.patient_id
+      ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(row.patient_id) + '">' + escapeHtml(row.patient_name || '—') + '</button>'
+      : escapeHtml(row.patient_name || '—');
     const appt = row.appointment_date
       ? escapeHtml(row.appointment_date + (row.time_slot ? ' · ' + row.time_slot : ''))
       : '—';
@@ -97,7 +99,9 @@ async function renderScheduledFollowUps() {
   const rowBase = checkupsPager.offset();
   tbody.innerHTML = rows.map((appointment, index) => '<tr data-focus-key="appointment-' + Number(appointment.id) + '">' +
     '<td class="row-num">' + (rowBase + index + 1) + '</td>' +
-    '<td>' + escapeHtml(appointment.patient_name || '—') + '</td>' +
+    '<td>' + (appointment.patient_id
+      ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(appointment.patient_id) + '">' + escapeHtml(appointment.patient_name || '—') + '</button>'
+      : escapeHtml(appointment.patient_name || '—')) + '</td>' +
     '<td>' + escapeHtml(appointment.appointment_date || '—') + ' · ' + escapeHtml(appointment.time_slot || '—') + '</td>' +
     '<td>' + escapeHtml(appointment.service_name || '—') + (appointment.visit_type ? '<div class="text-sub">' + escapeHtml(appointment.visit_type) + '</div>' : '') + '</td>' +
     '<td>' + escapeHtml(appointment.dentist_name || '—') + '</td>' +

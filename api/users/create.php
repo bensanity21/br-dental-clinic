@@ -39,6 +39,9 @@ if (strlen($password) > 72) {
 $chk = $pdo->prepare('SELECT id FROM users WHERE email = ?');
 $chk->execute([$email]);
 if ($chk->fetch()) { respondError('Email already registered.', null, 409); }
+$pending = $pdo->prepare('SELECT id FROM pending_patient_signups WHERE email = ? LIMIT 1');
+$pending->execute([$email]);
+if ($pending->fetch()) { respondError('Email already registered.', null, 409); }
 
 $hash = password_hash($password, PASSWORD_BCRYPT);
 

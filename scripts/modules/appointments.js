@@ -6,14 +6,30 @@ import { statusBadge } from '../status-badge.js?v=1';
 import { createPager } from '../pagination.js?v=1';
 import { renderReceiptHtml, ensureReceiptStyles, printReceipt, downloadReceiptPdf } from '../receipt-view.js?v=1';
 
+const RESCHEDULE_MODAL_KEY = 'br-dental-clinic-reschedule-modal';
+
+function rescheduleModalKey(userId) {
+  const id = Number(userId);
+  return Number.isSafeInteger(id) && id > 0 ? RESCHEDULE_MODAL_KEY + ':' + id : '';
+}
+
+function clearRescheduleModalDraft(userId) {
+  const key = rescheduleModalKey(userId);
+  try { if (key) window.sessionStorage.removeItem(key); } catch { /* storage may be disabled */ }
+}
+
 /**
  * @param {{
  *   el: Record<string, HTMLElement|null>,
  *   getRole: () => string,
+ *   getPatientId: () => number,
  *   refreshNotifications: () => Promise<void>|void,
  * }} deps
  */
-export function createAppointments({ el, getRole, refreshNotifications }) {
+export function createAppointments({ el, getRole, getPatientId, refreshNotifications }) {
+  document.addEventListener('br:modal-closed', (event) => {
+    if (event.detail?.title === 'Reschedule Appointment') clearRescheduleModalDraft(getPatientId?.());
+  });
   const adminApptPager = createPager({
     bottom: 'admin-appointments-bottom-pagination', top: 'admin-appointments-top-pagination',
     noun: 'appointments', label: 'Appointment pages', onChange: () => renderAdminAppointments(),
@@ -123,10 +139,20 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
   async function renderPatientAppointments(seedAppointment = null) {
     const res = await api.get('appointments/mine.php');
     if (!res.success) { showToast('Failed to load appointments.', 'error'); return; }
-    const appts = res.data || [];
+    const appts = (res.data || []).slice();
     if (seedAppointment?.id && !appts.some((appointment) => Number(appointment.id) === Number(seedAppointment.id))) {
       appts.unshift(seedAppointment);
     }
+    const patientStatusOrder = { pending: 0, approved: 1, completed: 2, cancelled: 3 };
+    appts.sort((a, b) => {
+      const aStatus = String(a.status || 'Pending').toLowerCase();
+      const bStatus = String(b.status || 'Pending').toLowerCase();
+      const statusOrder = (patientStatusOrder[aStatus] ?? 4) - (patientStatusOrder[bStatus] ?? 4);
+      if (statusOrder) return statusOrder;
+      return String(b.appointment_date || '').localeCompare(String(a.appointment_date || ''))
+        || String(b.time_slot || '').localeCompare(String(a.time_slot || ''))
+        || Number(b.id || 0) - Number(a.id || 0);
+    });
     const followupAppointments = appts.filter((appointment) =>
       appointment.visit_type || appointment.source_record_id || appointment.source_appointment_id
     );
@@ -289,7 +315,7 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
             '<tr data-focus-key="appointment-' + Number(a.id) + '">' +
             '<td class="row-num">' + (rowBase + index + 1) + '</td>' +
             '<td>' + escapeHtml(a.appointment_date) + ' (' + escapeHtml(a.time_slot) + ')</td>' +
-            '<td>' + (role === 'super-admin' ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(a.patient_id) + '">' + escapeHtml(a.patient_name || '') + '</button>' : escapeHtml(a.patient_name || '')) + '</td>' +
+            '<td>' + (a.patient_id ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(a.patient_id) + '">' + escapeHtml(a.patient_name || '') + '</button>' : escapeHtml(a.patient_name || '')) + '</td>' +
             '<td>' + escapeHtml(a.service_name || '') + (a.visit_type ? '<div class="text-sub">' + escapeHtml(a.visit_type) + '</div>' : '') + '</td>' +
             '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
             '<td>' + statusBadge(a.status || 'Pending') + '</td>' +
@@ -386,7 +412,7 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
     el.adminTodayTbody.innerHTML = todayAppts.map((a) => (
       '<tr>' +
       '<td>' + escapeHtml(a.time_slot) + '</td>' +
-      '<td>' + (role === 'super-admin' ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(a.patient_id) + '">' + escapeHtml(a.patient_name || '') + '</button>' : escapeHtml(a.patient_name || '')) + '</td>' +
+      '<td>' + (a.patient_id ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(a.patient_id) + '">' + escapeHtml(a.patient_name || '') + '</button>' : escapeHtml(a.patient_name || '')) + '</td>' +
       '<td>' + escapeHtml(a.service_name || '') + '</td>' +
       '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
       '<td>' + statusBadge(a.status || 'Pending') + '</td>' +
@@ -411,6 +437,10 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
   }
 
   async function rescheduleApt(id, currentDate) {
+    const draftKey = rescheduleModalKey(getPatientId?.());
+    try {
+      if (draftKey) sessionStorage.setItem(draftKey, JSON.stringify({ id: Number(id), date: String(currentDate || '') }));
+    } catch { /* modal recovery is best effort when storage is disabled */ }
     const body = '' +
       '<div class="form-group"><label for="resched-date">New date</label>' +
       '<input type="date" id="resched-date" value="' + escapeHtml(currentDate || '') + '" required></div>' +
@@ -499,6 +529,20 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
     loadSlots();
   }
 
+  function resumeRescheduleApt() {
+    try {
+      const draftKey = rescheduleModalKey(getPatientId?.());
+      const saved = draftKey ? JSON.parse(sessionStorage.getItem(draftKey) || 'null') : null;
+      const id = Number(saved?.id);
+      if (!Number.isSafeInteger(id) || id <= 0) return false;
+      rescheduleApt(id, String(saved?.date || ''));
+      return true;
+    } catch {
+      clearRescheduleModalDraft(getPatientId?.());
+      return false;
+    }
+  }
+
   return {
     renderPaginationNav,
     renderPatientAppointments,
@@ -509,5 +553,6 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
     renderAdminTodayAppointments,
     cancelApt,
     rescheduleApt,
+    resumeRescheduleApt,
   };
 }

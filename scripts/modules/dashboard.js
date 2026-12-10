@@ -1,5 +1,6 @@
 // scripts/modules/dashboard.js - admin KPI dashboard, patient table, profile modal.
 import { api, showToast, openModal, confirmModal, escapeHtml } from '../portal-context.js?v=6';
+import { createPager } from '../pagination.js?v=1';
 
 /**
  * @param {{
@@ -8,6 +9,11 @@ import { api, showToast, openModal, confirmModal, escapeHtml } from '../portal-c
  * }} deps
  */
 export function createDashboard({ el, getRole }) {
+  const patientsPager = createPager({
+    bottom: 'admin-patients-bottom-pagination', top: 'admin-patients-top-pagination',
+    noun: 'patients', label: 'Patient pages', onChange: () => renderAdminPatients(),
+  });
+
   async function renderDashboardIfRoleAdminOrDoctor() {
     const role = getRole();
     if (role !== 'super-admin') return;
@@ -26,34 +32,30 @@ export function createDashboard({ el, getRole }) {
   }
 
   async function renderAdminPatients() {
-    let res = await api.get('users/list.php?role=patient&page=1&limit=200');
+    const params = new URLSearchParams({ role: 'patient', ...patientsPager.params() });
+    const q = el.adminPatientsSearch?.value.trim() || '';
+    if (q) params.set('q', q);
+    const res = await api.get('users/list.php?' + params.toString());
+    const pagination = res.meta?.pagination || res.pagination || null;
     if (!res.success) {
       if (el.adminPatientsTbody) {
-        el.adminPatientsTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">' +
+        el.adminPatientsTbody.innerHTML = '<tr><td colspan="6" class="empty-cell">' +
           escapeHtml(res.message || 'Failed to load patients.') + '</td></tr>';
       }
+      patientsPager.update(null);
       showToast(res.message || 'Failed to load patients.', 'error');
       return;
     }
-    const patients = [...(res.data || [])];
-    const totalPages = Math.max(1, Number(res.pagination?.total_pages || res.meta?.pagination?.total_pages) || 1);
-    for (let page = 2; page <= totalPages; page += 1) {
-      res = await api.get('users/list.php?role=patient&page=' + page + '&limit=200');
-      if (!res.success) {
-        showToast(res.message || 'Could not load all patients.', 'error');
-        return;
-      }
-      patients.push(...(res.data || []));
-    }
+    const patients = res.data || [];
     if (el.adminPatientsTbody) {
-      const q = el.adminPatientsSearch ? el.adminPatientsSearch.value.toLowerCase() : '';
-      const filtered = patients.filter((p) => p.full_name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q));
-      if (filtered.length === 0) {
+      if (patients.length === 0) {
         const emptyMessage = q ? 'No patients found.' : 'No patients yet.';
-        el.adminPatientsTbody.innerHTML = '<tr><td colspan="5" class="empty-cell">' + escapeHtml(emptyMessage) + '</td></tr>';
+        el.adminPatientsTbody.innerHTML = '<tr><td colspan="6" class="empty-cell">' + escapeHtml(emptyMessage) + '</td></tr>';
       } else {
-        el.adminPatientsTbody.innerHTML = filtered.map((p) => (
+        const rowBase = patientsPager.offset();
+        el.adminPatientsTbody.innerHTML = patients.map((p, index) => (
           '<tr>' +
+          '<td class="row-num">' + (rowBase + index + 1) + '</td>' +
           '<td>' + escapeHtml(p.patient_code || String(Number(p.id))) + '</td>' +
           '<td><button type="button" class="text-link-button" data-patient-profile="' + Number(p.id) + '">' + escapeHtml(p.full_name) + '</button></td>' +
           '<td>' + escapeHtml(p.email) + '</td>' +
@@ -63,6 +65,7 @@ export function createDashboard({ el, getRole }) {
         )).join('');
       }
     }
+    patientsPager.update(pagination, patients.length);
   }
 
   async function showPatientProfileModal(patientId) {
@@ -119,7 +122,8 @@ export function createDashboard({ el, getRole }) {
 
   function bindDashboard() {
     const search = document.getElementById('admin-patient-search');
-    if (search) search.addEventListener('input', renderAdminPatients);
+    let searchTimer;
+    if (search) search.addEventListener('input', () => { patientsPager.reset(); clearTimeout(searchTimer); searchTimer = setTimeout(renderAdminPatients, 180); });
 
     const profileTables = [el.adminPatientsTbody, el.adminAppointmentsTbody, el.adminTodayTbody].filter(Boolean);
     profileTables.forEach((table) => table.addEventListener('click', (event) => {

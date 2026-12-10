@@ -33,6 +33,38 @@ if ($user['role'] === 'patient') {
         LIMIT 200
     ");
     $stmt->execute([$user['id']]);
+} elseif (isset($_GET['followups'])) {
+    // Staff: one page of follow-up checkups (appointments scheduled from a
+    // record or an earlier visit), for the paginated Follow-ups table.
+    $pageRaw = $_GET['page'] ?? '1';
+    $limitRaw = $_GET['limit'] ?? '10';
+    if (!is_string($pageRaw) || !ctype_digit($pageRaw) || !is_string($limitRaw) || !ctype_digit($limitRaw)) {
+        respondError('Page and limit must be positive integers.', null, 400);
+    }
+    $limit = min(100, max(1, (int)$limitRaw));
+    $where = "((a.visit_type IS NOT NULL AND a.visit_type <> '') OR a.source_record_id IS NOT NULL OR a.source_appointment_id IS NOT NULL)";
+    $total = (int)$pdo->query('SELECT COUNT(*) FROM appointments a WHERE ' . $where)->fetchColumn();
+    $totalPages = max(1, (int)ceil($total / $limit));
+    $page = min(max(1, (int)$pageRaw), $totalPages);
+    $offset = ($page - 1) * $limit;
+    $stmt = $pdo->prepare("
+        SELECT a.id, a.patient_id, a.dentist_id, a.service_id, a.appointment_date, a.time_slot, a.visit_type,
+               a.source_record_id, a.source_appointment_id, a.status,
+               s.service_name, d.full_name AS dentist_name, u.full_name AS patient_name,
+               fn.email_status AS followup_email_status
+        FROM appointments a
+        LEFT JOIN services s ON a.service_id = s.id
+        LEFT JOIN dentists d ON a.dentist_id = d.id
+        LEFT JOIN users u ON a.patient_id = u.id
+        LEFT JOIN appointment_followup_notifications fn ON fn.appointment_id = a.id
+        WHERE $where
+        ORDER BY a.appointment_date DESC, a.time_slot DESC, a.id DESC
+        LIMIT $limit OFFSET $offset
+    ");
+    $stmt->execute();
+    respondSuccess('Follow-up checkups retrieved', $stmt->fetchAll(), 200, [
+        'pagination' => ['page' => $page, 'limit' => $limit, 'total' => $total, 'total_pages' => $totalPages],
+    ]);
 } else {
     $stmt = $pdo->prepare("
         SELECT a.id, a.patient_id, a.dentist_id, a.service_id, a.appointment_date, a.time_slot, a.notes, a.visit_type,

@@ -1,11 +1,15 @@
 import { api, openModal, confirmModal, escapeHtml, showToast } from '../portal-context.js?v=6';
 import { statusBadge } from '../status-badge.js?v=1';
+import { createPager } from '../pagination.js?v=1';
 
-let page = 1;
-const pageSize = 25;
+const pager = createPager({
+  bottom: 'transactions-bottom-pagination', top: 'transactions-top-pagination',
+  noun: 'transactions', label: 'Transaction pages', onChange: () => renderTransactions(),
+});
 let query = '';
 let status = '';
 let loading = false;
+let renderQueued = false;
 let role = 'patient';
 let lastRows = [];
 
@@ -17,11 +21,13 @@ const money = (value, currency = 'PHP') => {
 
 export async function renderTransactions() {
   const tbody = document.getElementById('transactions-tbody');
-  if (!tbody || loading) return;
+  if (!tbody) return;
+  if (loading) { renderQueued = true; return; }
   loading = true;
-  tbody.innerHTML = '<tr><td colspan="10" class="empty-cell">Loading transactions…</td></tr>';
+  renderQueued = false;
+  tbody.innerHTML = '<tr><td colspan="11" class="empty-cell">Loading transactions…</td></tr>';
   try {
-    const params = new URLSearchParams({ page: String(page), limit: String(pageSize) });
+    const params = new URLSearchParams(pager.params());
     if (query) params.set('q', query);
     if (status) params.set('status', status);
     const from = document.getElementById('transactions-date-from')?.value || '';
@@ -30,18 +36,20 @@ export async function renderTransactions() {
     if (to) params.set('date_to', to);
     const result = await api.get('transactions/list.php?' + params.toString());
     if (!result.success) {
-      tbody.innerHTML = '<tr><td colspan="10" class="empty-cell">' + escapeHtml(result.message || 'Could not load transactions.') + '</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="11" class="empty-cell">' + escapeHtml(result.message || 'Could not load transactions.') + '</td></tr>';
+      pager.update(null);
       showToast(result.message || 'Could not load transactions.', 'error');
       return;
     }
     const rows = result.data || [];
     lastRows = rows;
+    if (pager.update(result.meta?.pagination, rows.length)) return;
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="10" class="empty-cell">No transactions match these filters. A visit invoice is created when an appointment is completed.</td></tr>';
-      paintPager(result.meta?.pagination);
+      tbody.innerHTML = '<tr><td colspan="11" class="empty-cell">No transactions match these filters. A visit invoice is created when an appointment is completed.</td></tr>';
       return;
     }
-    tbody.innerHTML = rows.map((row) => {
+    const rowBase = pager.offset();
+    tbody.innerHTML = rows.map((row, index) => {
       const cancel = row.status === 'Cancelled';
       // Paid invoices may still need authorized add-ons; server validation
       // prevents the revised total from dropping below money already received.
@@ -51,6 +59,7 @@ export async function renderTransactions() {
         '<button type="button" class="action-link action-link--gray" data-tx-history="' + Number(row.id) + '">History</button>' +
         '</div>';
       return '<tr>' +
+        '<td class="row-num">' + (rowBase + index + 1) + '</td>' +
         '<td><strong>' + escapeHtml(row.patient_name || '—') + '</strong><div class="text-sub">' + escapeHtml(row.appointment_date || '—') + (row.time_slot ? ' · ' + escapeHtml(row.time_slot) : '') + ' · #'+ Number(row.appointment_id) + '</div></td>' +
         '<td>' + escapeHtml(row.service_name || '—') + (row.visit_type ? '<div class="text-sub">' + escapeHtml(row.visit_type) + '</div>' : '') + '</td>' +
         '<td>' + money(row.base_amount, row.currency) + '</td>' +
@@ -62,24 +71,10 @@ export async function renderTransactions() {
         '<td>' + statusBadge(row.status) + '</td>' +
         '<td class="transaction-actions">' + actions + '</td></tr>';
     }).join('');
-    paintPager(result.meta?.pagination);
-  } finally { loading = false; }
-}
-
-function paintPager(meta) {
-  const nav = document.getElementById('transactions-pagination');
-  if (!nav) return;
-  const current = Number(meta?.page) || 1;
-  const total = Number(meta?.total_pages) || 1;
-  if (total <= 1) { nav.replaceChildren(); return; }
-  const pages = [...new Set([1, current - 1, current, current + 1, total].filter((n) => n >= 1 && n <= total))].sort((a, b) => a - b);
-  nav.innerHTML = '<button type="button" data-page="' + Math.max(1, current - 1) + '"' + (current === 1 ? ' disabled' : '') + '>Previous</button>' +
-    pages.map((n, i) => (i && n - pages[i - 1] > 1 ? '<span aria-hidden="true">…</span>' : '') + '<button type="button" data-page="' + n + '"' + (n === current ? ' aria-current="page" class="is-active"' : '') + '>' + n + '</button>').join('') +
-    '<button type="button" data-page="' + Math.min(total, current + 1) + '"' + (current === total ? ' disabled' : '') + '>Next</button>';
-  nav.querySelectorAll('[data-page]').forEach((button) => button.addEventListener('click', () => {
-    const next = Number(button.dataset.page);
-    if (next && next !== current) { page = next; renderTransactions(); }
-  }));
+  } finally {
+    loading = false;
+    if (renderQueued) { renderQueued = false; renderTransactions(); }
+  }
 }
 
 async function editTransaction(id) {
@@ -197,15 +192,15 @@ async function manageAddons() {
 
 export function initTransactions({ getRole }) {
   role = getRole();
+  let searchTimer;
   document.getElementById('transactions-search')?.addEventListener('input', (event) => {
-    query = event.target.value.trim(); page = 1; renderTransactions();
+    query = event.target.value.trim(); pager.reset(); clearTimeout(searchTimer); searchTimer = setTimeout(renderTransactions, 180);
   });
   document.getElementById('transactions-status')?.addEventListener('change', (event) => {
-    status = event.target.value; page = 1; renderTransactions();
+    status = event.target.value; pager.reset(); renderTransactions();
   });
   ['transactions-date-from', 'transactions-date-to'].forEach((id) =>
-    document.getElementById(id)?.addEventListener('change', () => { page = 1; renderTransactions(); }));
-  document.getElementById('btn-refresh-transactions')?.addEventListener('click', renderTransactions);
+    document.getElementById(id)?.addEventListener('change', () => { pager.reset(); renderTransactions(); }));
   document.getElementById('btn-manage-transaction-addons')?.addEventListener('click', manageAddons);
   if (role !== 'super-admin') document.getElementById('btn-manage-transaction-addons')?.remove();
   document.getElementById('transactions-tbody')?.addEventListener('click', async (event) => {

@@ -9,10 +9,10 @@ import { setButtonLoading } from './loading.js?v=1';
 import { showToast } from './toast.js';
 import { setLanguage, t } from './i18n.js?v=6';
 import { escapeHtml } from './escape.js';
-import { renderReport, initReports } from './modules/reports.js?v=2';
+import { renderReport, initReports } from './modules/reports.js?v=3';
 import { renderActivityLog, initActivityLog } from './modules/activity.js?v=3';
-import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=9';
-import { renderAdminRecords, initRecords, focusAdminRecord } from './modules/records.js?v=15';
+import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=11';
+import { renderAdminRecords, initRecords, focusAdminRecord } from './modules/records.js?v=17';
 import { focusRow, focusKey } from './focus-record.js?v=2';
 import { renderAdminDentists, initAvailability } from './modules/availability.js?v=4';
 import {
@@ -22,16 +22,17 @@ import {
 import { createNotifications } from './modules/notifications.js?v=3';
 import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=2';
 import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=3';
-import { createAppointments } from './modules/appointments.js?v=10';
+import { createAppointments } from './modules/appointments.js?v=13';
 import { createBooking } from './modules/booking.js?v=7';
 import { createBookingSteps } from './booking-steps.js?v=3';
-import { createServices } from './modules/services.js?v=7';
+import { createServices } from './modules/services.js?v=8';
 import { createDentists } from './modules/dentists.js?v=4';
-import { createDashboard } from './modules/dashboard.js?v=5';
-import { renderFollowUps, initFollowUps } from './modules/followups.js?v=6';
-import { renderTransactions, initTransactions } from './modules/transactions.js?v=4';
-import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=4';
+import { createDashboard } from './modules/dashboard.js?v=7';
+import { renderFollowUps, initFollowUps } from './modules/followups.js?v=8';
+import { renderTransactions, initTransactions } from './modules/transactions.js?v=6';
+import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=6';
 import { applyAppearance } from './appearance.js?v=1';
+import { createPatientHome } from './modules/patient-home.js?v=1';
 
 let currentUser = null;
 let role = '';
@@ -344,7 +345,7 @@ ${navItem('patient-settings', 'Settings', ICONS.settings)}
 ${navItem('admin-dashboard', 'Dashboard', ICONS.dashboard, { active: true })}
 ${navItem('admin-appointments', 'Appointments', ICONS.calendar, { badge: badgeSpan('nav-badge-pending', 'Pending appointments awaiting approval') })}
 ${navItem('admin-patients', 'Patients', ICONS.patients)}
-${navItem('admin-records', 'Clinical Records', ICONS.clipboardPulse)}
+${navItem('admin-records', 'Dental Records', ICONS.clipboardPulse)}
 ${navItem('admin-followups', 'Follow-ups', ICONS.checkCircle, { badge: badgeSpan('nav-badge-followups-due', 'Follow-ups due today') })}
 ${navItem('admin-transactions', 'Transactions', ICONS.briefcase)}
 ${isSecretary ? navItem('admin-activity', 'Activity Log', ICONS.activity) : ''}
@@ -367,56 +368,9 @@ ${navItem('admin-archives', 'Archived Records', ICONS.archive)}
 ${navItem('admin-activity', 'Activity Log', ICONS.activity)}
           </ul>
         </div>` : ''}
-      </nav>
-      <div class="sidebar-footer sidebar-footer-actions">
-        <button type="button" class="sidebar-footer-btn" id="sidebar-clinic-guide-btn" aria-haspopup="dialog">
-          ${icon('<circle cx="12" cy="12" r="9"></circle><path d="M12 8h.01"></path><path d="M11 12h1v4h1"></path>')}
-          <span>Clinic Guide</span>
-        </button>
-      </div>`;
+      </nav>`;
 
-  sidebarSlot.innerHTML = `
-    <aside class="sidebar" id="app-sidebar" aria-label="Clinic navigation">
-      <div class="sidebar-header">
-        <a class="clinic-brand" href="./" aria-label="BR Dental Clinic home">
-          <img class="brand-mark" src="brand-icon.png" alt="" width="32" height="32">
-          <span class="brand-name">BR Dental Clinic</span>
-        </a>
-        <button type="button" class="btn-icon sidebar-close-btn" id="sidebar-close-btn" aria-label="Close navigation menu" aria-controls="app-sidebar">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-        </button>
-      </div>
-      ${isStaffShell ? adminSidebar : patientSidebar}
-    </aside>
-  `;
-  updateSidebarAccessibility();
-
-  // Mobile drawer backdrop: client-rendered so both portals inherit it.
-  const shell = document.getElementById('app-shell');
-  if (shell && !document.getElementById('sidebar-backdrop')) {
-    const backdrop = document.createElement('div');
-    backdrop.id = 'sidebar-backdrop';
-    backdrop.className = 'sidebar-backdrop';
-    backdrop.hidden = true;
-    backdrop.setAttribute('aria-hidden', 'true');
-    shell.appendChild(backdrop);
-  }
-  el.sidebarBackdrop = document.getElementById('sidebar-backdrop');
-
-  // ---------- Top Navbar ----------
-  navbarSlot.innerHTML = `
-    <header class="top-navbar" id="top-navbar">
-      <button type="button" class="btn-icon navbar-menu-btn" id="sidebar-toggle-btn" aria-label="Open navigation menu" aria-controls="app-sidebar" aria-expanded="false">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
-      </button>
-      <div class="navbar-search">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" class="search-icon" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-        <input type="search" id="global-search-input" placeholder="${searchPlaceholder}" aria-label="Search information available to your account" aria-controls="global-search-results" aria-expanded="false" autocomplete="off">
-        <div id="global-search-results" class="global-search-results hidden" role="region" aria-label="Search results" aria-live="polite"></div>
-      </div>
-
-      <div class="navbar-right">
-        <div class="navbar-item">
+  const accountItems = `        <div class="navbar-item">
           <button type="button" class="btn-icon btn-notif-toggle" id="btn-notif-toggle" aria-label="Notifications" aria-controls="notif-dropdown-panel" aria-expanded="false">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
             <span id="notif-count-badge" class="badge-count hidden" aria-hidden="true">0</span>
@@ -447,12 +401,96 @@ ${navItem('admin-activity', 'Activity Log', ICONS.activity)}
             </div>
             <a href="#" class="profile-dropdown-item" data-view-target="profile"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c.5-4.2 3.2-6.5 8-6.5s7.5 2.3 8 6.5"></path></svg><span>View Profile</span></a>
             ${isAdmin ? '<a href="#" class="profile-dropdown-item" data-view-target="settings"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.7.35l-.06.05h-3.4l-.04-.08a1.7 1.7 0 0 0-1.45-1.03l-.08-.01-1.7-2.94.05-.07a1.7 1.7 0 0 0-.18-1.76L9.4 14v-4l.06-.05a1.7 1.7 0 0 0 .18-1.76l-.05-.07 1.7-2.94.08-.01a1.7 1.7 0 0 1 1.45-1.03l.04-.08h3.4l.06.05a1.7 1.7 0 0 0 1.7.35l.08-.02 1.7 2.94-.06.06A1.7 1.7 0 0 0 19.4 9l.06.05v4z"></path></svg><span>Settings</span></a>' : ''}
-                        <button type="button" class="profile-dropdown-item" data-guides-toggle aria-pressed="true">
-              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 8h.01"></path><path d="M11 12h1v4h1"></path></svg>
-              <span data-guides-toggle-label>Show page guides</span>
-            </button><button type="button" class="profile-dropdown-item profile-dropdown-logout btn-logout-action" id="btn-logout-action"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10 17l5-5-5-5M15 12H3"></path><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"></path></svg><span>Log Out</span></button>
+            ${role === 'patient' ? '<button type="button" class="profile-dropdown-item" data-navigate="patient-settings"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"></path></svg><span>Settings</span></button>' : ''}
+            ${role === 'patient' ? '<button type="button" class="profile-dropdown-item" data-guides-toggle aria-pressed="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 8h.01"></path><path d="M11 12h1v4h1"></path></svg><span data-guides-toggle-label>Show page guides</span></button>' : ''}
+            <button type="button" class="profile-dropdown-item profile-dropdown-logout btn-logout-action" id="btn-logout-action"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10 17l5-5-5-5M15 12H3"></path><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"></path></svg><span>Log Out</span></button>
           </div>
-        </div>
+        </div>`;
+
+  // ---------- Patient: website-style top navigation (no sidebar) ----------
+  if (!isStaffShell) {
+    sidebarSlot.innerHTML = '';
+    document.getElementById('app-shell')?.classList.add('app-shell--patient');
+    const topLink = (view, label, { active = false, extra = '' } = {}) =>
+      '<li><a href="#" class="nav-link' + (active ? ' active' : '') + extra + '" data-view="' + view + '">' + label + '</a></li>';
+    navbarSlot.innerHTML = `
+    <header class="top-navbar patient-topbar" id="top-navbar">
+      <button type="button" class="patient-topbar__brand" data-navigate="patient-home" aria-label="BR Dental Clinic portal home">
+        <img src="brand-icon.png" alt="" width="40" height="40">
+        <span><strong data-clinic="name">BR Dental Clinic</strong><small>Patient portal</small></span>
+      </button>
+      <nav class="patient-nav" id="app-sidebar" aria-label="Main navigation">
+        <div class="patient-nav__head"><strong>Menu</strong><button type="button" class="btn-icon" id="sidebar-close-btn" aria-label="Close navigation menu" aria-controls="app-sidebar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></div>
+        <ul>
+${topLink('patient-home', 'Home', { active: true })}
+${topLink('patient-services', 'Services')}
+${topLink('patient-dentists', 'Dentists')}
+${topLink('patient-appointments', 'My Visits &amp; Records')}
+${topLink('patient-book', 'Book Appointment', { extra: ' nav-link--book' })}
+        </ul>
+      </nav>
+      <div class="navbar-search patient-topbar__search">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" class="search-icon" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <input type="search" id="global-search-input" placeholder="${searchPlaceholder}" aria-label="Search information available to your account" aria-controls="global-search-results" aria-expanded="false" autocomplete="off">
+        <div id="global-search-results" class="global-search-results hidden" role="region" aria-label="Search results" aria-live="polite"></div>
+      </div>
+      <div class="navbar-right patient-topbar__actions">
+${accountItems}
+        <button type="button" class="btn btn-primary patient-topbar__book" data-navigate="patient-book">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M8 2v4M16 2v4M3 9h18M12 12v5M9.5 14.5h5"></path></svg>
+          <span class="patient-topbar__book-full">Book Appointment</span><span class="patient-topbar__book-short">Book</span>
+        </button>
+        <button type="button" class="btn-icon navbar-menu-btn" id="sidebar-toggle-btn" aria-label="Open navigation menu" aria-controls="app-sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+        </button>
+      </div>
+    </header>`;
+  }
+
+  if (isStaffShell) {
+  sidebarSlot.innerHTML = `
+    <aside class="sidebar" id="app-sidebar" aria-label="Clinic navigation">
+      <div class="sidebar-header">
+        <a class="clinic-brand" href="./" aria-label="BR Dental Clinic home">
+          <img class="brand-mark" src="brand-icon.png" alt="" width="32" height="32">
+          <span class="brand-name">BR Dental Clinic</span>
+        </a>
+        <button type="button" class="btn-icon sidebar-close-btn" id="sidebar-close-btn" aria-label="Close navigation menu" aria-controls="app-sidebar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      ${isStaffShell ? adminSidebar : patientSidebar}
+    </aside>
+  `;
+  }
+  updateSidebarAccessibility();
+
+  // Mobile drawer backdrop: client-rendered so both portals inherit it.
+  const shell = document.getElementById('app-shell');
+  if (shell && !document.getElementById('sidebar-backdrop')) {
+    const backdrop = document.createElement('div');
+    backdrop.id = 'sidebar-backdrop';
+    backdrop.className = 'sidebar-backdrop';
+    backdrop.hidden = true;
+    backdrop.setAttribute('aria-hidden', 'true');
+    shell.appendChild(backdrop);
+  }
+  el.sidebarBackdrop = document.getElementById('sidebar-backdrop');
+
+  // ---------- Top Navbar ----------
+  if (isStaffShell) navbarSlot.innerHTML = `
+    <header class="top-navbar" id="top-navbar">
+      <button type="button" class="btn-icon navbar-menu-btn" id="sidebar-toggle-btn" aria-label="Open navigation menu" aria-controls="app-sidebar" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      </button>
+      <div class="navbar-search">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" class="search-icon" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <input type="search" id="global-search-input" placeholder="${searchPlaceholder}" aria-label="Search information available to your account" aria-controls="global-search-results" aria-expanded="false" autocomplete="off">
+        <div id="global-search-results" class="global-search-results hidden" role="region" aria-label="Search results" aria-live="polite"></div>
+      </div>
+
+      <div class="navbar-right">
+${accountItems}
       </div>
     </header>
   `;
@@ -612,7 +650,7 @@ async function switchView(targetViewId, { push = true, appointmentSeed = null } 
   switch (targetViewId) {
     case 'patient-home':
       await renderServices();
-      await renderDentists();
+      await patientHome.render();
       break;
     case 'patient-services': await renderServices(); break;
     case 'patient-book': await renderServices(); await populateBookingDentist(); break;
@@ -639,7 +677,7 @@ async function switchView(targetViewId, { push = true, appointmentSeed = null } 
   }
 
   // Contextual page guide for the active view (admin or patient).
-  showPageGuide(targetViewId);
+  if (role === 'patient') showPageGuide(targetViewId);
 }
 
 // ---------- Feature modules (services / dentists / dashboard) --------------
@@ -656,6 +694,19 @@ const dashboardApi = createDashboard({
 });
 
 async function renderServices() { await servicesApi.renderServices(); }
+const patientHome = createPatientHome({
+  getUser: () => currentUser,
+  getCatalog: () => servicesApi.getCatalog(),
+  loadServices: () => renderServices(),
+  onBookService: async (serviceId) => {
+    await switchView('patient-book');
+    if (el.bookServiceSelect) {
+      el.bookServiceSelect.value = String(serviceId);
+      el.bookServiceSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  },
+  navigate: (view) => switchView(view),
+});
 async function renderAdminServices() { await servicesApi.renderAdminServices(); }
 function renderServiceCards() { servicesApi.renderServiceCards(); }
 async function renderDentists() { await dentistsApi.renderDentists(); }
@@ -776,33 +827,9 @@ function bindEvents() {
   initReports();
   initFollowUps();
   initTransactions({ getRole: () => role });
-  initPageGuides();
+  if (role === 'patient') initPageGuides();
   // Live sidebar pills (Pending / due-today follow-ups) after CRM mutations.
   document.addEventListener('nav-badges-refresh', () => { refreshSidebarBadges(); });
-  // Sidebar "Clinic Guide" opens a help dialog — page-guide on/off lives only
-  // in the account dropdown so the two controls never fight each other.
-  document.getElementById('sidebar-clinic-guide-btn')?.addEventListener('click', () => {
-    openModal('Clinic Guide',
-      '<div class="clinic-guide-help">' +
-      '<p class="text-sub">Quick orientation for this portal. Page-level tips can be shown or hidden from the account menu (top right → Show/Hide page guides).</p>' +
-      '<h3>Keyboard &amp; navigation</h3>' +
-      '<ul>' +
-      '<li><strong>Sidebar</strong> — jump between Dashboard, Appointments, Patients, and setup pages.</li>' +
-      '<li><strong>Search</strong> — find appointments, patients, and services from the top bar.</li>' +
-      '<li><strong>Mobile</strong> — open the menu with the hamburger icon; tap outside or press Escape to close.</li>' +
-      '</ul>' +
-      '<h3>Everyday tasks</h3>' +
-      '<ul>' +
-      '<li><strong>Appointments</strong> — approve, complete, or cancel pending requests (live count in the sidebar).</li>' +
-      '<li><strong>Follow-ups</strong> — post-visit check-ins; the pill shows tasks due today.</li>' +
-      '<li><strong>Clinical Records</strong> — log treatment with the patient picker and odontogram.</li>' +
-      '<li><strong>Dentist Schedules</strong> — working hours control which slots patients can book.</li>' +
-      '</ul>' +
-      '<h3>Sign out</h3>' +
-      '<p class="text-sub">Use <strong>Log Out</strong> in the account menu at the top right.</p>' +
-      '</div>',
-      [{ text: 'Close', class: 'btn-primary', value: true }]);
-  });
   // The Dental Record page lives in modules/records.js.
   initRecords({ role, showPatientProfile: (id) => showPatientProfileModal(id) });
   // Availability (weekly hours + days off) lives in modules/availability.js.
@@ -832,9 +859,9 @@ function bindEvents() {
     if (!from || !to) { showToast('Choose both a start date and an end date.', 'error'); return; }
     if (from > to) { showToast('The start date must be on or before the end date.', 'error'); return; }
     confirmModal({
-      title: 'Export this report?',
-      message: 'A CSV file for ' + from + ' to ' + to + ' will be downloaded.',
-      confirmLabel: 'Download',
+      title: 'Export this report to Excel?',
+      message: 'A locked Excel workbook (.xlsx) for ' + from + ' to ' + to + ' will be downloaded. It opens read-only: cells cannot be edited.',
+      confirmLabel: 'Download Excel',
     }).then((ok) => {
       if (!ok) return;
       const query = new URLSearchParams({ from, to, type });
@@ -847,7 +874,7 @@ function bindEvents() {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      showToast('Your CSV download has started.');
+      showToast('Your Excel download has started.');
     });
   });
   const exportPdfButton = document.getElementById('btn-export-pdf');
@@ -857,7 +884,7 @@ function bindEvents() {
     const type = document.getElementById('report-type')?.value || 'appointments';
     if (!from || !to) { showToast('Choose both a start date and an end date.', 'error'); return; }
     if (from > to) { showToast('The start date must be on or before the end date.', 'error'); return; }
-    const confirmed = await confirmModal({ title: 'Export this report as PDF?', message: 'A PDF report for ' + from + ' to ' + to + ' will be downloaded.', confirmLabel: 'Download PDF' });
+    const confirmed = await confirmModal({ title: 'Export this report as PDF?', message: 'A print-ready PDF for ' + from + ' to ' + to + ' will be downloaded. Editing and copying are restricted.', confirmLabel: 'Download PDF' });
     if (!confirmed) return;
     const link = document.createElement('a');
     link.href = new URL('api/reports/export-pdf.php?' + new URLSearchParams({ from, to, type }), document.baseURI).href;
@@ -903,7 +930,7 @@ function bindEvents() {
   if (sidebarBackdrop) sidebarBackdrop.addEventListener('click', () => setSidebarOpen(false));
   window.addEventListener('resize', () => {
     // Resizing back to desktop must not leave a drawer state or backdrop behind.
-    if (!window.matchMedia('(max-width: 991.98px)').matches) setSidebarOpen(false);
+    if (!window.matchMedia(navDrawerQuery()).matches) setSidebarOpen(false);
     updateSidebarAccessibility();
   });
   document.querySelectorAll('.nav-link').forEach((link) => {
@@ -1233,10 +1260,15 @@ function closeDropdowns() {
  * `.show-sidebar` class, the backdrop, the body scroll lock and ARIA all move
  * together so they cannot drift apart.
  */
+/** Width below which the navigation becomes a drawer (the patient top bar collapses earlier). */
+function navDrawerQuery() {
+  return role === 'patient' ? '(max-width: 1199.98px)' : '(max-width: 991.98px)';
+}
+
 function setSidebarOpen(open) {
   const sidebar = document.getElementById('app-sidebar');
   if (!sidebar) return;
-  const isMobile = window.matchMedia('(max-width: 991.98px)').matches;
+  const isMobile = window.matchMedia(navDrawerQuery()).matches;
   const shouldOpen = Boolean(open) && isMobile;
   const wasOpen = sidebar.classList.contains('show-sidebar');
   sidebar.classList.toggle('show-sidebar', shouldOpen);
@@ -1265,7 +1297,7 @@ function updateSidebarAccessibility() {
   const sidebar = document.getElementById('app-sidebar');
   const toggle = document.getElementById('sidebar-toggle-btn');
   if (!sidebar) return;
-  const isMobile = window.matchMedia('(max-width: 991.98px)').matches;
+  const isMobile = window.matchMedia(navDrawerQuery()).matches;
   const isOpen = sidebar.classList.contains('show-sidebar');
   const hiddenFromAccessTree = isMobile && !isOpen;
   if (hiddenFromAccessTree && sidebar.contains(document.activeElement)) toggle?.focus();

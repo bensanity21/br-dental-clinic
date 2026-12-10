@@ -2,7 +2,7 @@
 // Replaces localStorage demo state with real backend database calls.
 // All mutations require confirmModal + go through API endpoints (PDO, prepared statements).
 
-import { api, setCsrfToken } from './api.js?v=13';
+import { api, setCsrfToken } from './api.js?v=14';
 import { confirmModal, openModal, closeModal } from './modal.js?v=13';
 import { bindPatientAppointmentActions } from './patient-appointment-actions.js?v=1';
 import { setButtonLoading } from './loading.js?v=1';
@@ -24,6 +24,7 @@ import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=2';
 import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=3';
 import { createAppointments } from './modules/appointments.js?v=10';
 import { createBooking } from './modules/booking.js?v=7';
+import { createBookingSteps } from './booking-steps.js?v=3';
 import { createServices } from './modules/services.js?v=7';
 import { createDentists } from './modules/dentists.js?v=4';
 import { createDashboard } from './modules/dashboard.js?v=5';
@@ -111,7 +112,23 @@ const appointmentsApi = createAppointments({
 const bookingApi = createBooking({
   getServiceCatalog: () => (servicesApi ? servicesApi.getCatalog() : []),
   onBooked: async (bookingResult) => {
-    await switchView('patient-appointments', { appointmentSeed: bookingResult?.appointment });
+    // Success screen in place of the automatic jump; the button below still
+    // opens My Appointments with the new appointment highlighted.
+    if (!bookingSteps) {
+      await switchView('patient-appointments', { appointmentSeed: bookingResult?.appointment });
+      return;
+    }
+    bookingSteps.showSuccess({
+      title: 'Appointment booked successfully!',
+      message: 'Your request will be sent to the clinic for confirmation. You can review or manage it from My Appointments.',
+      actions: [
+        { label: 'View my appointments', primary: true, onClick: async () => {
+          bookingSteps.startOver();
+          await switchView('patient-appointments', { appointmentSeed: bookingResult?.appointment });
+        } },
+        { label: 'Book another appointment', onClick: () => bookingSteps.startOver() },
+      ],
+    });
   },
   getSelectedDentistWeekdays: () => {
     try {
@@ -123,6 +140,30 @@ const bookingApi = createBooking({
     }
   },
 });
+
+// Step-by-step booking presentation over the patient booking form (the form
+// keeps its own validation and submit logic in modules/booking.js).
+const bookingSteps = document.getElementById('booking-form') ? createBookingSteps({
+  form: document.getElementById('booking-form'),
+  serviceId: 'book-service',
+  dentistId: 'book-dentist',
+  dateId: 'book-date',
+  timeId: 'book-time',
+  paymentId: 'book-payment-method',
+  notesId: 'book-notes',
+  confirm: (options) => confirmModal(options),
+  prefill: (() => {
+    const query = new URLSearchParams(location.search);
+    if (query.get('view') !== 'patient-book' && query.get('view') !== 'book') return null;
+    const picked = {};
+    ['date', 'dentist', 'service'].forEach((key) => {
+      const value = query.get(key);
+      if (value && /^[0-9-]{1,10}$/.test(value)) picked[key] = value;
+    });
+    return picked;
+  })(),
+  onClose: () => switchView('patient-home'),
+}) : null;
 
 // Created after bookingApi so updateBookingSummary can call back into it.
 servicesApi = createServices({
@@ -527,6 +568,8 @@ function portalViewUrl(viewId) {
 }
 
 async function switchView(targetViewId, { push = true, appointmentSeed = null } = {}) {
+  // Coming back to Book after a finished booking starts a fresh request.
+  if (targetViewId === 'patient-book' && document.querySelector('#view-patient-book [data-bk-root].is-success')) bookingSteps?.startOver();
   const targetView = document.getElementById('view-' + targetViewId);
   if (!targetView) { showToast('This page is not available yet.', 'error'); return; }
   const secretaryAllowed = ['admin-appointments', 'admin-patients', 'admin-records', 'admin-followups', 'admin-activity', 'admin-transactions', 'admin-reports', 'admin-profile', 'admin-settings'];

@@ -1,15 +1,19 @@
-// scripts/site-home.js - Landing page: live clinic details and a service preview.
+// scripts/site-home.js - Landing page: live clinic details, the Clinic Hours
+// card and a service preview.
 import {
   esc, peso, duration, loadClinicInfo, loadServices, serviceImage,
   initSiteNav, initBookingLinks, stampYear,
-} from './site.js?v=11';
+} from './site.js?v=12';
+import { renderAllClinicHours } from './clinic-hours.js?v=1';
 
 initSiteNav();
 initBookingLinks();
 stampYear();
-loadClinicInfo();
+loadClinicInfo().then(renderAllClinicHours);
 
 const grid = document.getElementById('home-services');
+// Enough cards for a full grid on desktop; the complete list has its own page.
+const PREVIEW_COUNT = 6;
 
 async function renderPreview() {
   if (!grid) return;
@@ -19,11 +23,9 @@ async function renderPreview() {
     return;
   }
 
-  // Three treatments is enough for the landing page; the full list has its own page.
-  const featured = services.slice(0, 3);
-  grid.innerHTML = featured.map((service) => {
+  grid.innerHTML = services.slice(0, PREVIEW_COUNT).map((service) => {
     const name = esc(service.service_name);
-    return '<article class="site-card site-service-card">' +
+    return '<article class="site-card site-service-card home-service-card">' +
       '<img src="' + esc(serviceImage(service.service_name)) + '" alt="" loading="lazy">' +
       '<div class="site-service-body">' +
         '<h3>' + name + '</h3>' +

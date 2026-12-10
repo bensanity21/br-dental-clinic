@@ -1,8 +1,9 @@
 // Guest booking capture; the server only creates an appointment after patient sign-in.
-import { api } from './api.js?v=13';
-import { initSiteNav, initBookingLinks, loadClinicInfo, stampYear } from './site.js?v=11';
-import { readPendingBookingForFlow, persistPendingBooking } from './booking-intent.js?v=3';
+import { api } from './api.js?v=14';
+import { initSiteNav, initBookingLinks, loadClinicInfo, stampYear } from './site.js?v=12';
+import { readPendingBookingForFlow, persistPendingBooking, clearPendingBookingOnServer } from './booking-intent.js?v=4';
 import { setButtonLoading } from './loading.js?v=1';
+import { createBookingSteps } from './booking-steps.js?v=3';
 
 initSiteNav();
 initBookingLinks();
@@ -200,3 +201,51 @@ form?.addEventListener('submit', async (event) => {
 });
 
 loadChoices();
+
+// ---------------------------------------------------------------------------
+// Step-by-step presentation (scripts/booking-steps.js). The form above keeps
+// all of its own logic; this only adds steps, cards, calendar and chips.
+const prefill = Object.fromEntries(['date', 'dentist', 'service']
+  .map((key) => [key, new URLSearchParams(window.location.search).get(key) || ''])
+  .filter(([, value]) => /^[0-9-]{1,10}$/.test(value)));
+
+const steps = createBookingSteps({
+  form,
+  serviceId: 'guest-book-service',
+  dentistId: 'guest-book-dentist',
+  dateId: 'guest-book-date',
+  timeId: 'guest-book-time',
+  paymentId: 'guest-payment-method',
+  summary: document.getElementById('guest-booking-summary'),
+  prefill,
+  onClose: () => {
+    const cameFromSite = document.referrer && new URL(document.referrer).origin === window.location.origin
+      && !/\/book(\.html)?(\?|$)/.test(new URL(document.referrer).pathname);
+    if (cameFromSite) window.history.back();
+    else window.location.assign(new URL('./', document.baseURI).href);
+  },
+});
+
+// Discarding the booking (close/Escape -> Discard resets the form) also forgets
+// a choice that was already saved for sign-in.
+form?.addEventListener('reset', () => { clearPendingBookingOnServer(); });
+
+// The existing "choice saved" panel is this page's success screen.
+if (steps && authPanel) {
+  const heading = authPanel.querySelector('h2')?.textContent.trim();
+  const message = authPanel.querySelector('p')?.textContent.trim();
+  const sync = () => {
+    if (authPanel.classList.contains('hidden')) { steps.hideSuccess(); return; }
+    steps.showSuccess({
+      title: heading,
+      message,
+      actions: [
+        { label: 'Sign in', href: 'login?intent=booking', primary: true },
+        { label: 'Create an account', href: 'signup?intent=booking' },
+        { label: 'Change my choice', onClick: () => { authPanel.classList.add('hidden'); steps.showStep(3); } },
+      ],
+    });
+  };
+  new MutationObserver(sync).observe(authPanel, { attributes: true, attributeFilter: ['class'] });
+  sync();
+}

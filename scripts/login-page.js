@@ -1,8 +1,8 @@
 // scripts/login-page.js - Sign-in + structured unverified-email warning UX
 import { bindPasswordToggles, clearFieldErrors, setAuthAlert, showFieldError, validateEmail } from "./helpers.js";
-import { api, redirectIfSignedIn, setCsrfToken } from "./api.js?v=13";
+import { api, redirectIfSignedIn, setCsrfToken } from "./api.js?v=14";
 import { showToast } from "./toast.js";
-import { readPendingBooking } from './booking-intent.js?v=3';
+import { readPendingBooking } from './booking-intent.js?v=4';
 
 bindPasswordToggles();
 

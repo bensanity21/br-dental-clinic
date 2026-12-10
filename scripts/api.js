@@ -2,7 +2,7 @@
 // Resolve endpoints relative to the current page so the app works from any folder name.
 // Consistent JSON: { success, message, data }
 // Auto-redirects to login on session expiry (401)
-import { readPendingBooking } from './booking-intent.js?v=3';
+import { readPendingBooking } from './booking-intent.js?v=4';
 
 const API_BASE = new URL('./api/', document.baseURI).href.replace(/\/$/, '');
 let csrfToken = '';

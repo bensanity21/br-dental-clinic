@@ -8,71 +8,136 @@
   <meta name="description" content="Choose a treatment, dentist, date and available time before signing in to request an appointment at BR Dental Clinic.">
   <meta name="robots" content="noindex, follow">
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
-  <link rel="stylesheet" href="style.css?v=67">
+  <link rel="stylesheet" href="style.css?v=74">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
   <header class="site-nav" id="site-header-slot"></header>
-  <main id="main" class="site-main">
-    <section class="site-section guest-booking-wrap" aria-labelledby="guest-booking-title">
-      <div class="site-section-head">
-        <p class="site-eyebrow">Appointment request</p>
-        <h1 id="guest-booking-title">Choose a time that works for you</h1>
-        <p>First choose your treatment, dentist, date and available time. You will sign in or create a patient account before the request is submitted.</p>
+  <main id="main" class="site-main bk-page">
+    <section class="bk-shell" data-bk-root aria-labelledby="guest-booking-title">
+      <header class="bk-shell-head">
+        <div>
+          <p class="site-eyebrow">Appointment request</p>
+          <h1 id="guest-booking-title">Choose a time that works for you</h1>
+          <p>First choose your treatment, dentist, date and available time. You will sign in or create a patient account before the request is submitted.</p>
+        </div>
+        <button type="button" class="bk-close" data-bk-close aria-label="Close booking">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+        </button>
+      </header>
+
+      <div class="bk-layout">
+        <form id="guest-booking-form" class="bk-form guest-booking-form" data-booking-steps novalidate>
+          <ol class="bk-progress" aria-label="Booking steps">
+            <li><button type="button" data-bk-goto="0"><span class="bk-progress-num">1</span><span class="bk-progress-text">Service &amp; Dentist</span></button></li>
+            <li><button type="button" data-bk-goto="1"><span class="bk-progress-num">2</span><span class="bk-progress-text">Date &amp; Time</span></button></li>
+            <li><button type="button" data-bk-goto="2"><span class="bk-progress-num">3</span><span class="bk-progress-text">Payment</span></button></li>
+            <li><button type="button" data-bk-goto="3"><span class="bk-progress-num">4</span><span class="bk-progress-text">Review</span></button></li>
+          </ol>
+
+          <section class="bk-step" data-step="0" aria-labelledby="bk-step-1-title">
+            <h2 class="bk-step-title" id="bk-step-1-title">Choose a service and dentist</h2>
+            <div class="form-group">
+              <label for="guest-book-service">Select Service <span class="req">*</span></label>
+              <select id="guest-book-service" required><option value="">Loading services…</option></select>
+              <span class="field-error" id="guest-book-service-error"></span>
+              <div class="bk-choice-grid" data-bk-choices="guest-book-service"></div>
+            </div>
+            <div class="form-group">
+              <label for="guest-book-dentist">Choose Dentist <span class="req">*</span></label>
+              <select id="guest-book-dentist" required><option value="">Loading dentists…</option></select>
+              <span class="field-error" id="guest-book-dentist-error"></span>
+              <div class="bk-choice-grid bk-choice-grid--people" data-bk-choices="guest-book-dentist"></div>
+            </div>
+          </section>
+
+          <section class="bk-step" data-step="1" aria-labelledby="bk-step-2-title" hidden>
+            <h2 class="bk-step-title" id="bk-step-2-title">Pick a date and time</h2>
+            <div class="bk-datetime">
+              <div class="form-group">
+                <label for="guest-book-date">Preferred Date <span class="req">*</span></label>
+                <input id="guest-book-date" type="date" required>
+                <div data-bk-calendar></div>
+                <span class="field-error" id="guest-book-date-error"></span>
+              </div>
+              <div class="form-group">
+                <label for="guest-book-time">Available Time <span class="req">*</span></label>
+                <p class="bk-date-chosen" data-bk-date-text aria-live="polite"></p>
+                <select id="guest-book-time" required disabled><option value="">Choose a service, dentist and date first</option></select>
+                <div class="bk-times" data-bk-times></div>
+                <span class="field-error" id="guest-book-time-error"></span>
+                <p id="guest-book-status" class="field-hint" role="status" aria-live="polite"></p>
+              </div>
+            </div>
+          </section>
+
+          <section class="bk-step" data-step="2" aria-labelledby="bk-step-3-title" hidden>
+            <h2 class="bk-step-title" id="bk-step-3-title">Payment preference</h2>
+            <div class="form-group">
+              <label for="guest-payment-method">Preferred payment method <span class="req">*</span></label>
+              <select id="guest-payment-method" required>
+                <option value="Cash">Cash at the clinic</option>
+                <option value="Card">Card at the clinic</option>
+                <option value="E-Wallet">E-wallet</option>
+                <option value="Bank Transfer">Bank transfer</option>
+              </select>
+              <span class="field-hint">Online checkout is not configured. This records your preference only; no charge is taken or marked paid. The clinic confirms payment after it is received.</span>
+            </div>
+            <div class="form-group"><label class="signup-consent-label"><input id="guest-payment-ack" type="checkbox" required> I understand this is only a payment preference. No online payment has been collected or confirmed.</label></div>
+            <div id="guest-ecash-fields" class="grid-2col hidden" aria-live="polite">
+              <div class="form-group">
+                <label for="guest-payment-country">Country code</label>
+                <select id="guest-payment-country" disabled>
+                  <option value="+63">Philippines (+63)</option>
+                  <option value="+1">United States / Canada (+1)</option>
+                  <option value="+44">United Kingdom (+44)</option>
+                  <option value="+61">Australia (+61)</option>
+                  <option value="+65">Singapore (+65)</option>
+                  <option value="+60">Malaysia (+60)</option>
+                  <option value="+81">Japan (+81)</option>
+                  <option value="+971">United Arab Emirates (+971)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="guest-payment-mobile">Mobile number</label>
+                <input id="guest-payment-mobile" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="12" disabled placeholder="e.g. 9XXXXXXXXX">
+              </div>
+            <p class="field-hint">This records your preference only. The clinic records payment after it is received; E-wallet mobile details are used only to identify the preferred account.</p>
+            </div>
+          </section>
+
+          <section class="bk-step" data-step="3" aria-labelledby="bk-step-4-title" hidden>
+            <h2 class="bk-step-title" id="bk-step-4-title">Review your choice</h2>
+            <p class="text-sub">Check the details below. Continue to confirm the time is still free, then sign in or create an account to send the request.</p>
+            <dl class="bk-review" data-bk-review></dl>
+          </section>
+
+          <div class="bk-nav">
+            <button type="button" class="btn btn-outline btn-lg" data-bk-back hidden>Back</button>
+            <button type="button" class="btn btn-primary btn-lg bk-next" data-bk-next>Next</button>
+            <button type="submit" class="btn btn-primary btn-book btn-lg booking-submit" hidden>Continue</button>
+          </div>
+        </form>
+
+        <div class="bk-summary-wrap">
+          <details class="bk-summary bk-summary-details" id="guest-booking-summary" open>
+            <summary><span>Booking summary</span></summary>
+            <dl class="bk-summary-list">
+              <div><dt>Service</dt><dd data-bk-sum="service">Not chosen yet</dd></div>
+              <div><dt>Estimated price</dt><dd data-bk-sum="price">Not chosen yet</dd></div>
+              <div><dt>Estimated duration</dt><dd data-bk-sum="duration">Not chosen yet</dd></div>
+              <div><dt>Dentist</dt><dd data-bk-sum="dentist">Not chosen yet</dd></div>
+              <div><dt>Date</dt><dd data-bk-sum="date">Not chosen yet</dd></div>
+              <div><dt>Time</dt><dd data-bk-sum="time">Not chosen yet</dd></div>
+              <div><dt>Payment</dt><dd data-bk-sum="payment">Cash at the clinic</dd></div>
+            </dl>
+            <p class="bk-summary-note">The clinic confirms every request before your visit.</p>
+          </details>
+        </div>
       </div>
-      <form id="guest-booking-form" class="card guest-booking-form" novalidate>
-        <div class="form-group">
-          <label for="guest-book-service">Select Service <span class="req">*</span></label>
-          <select id="guest-book-service" required><option value="">Loading services…</option></select>
-        </div>
-        <div class="form-group">
-          <label for="guest-book-dentist">Choose Dentist <span class="req">*</span></label>
-          <select id="guest-book-dentist" required><option value="">Loading dentists…</option></select>
-        </div>
-        <div class="grid-2col">
-          <div class="form-group">
-            <label for="guest-book-date">Preferred Date <span class="req">*</span></label>
-            <input id="guest-book-date" type="date" required>
-          </div>
-          <div class="form-group">
-            <label for="guest-book-time">Available Time <span class="req">*</span></label>
-            <select id="guest-book-time" required disabled><option value="">Choose a service, dentist and date first</option></select>
-          </div>
-        </div>
-        <div class="form-group">
-          <label for="guest-payment-method">Preferred payment method <span class="req">*</span></label>
-          <select id="guest-payment-method" required>
-            <option value="Cash">Cash at the clinic</option>
-            <option value="Card">Card at the clinic</option>
-            <option value="E-Wallet">E-wallet</option>
-            <option value="Bank Transfer">Bank transfer</option>
-          </select>
-          <span class="field-hint">Online checkout is not configured. This records your preference only; no charge is taken or marked paid. The clinic confirms payment after it is received.</span>
-        </div>
-        <div class="form-group"><label class="signup-consent-label"><input id="guest-payment-ack" type="checkbox" required> I understand this is only a payment preference. No online payment has been collected or confirmed.</label></div>
-        <div id="guest-ecash-fields" class="grid-2col hidden" aria-live="polite">
-          <div class="form-group">
-            <label for="guest-payment-country">Country code</label>
-            <select id="guest-payment-country" disabled>
-              <option value="+63">Philippines (+63)</option>
-              <option value="+1">United States / Canada (+1)</option>
-              <option value="+44">United Kingdom (+44)</option>
-              <option value="+61">Australia (+61)</option>
-              <option value="+65">Singapore (+65)</option>
-              <option value="+60">Malaysia (+60)</option>
-              <option value="+81">Japan (+81)</option>
-              <option value="+971">United Arab Emirates (+971)</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="guest-payment-mobile">Mobile number</label>
-            <input id="guest-payment-mobile" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="12" disabled placeholder="e.g. 9XXXXXXXXX">
-          </div>
-        <p class="field-hint">This records your preference only. The clinic records payment after it is received; E-wallet mobile details are used only to identify the preferred account.</p>
-        </div>
-        <p id="guest-book-status" class="field-hint" role="status" aria-live="polite"></p>
-        <button type="submit" class="btn btn-primary booking-submit">Continue</button>
-      </form>
+
+      <div class="bk-success" data-bk-success hidden tabindex="-1"></div>
+
       <section id="guest-book-auth" class="card guest-booking-auth hidden" aria-labelledby="guest-book-auth-title" aria-live="polite">
         <h2 id="guest-book-auth-title">Your appointment choice is saved</h2>
         <p>Sign in or create a patient account to submit this request. We will recheck the time after sign-in. Your choice stays in this tab for up to 30 minutes, then clears automatically.</p>
@@ -84,8 +149,8 @@
     </section>
   </main>
   <footer class="site-footer" id="site-footer-slot"></footer>
-  <script type="module" src="scripts/layout.js?v=2"></script>
-  <script type="module" src="scripts/guest-booking.js?v=3"></script>
+  <script type="module" src="scripts/layout.js?v=3"></script>
+  <script type="module" src="scripts/guest-booking.js?v=7"></script>
   <script type="module" src="scripts/form-drafts.js?v=1"></script>
 </body>
 </html>

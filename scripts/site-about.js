@@ -1,7 +1,7 @@
 // scripts/site-about.js - About page: live clinic details and dental team.
 import {
   esc, initials, loadClinicInfo, loadDentists, initSiteNav, initBookingLinks, stampYear,
-} from './site.js?v=11';
+} from './site.js?v=12';
 
 initSiteNav();
 initBookingLinks();

@@ -1,6 +1,7 @@
 // scripts/modules/services.js - service catalog, cards, admin CRUD forms.
 // UX: search + page-size + top/bottom pagination, compact cards, scroll-to-top.
 import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=6';
+import { serviceMediaHtml, bindServiceMediaFallback } from '../service-media.js?v=1';
 import { statusBadge } from '../status-badge.js?v=1';
 import { createPager } from '../pagination.js?v=1';
 
@@ -127,8 +128,10 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
         : '₱0';
     };
 
+      if (!admin) bindServiceMediaFallback(container);
       container.innerHTML = rows.map((service) => {
         const name = escapeHtml(service.service_name || 'Dental service');
+        // Patients see only the image saved with the service; admin keeps its preview.
         const image = service.image_url || service.image_path || serviceIllustration(service.service_name);
         const minutes = Number(service.duration_minutes);
         const durationText = Number.isFinite(minutes) && minutes > 0
@@ -142,7 +145,9 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
             '<button type="button" class="icon-action-button icon-action-danger" data-service-delete="' + Number(service.id) + '" aria-label="Delete ' + name + '" title="Delete service"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-.9 14H5.9L5 6m4 4v6m6-6v6"></path></svg></button></div>'
           : '<button type="button" class="btn btn-primary service-book-button" data-service-book="' + Number(service.id) + '" aria-label="Book an appointment for ' + name + '">Book an Appointment</button>';
         return '<article class="service-card' + (inactive ? ' service-card-inactive' : '') + '">' +
-          '<img class="service-card-image" src="' + escapeHtml(image) + '" alt="Illustration for ' + name + '" loading="lazy">' +
+          (admin
+            ? '<img class="service-card-image" src="' + escapeHtml(image) + '" alt="Illustration for ' + name + '" loading="lazy">'
+            : serviceMediaHtml(service)) +
           '<div class="service-card-content">' +
           (inactive ? statusBadge('Inactive', 'Inactive', 'service-card-status') : '') +
           '<h2 class="service-card-title">' + name + '</h2>' +

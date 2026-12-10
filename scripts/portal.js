@@ -13,7 +13,7 @@ import { renderReport, initReports } from './modules/reports.js?v=3';
 import { renderActivityLog, initActivityLog } from './modules/activity.js?v=3';
 import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=11';
 import { renderAdminRecords, initRecords, focusAdminRecord } from './modules/records.js?v=17';
-import { focusRow, focusKey } from './focus-record.js?v=2';
+import { focusRow, focusKey } from './focus-record.js?v=3';
 import { renderAdminDentists, initAvailability } from './modules/availability.js?v=4';
 import {
   renderPatientProfile, renderPatientSettings, initProfile,
@@ -25,14 +25,14 @@ import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?
 import { createAppointments } from './modules/appointments.js?v=13';
 import { createBooking } from './modules/booking.js?v=7';
 import { createBookingSteps } from './booking-steps.js?v=3';
-import { createServices } from './modules/services.js?v=8';
+import { createServices } from './modules/services.js?v=9';
 import { createDentists } from './modules/dentists.js?v=4';
 import { createDashboard } from './modules/dashboard.js?v=7';
 import { renderFollowUps, initFollowUps } from './modules/followups.js?v=8';
 import { renderTransactions, initTransactions } from './modules/transactions.js?v=6';
 import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=6';
 import { applyAppearance } from './appearance.js?v=1';
-import { createPatientHome } from './modules/patient-home.js?v=1';
+import { createPatientHome } from './modules/patient-home.js?v=2';
 
 let currentUser = null;
 let role = '';
@@ -1145,7 +1145,11 @@ function bindEvents() {
       // scroll to it and highlight it for a few seconds.
       if (targetView === 'admin-appointments') await appointmentsApi.focusAdminAppointment(linkId);
       else if (targetView === 'admin-records') await focusAdminRecord(linkId);
-      const found = await focusRow(focusKey(linkType, linkId));
+      // Patients: wait longer for slow loads, keep the glow through a background
+      // refresh of the list, and open a collapsed section that holds the row.
+      const found = await focusRow(focusKey(linkType, linkId), role === 'patient'
+        ? { wait: 5000, hold: 3000, keepThroughRerender: true, openCollapsed: true }
+        : undefined);
       if (!found) showToast('That ' + (linkType === 'record' ? 'record' : 'appointment') + ' is no longer available.', 'info');
     }
   });
@@ -1344,3 +1348,5 @@ window.addEventListener('pageshow', async (event) => {
 // Load clinic details for the public-facing blocks on the patient pages.
 import { loadClinicInfo } from './clinic-info.js?v=3';
 loadClinicInfo();
+// Footer copyright year.
+document.querySelectorAll('[data-year]').forEach((node) => { node.textContent = String(new Date().getFullYear()); });

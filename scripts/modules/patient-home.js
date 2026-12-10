@@ -6,6 +6,7 @@
 // loads: appointments/mine.php and the active service catalog.
 import { api } from '../api.js?v=14';
 import { escapeHtml } from '../escape.js';
+import { serviceMediaHtml, bindServiceMediaFallback } from '../service-media.js?v=1';
 
 const ACTIVE_STATUSES = ['Pending', 'Approved'];
 const HOME_SERVICE_COUNT = 6;
@@ -96,12 +97,13 @@ export function createPatientHome({ getUser, getCatalog, loadServices, onBookSer
     const minutes = Number(service.duration_minutes);
     const duration = Number.isFinite(minutes) && minutes > 0 ? '<span>' + minutes + ' min</span>' : '';
     return '<article class="ph-service">' +
-      '<span class="ph-service__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.5c-1.6-1.2-3.8-1.6-5.4-.7C4.4 6 4 8.6 4.7 11c.5 1.9 1.1 3.2 1.3 5.4.2 2.4.7 4.6 2 4.6s1.5-2.4 2.2-4.3c.4-1.3.9-2 1.8-2s1.4.7 1.8 2c.7 1.9.9 4.3 2.2 4.3s1.8-2.2 2-4.6c.2-2.2.8-3.5 1.3-5.4.7-2.4.3-5-1.9-6.2-1.6-.9-3.8-.5-5.4.7z"></path></svg></span>' +
+      serviceMediaHtml(service) +
+      '<div class="ph-service__body">' +
       '<h3>' + escapeHtml(service.service_name || 'Service') + '</h3>' +
       '<p>' + escapeHtml(service.description || '') + '</p>' +
       '<div class="ph-service__foot"><span class="ph-service__price"><strong>' + priceText + '</strong>' + duration + '</span>' +
       '<button type="button" class="btn btn-soft btn-sm" data-ph-book-service="' + Number(service.id) + '" aria-label="Book ' + escapeHtml(service.service_name || 'this service') + '">Book</button></div>' +
-    '</article>';
+    '</div></article>';
   }
 
   async function renderHomeServices() {
@@ -116,6 +118,7 @@ export function createPatientHome({ getUser, getCatalog, loadServices, onBookSer
       box.innerHTML = '<p class="ph-next__loading">Services will appear here once the clinic lists them.</p>';
       return;
     }
+    bindServiceMediaFallback(box);
     box.innerHTML = catalog.slice(0, HOME_SERVICE_COUNT).map(serviceCardHtml).join('');
   }
 

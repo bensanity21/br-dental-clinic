@@ -2,21 +2,17 @@
 /**
  * tools/regenerate-mfa-recovery.php - emergency MFA recovery maintenance (CLI only).
  *
- * Use when recovery codes are exhausted or lost while the authenticator still works,
- * or (with --reset-mfa) when both authenticator and recovery codes are gone.
+ * Static recovery codes are no longer used: staff sign in with the
+ * authenticator app's time-based 6-digit code only. If the phone/app is lost,
+ * reset MFA so the next sign-in starts enrollment again.
  *
  * Usage:
- *   php tools/regenerate-mfa-recovery.php admin@brdental.com
- *       Regenerate 10 recovery codes (requires DB access only).
- *
  *   php tools/regenerate-mfa-recovery.php admin@brdental.com --reset-mfa
  *       Clear MFA entirely so the next sign-in starts enrollment again
- *       (new setup key + new recovery codes). Use only if the phone/app is lost.
+ *       (new setup key). Use only if the phone/app is lost.
  *
  *   php tools/regenerate-mfa-recovery.php --status
- *       Show remaining recovery codes for all super-admin accounts.
- *
- * Plain codes are printed once. Never commit them or paste them into chat logs.
+ *       Show whether MFA is enabled for each super-admin account.
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -25,7 +21,6 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once __DIR__ . '/../includes/db.php';
-require_once __DIR__ . '/../includes/mfa_recovery.php';
 require_once __DIR__ . '/../includes/activity.php';
 
 $args = array_slice($argv, 1);
@@ -35,27 +30,19 @@ $args = array_values(array_filter($args, static fn($a) => !in_array($a, ['--stat
 
 if ($statusOnly) {
     $rows = $pdo->query("
-        SELECT u.id, u.email, u.mfa_enabled_at,
-               COALESCE(SUM(r.used_at IS NULL), 0) AS remaining,
-               COUNT(r.id) AS total_rows
+        SELECT u.id, u.email, u.mfa_enabled_at
         FROM users u
-        LEFT JOIN mfa_recovery_codes r ON r.user_id = u.id
         WHERE u.role = 'super-admin'
-        GROUP BY u.id, u.email, u.mfa_enabled_at
         ORDER BY u.id
     ")->fetchAll();
     if (!$rows) {
         fwrite(STDOUT, "No super-admin accounts found.\n");
         exit(0);
     }
-    fwrite(STDOUT, "Super-admin MFA recovery status\n");
+    fwrite(STDOUT, "Super-admin MFA status\n");
     fwrite(STDOUT, str_repeat('=', 66) . "\n");
     foreach ($rows as $row) {
-        $mfa = $row['mfa_enabled_at'] ? 'enabled' : 'NOT enabled';
-        $remaining = (int)$row['remaining'];
-        $flag = $mfa === 'enabled' && $remaining === 0 ? '  ** EXHAUSTED **'
-            : ($mfa === 'enabled' && $remaining <= 3 ? '  ** LOW **' : '');
-        printf("  %-30s MFA %-12s remaining=%d%s\n", $row['email'], $mfa, $remaining, $flag);
+        printf("  %-30s MFA %s\n", $row['email'], $row['mfa_enabled_at'] ? 'enabled' : 'NOT enabled');
     }
     exit(0);
 }
@@ -99,38 +86,14 @@ try {
 
         fwrite(STDOUT, "MFA was cleared for {$email}.\n");
         fwrite(STDOUT, "Next browser sign-in will require setting up MFA again\n");
-        fwrite(STDOUT, "(new authenticator setup key + 10 new recovery codes).\n");
+        fwrite(STDOUT, "(new authenticator setup key).\n");
         exit(0);
     }
 
-    if (empty($user['mfa_enabled_at'])) {
-        $pdo->rollBack();
-        fwrite(STDERR, "MFA is not enabled for {$email}. Sign in once to enroll first.\n");
-        exit(1);
-    }
-
-    $stmt = $pdo->prepare('SELECT id FROM users WHERE id = ? FOR UPDATE');
-    $stmt->execute([(int)$user['id']]);
-    if (!$stmt->fetch()) throw new RuntimeException('User row lock failed.');
-
-    $codes = regenerateMfaRecoveryCodes($pdo, (int)$user['id']);
-    $pdo->commit();
-
-    logActivity($pdo, 'auth.mfa_recovery_regenerated_cli', 'users', (int)$user['id'],
-        'Administrator regenerated MFA recovery codes from CLI.',
-        ['remaining' => countMfaRecoveryCodes($pdo, (int)$user['id'])],
-        ['id' => $user['id'], 'name' => $user['full_name'], 'role' => 'super-admin']);
-
-    fwrite(STDOUT, "Generated " . count($codes) . " new recovery codes for {$email}.\n");
-    fwrite(STDOUT, "Previous unused recovery codes no longer work.\n");
-    fwrite(STDOUT, "The authenticator app is unchanged.\n\n");
-    fwrite(STDOUT, "SAVE THESE NOW (shown once):\n");
-    fwrite(STDOUT, str_repeat('-', 40) . "\n");
-    foreach ($codes as $code) {
-        fwrite(STDOUT, "  {$code}\n");
-    }
-    fwrite(STDOUT, str_repeat('-', 40) . "\n");
-    exit(0);
+    $pdo->rollBack();
+    fwrite(STDERR, "Recovery codes are no longer used. Staff sign in with the authenticator app's 6-digit code.\n");
+    fwrite(STDERR, "If the phone/app is lost, run: php tools/regenerate-mfa-recovery.php {$email} --reset-mfa\n");
+    exit(1);
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
     fwrite(STDERR, "Failed: {$e->getMessage()}\n");

@@ -57,10 +57,61 @@ if ($user['role'] === 'patient') {
     ");
     $stmt->execute([$user['id']]);
 } else {
-    $count = $pdo->query('SELECT COUNT(*) FROM dental_records');
+    // Staff filters (Search, Record type = record status, From, To).
+    $where = [];
+    $filterParams = [];
+    $statusFilter = $_GET['status'] ?? '';
+    if (!is_string($statusFilter) || ($statusFilter !== '' && !in_array($statusFilter, ['In Progress', 'Completed'], true))) {
+        respondError('Invalid record status filter.', null, 400);
+    }
+    if ($statusFilter !== '') { $where[] = 'dr.status = ?'; $filterParams[] = $statusFilter; }
+    foreach (['date_from' => '>=', 'date_to' => '<='] as $key => $operator) {
+        $value = $_GET[$key] ?? '';
+        if ($value === '') continue;
+        $parsed = is_string($value) ? DateTimeImmutable::createFromFormat('!Y-m-d', $value) : false;
+        if (!$parsed || $parsed->format('Y-m-d') !== $value) respondError("$key must be a valid YYYY-MM-DD date.", null, 400);
+        $where[] = "dr.record_date $operator ?";
+        $filterParams[] = $value;
+    }
+    if (($_GET['date_from'] ?? '') !== '' && ($_GET['date_to'] ?? '') !== '' && $_GET['date_from'] > $_GET['date_to']) {
+        respondError('date_from must not be later than date_to.', null, 400);
+    }
+    $search = $_GET['q'] ?? '';
+    if (!is_string($search)) respondError('Search must be text.', null, 400);
+    $search = trim($search);
+    if (strlen($search) > 100) respondError('Search must be 100 characters or fewer.', null, 400);
+    if ($search !== '') {
+        $needle = '%' . addcslashes($search, '%_\\') . '%';
+        $where[] = '(COALESCE(dr.patient_name, p.full_name) LIKE ? OR dr.treatment_procedure LIKE ? OR dr.visit_type LIKE ?
+            OR dr.diagnosis LIKE ? OR dr.chief_complaint LIKE ? OR d.full_name LIKE ?)';
+        array_push($filterParams, $needle, $needle, $needle, $needle, $needle, $needle);
+    }
+    $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+
+    $count = $pdo->prepare("SELECT COUNT(*) FROM dental_records dr
+        LEFT JOIN users p ON dr.patient_id = p.id
+        LEFT JOIN dentists d ON dr.dentist_id = d.id
+        $whereSql");
+    $count->execute($filterParams);
     $total = (int)$count->fetchColumn();
     $totalPages = max(1, (int)ceil($total / $limit));
     $page = min($page, $totalPages);
+    // focus_id (from a notification): load the page that holds this record.
+    $focusRaw = $_GET['focus_id'] ?? '';
+    if ($focusRaw !== '') {
+        if (!is_string($focusRaw) || !ctype_digit($focusRaw) || (int)$focusRaw < 1) respondError('focus_id must be a positive integer.', null, 400);
+        $position = $pdo->prepare("SELECT x.rn FROM (
+                SELECT dr.id, ROW_NUMBER() OVER (ORDER BY dr.record_date DESC, dr.record_time DESC, dr.id DESC) AS rn
+                FROM dental_records dr
+                LEFT JOIN users p ON dr.patient_id = p.id
+                LEFT JOIN dentists d ON dr.dentist_id = d.id
+                $whereSql
+            ) x WHERE x.id = ? LIMIT 1");
+        $position->execute(array_merge($filterParams, [(int)$focusRaw]));
+        $rowNumber = (int)$position->fetchColumn();
+        $recordFocus = ['id' => (int)$focusRaw, 'found' => $rowNumber > 0, 'page' => $page];
+        if ($rowNumber > 0) $recordFocus['page'] = $page = (int)ceil($rowNumber / $limit);
+    }
     $offset = ($page - 1) * $limit;
 
     $stmt = $pdo->prepare("
@@ -69,10 +120,11 @@ if ($user['role'] === 'patient') {
         FROM dental_records dr
         LEFT JOIN users p ON dr.patient_id = p.id
         LEFT JOIN dentists d ON dr.dentist_id = d.id
+        $whereSql
         ORDER BY dr.record_date DESC, dr.record_time DESC, dr.id DESC
         LIMIT $limit OFFSET $offset
     ");
-    $stmt->execute();
+    $stmt->execute($filterParams);
 }
 
 $records = $stmt->fetchAll();
@@ -100,6 +152,7 @@ respondSuccess('Dental records retrieved', $records, 200, [
         'total' => $total,
         'total_pages' => $totalPages,
     ],
+    'focus' => $recordFocus ?? null,
 ]);
 } catch (Throwable $e) {
     error_log('mine failed: ' . $e->getMessage());

@@ -119,6 +119,10 @@ async function apiRequest(path, options = {}) {
     }
 
     const data = await res.json();
+    // Let page helpers (such as form drafts) react to a successful change.
+    if (isMutation && data && data.success) {
+      window.dispatchEvent(new CustomEvent('br:api-success', { detail: { path } }));
+    }
     return data;
   } catch (err) {
     console.error('API error:', err);

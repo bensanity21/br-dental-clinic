@@ -50,11 +50,70 @@ if (isset($_GET['date_from'], $_GET['date_to']) && $_GET['date_from'] !== '' && 
     && $_GET['date_from'] > $_GET['date_to']) {
     respondError('date_from must not be later than date_to.', null, 400);
 }
+// Free-text search across the columns staff see in the list.
+$search = $_GET['q'] ?? '';
+if (!is_string($search)) respondError('Search must be text.', null, 400);
+$search = trim($search);
+if (strlen($search) > 100) respondError('Search must be 100 characters or fewer.', null, 400);
+if ($search !== '') {
+    $needle = '%' . addcslashes($search, '%_\\') . '%';
+    $searchParts = ['u.full_name LIKE ?', 's.service_name LIKE ?', 'd.full_name LIKE ?', 'a.visit_type LIKE ?', 'a.status LIKE ?'];
+    array_push($params, $needle, $needle, $needle, $needle, $needle);
+    if (ctype_digit(ltrim($search, '#'))) {
+        $searchParts[] = 'a.id = ?';
+        $params[] = (int)ltrim($search, '#');
+    }
+    $where[] = '(' . implode(' OR ', $searchParts) . ')';
+}
 $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
-$count = $pdo->prepare("SELECT COUNT(*) FROM appointments a LEFT JOIN dentists d ON a.dentist_id = d.id $whereSql");
+// Sorting: Pending appointments always come first (across every page), then
+// the chosen column is applied within the Pending group and within the rest.
+$sortRaw = $_GET['sort'] ?? 'date';
+$dirRaw = $_GET['dir'] ?? 'desc';
+$sortColumns = [
+    'date' => ["a.appointment_date", "STR_TO_DATE(a.time_slot, '%h:%i %p')"],
+    'patient' => ['u.full_name'],
+    'service' => ['s.service_name'],
+    'dentist' => ['d.full_name'],
+    'status' => ['a.status'],
+    'payment' => ['pt.status', 'pt.amount'],
+];
+if (!is_string($sortRaw) || !isset($sortColumns[$sortRaw])) respondError('Unsupported sort column.', null, 400);
+if (!is_string($dirRaw) || !in_array(strtolower($dirRaw), ['asc', 'desc'], true)) respondError('Sort direction must be asc or desc.', null, 400);
+$direction = strtolower($dirRaw) === 'asc' ? 'ASC' : 'DESC';
+$orderSql = "(a.status = 'Pending') DESC, "
+    . implode(', ', array_map(static fn(string $column): string => "$column $direction", $sortColumns[$sortRaw]))
+    . ", a.id $direction";
+
+$count = $pdo->prepare("SELECT COUNT(*) FROM appointments a
+    LEFT JOIN services s ON a.service_id = s.id
+    LEFT JOIN users u ON a.patient_id = u.id
+    LEFT JOIN dentists d ON a.dentist_id = d.id
+    $whereSql");
 $count->execute($params);
 $total = (int)$count->fetchColumn();
+
+// focus_id (from a notification): open the page that holds this appointment
+// under the current filters and sort, and tell the client which page that is.
+$focusRaw = $_GET['focus_id'] ?? '';
+$focusFound = null;
+if ($focusRaw !== '') {
+    if (!is_string($focusRaw) || !ctype_digit($focusRaw) || (int)$focusRaw < 1) respondError('focus_id must be a positive integer.', null, 400);
+    $position = $pdo->prepare("SELECT x.rn FROM (
+            SELECT a.id, ROW_NUMBER() OVER (ORDER BY $orderSql) AS rn
+            FROM appointments a
+            LEFT JOIN services s ON a.service_id = s.id
+            LEFT JOIN users u ON a.patient_id = u.id
+            LEFT JOIN dentists d ON a.dentist_id = d.id
+            LEFT JOIN payment_transactions pt ON pt.appointment_id = a.id
+            $whereSql
+        ) x WHERE x.id = ? LIMIT 1");
+    $position->execute(array_merge($params, [(int)$focusRaw]));
+    $rowNumber = (int)$position->fetchColumn();
+    $focusFound = $rowNumber > 0;
+    if ($focusFound) $page = (int)ceil($rowNumber / $limit);
+}
 $offset = ($page - 1) * $limit;
 
 $stmt = $pdo->prepare("
@@ -70,7 +129,7 @@ $stmt = $pdo->prepare("
     LEFT JOIN dentists d ON a.dentist_id = d.id
     LEFT JOIN payment_transactions pt ON pt.appointment_id = a.id
     $whereSql
-    ORDER BY a.appointment_date DESC, a.time_slot DESC, a.id DESC
+    ORDER BY $orderSql
     LIMIT $limit OFFSET $offset
 ");
 $stmt->execute($params);
@@ -103,6 +162,7 @@ respondSuccess('All appointments retrieved', $appointments, 200, [
         'total' => $total,
         'total_pages' => (int)ceil($total / $limit),
     ],
+    'focus' => $focusFound === null ? null : ['id' => (int)$focusRaw, 'found' => $focusFound, 'page' => $page],
 ]);
 } catch (Throwable $e) {
     error_log('all failed: ' . $e->getMessage());

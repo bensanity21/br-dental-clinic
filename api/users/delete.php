@@ -34,6 +34,37 @@ if ($table === 'users') {
     }
 }
 
+// Patients are archived in place: the account row and every linked record stay
+// in the database, the account is marked archived (so it cannot sign in and
+// open sessions end), and an Archive entry lets an admin restore it later.
+if ($table === 'users' && ($targetRole ?? null) === 'patient') {
+    try {
+        $pdo->beginTransaction();
+        $stmt = $pdo->prepare('SELECT * FROM users WHERE id = ? FOR UPDATE');
+        $stmt->execute([(int)$id]);
+        $record = $stmt->fetch();
+        if (!$record) {
+            $pdo->rollBack();
+            respondError('Record not found.', null, 404);
+        }
+        if (!empty($record['archived_at'])) {
+            $pdo->rollBack();
+            respondError('This patient is already archived.', null, 409);
+        }
+        $pdo->prepare('UPDATE users SET archived_at = NOW(), archived_by = ? WHERE id = ?')->execute([$self, (int)$id]);
+        $pdo->prepare('INSERT INTO archives (original_table, record_id, record_data, deleted_by) VALUES (?, ?, ?, ?)')
+            ->execute(['users', (int)$id, json_encode($record), $self]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        respondError('Could not archive this patient.', null, 500);
+    }
+    logActivity($pdo, 'record.archive', 'users', (int)$id,
+        "Patient account #$id archived (deactivated; data kept).",
+        ['table' => 'users', 'soft' => true]);
+    respondSuccess('Patient archived. They can no longer sign in, and all their records are kept.');
+}
+
 try {
     $pdo->beginTransaction();
     $stmt = $pdo->prepare("SELECT * FROM `$table` WHERE id = ? FOR UPDATE");

@@ -140,7 +140,7 @@ function requireLogin(?string $pageLoginPath = null): void {
     if (!$pdo instanceof PDO) {
         brAuthFailure('Your session could not be verified. Please try again.', 503, $pageLoginPath);
     }
-    $roleStmt = $pdo->prepare('SELECT role, email_verified_at, mfa_enabled_at, suspended_at FROM users WHERE id = ? LIMIT 1');
+    $roleStmt = $pdo->prepare('SELECT role, email_verified_at, mfa_enabled_at, suspended_at, archived_at FROM users WHERE id = ? LIMIT 1');
     $roleStmt->execute([(int)$_SESSION['user_id']]);
     $account = $roleStmt->fetch(PDO::FETCH_ASSOC);
     $databaseRole = $account['role'] ?? null;
@@ -155,6 +155,12 @@ function requireLogin(?string $pageLoginPath = null): void {
         $_SESSION = [];
         session_destroy();
         brAuthFailure('This account type is no longer supported. Please contact the clinic.', 403, $pageLoginPath);
+    }
+    // An archived (deactivated) account loses any session it still holds.
+    if (!empty($account['archived_at'])) {
+        $_SESSION = [];
+        session_destroy();
+        brAuthFailure('This account has been deactivated. Please contact the clinic.', 401, $pageLoginPath);
     }
     if ($databaseRole === 'patient' && !empty($account['suspended_at'])) {
         $_SESSION = [];

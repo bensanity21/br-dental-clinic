@@ -104,7 +104,7 @@ if ($scheduleFollowups) {
     $visitType = 'Orthodontic follow-up';
 }
 
-$patientStmt = $pdo->prepare("SELECT id, full_name, email, phone_number, phone_number_hash FROM users WHERE id = ? AND role = 'patient' LIMIT 1");
+$patientStmt = $pdo->prepare("SELECT id, full_name, email, phone_number, phone_number_hash FROM users WHERE id = ? AND role = 'patient' AND archived_at IS NULL LIMIT 1");
 $patientStmt->execute([$patientId]);
 $patient = $patientStmt->fetch();
 if (!$patient) respondError('The selected patient could not be found.', null, 404);
@@ -164,7 +164,7 @@ try {
     ]);
     $recordId = (int)$pdo->lastInsertId();
 
-    createInAppNotification($pdo, $patientId, "A new dental record was added on $recordDate.");
+    createLinkedNotification($pdo, $patientId, "A new dental record was added on $recordDate.", 'record', $recordId);
     if ($followUpDate !== '') {
         $taskTitle = 'Follow-up: ' . ($simple['diagnosis'] !== '' ? $simple['diagnosis'] : $lockedService['service_name']);
         $pdo->prepare("INSERT INTO follow_up_tasks (patient_id, title, notes, due_date, status, created_by)
@@ -209,7 +209,7 @@ try {
             $pdo->prepare("INSERT INTO payment_transactions (appointment_id, amount, currency, method, status)
                 VALUES (?, ?, 'PHP', 'Cash', 'Pending')")
                 ->execute([$appointmentId, (float)($lockedService['price'] ?? 0)]);
-            createInAppNotification($pdo, $patientId, "Orthodontic follow-up appointment requested for $dateKey at $slot; clinic approval is pending.");
+            createLinkedNotification($pdo, $patientId, "Orthodontic follow-up appointment requested for $dateKey at $slot; clinic approval is pending.", 'appointment', $appointmentId);
             $emailContext = ['event' => 'booked', 'patient_name' => (string)$patient['full_name'],
                 'appointment_id' => $appointmentId, 'date' => $dateKey, 'time' => $slot,
                 'service' => (string)$lockedService['service_name'], 'dentist' => (string)$dentist['full_name'],

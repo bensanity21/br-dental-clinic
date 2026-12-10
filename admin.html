@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
-  <link rel="stylesheet" href="style.css?v=61">
+  <link rel="stylesheet" href="style.css?v=66">
 </head>
 <body>
   <a class="skip-link" href="#views-viewport">Skip to main content</a>
@@ -41,7 +41,7 @@
   </div>
   <section class="card form-card-narrow mt-4" aria-labelledby="admin-profile-security-heading">
     <h2 id="admin-profile-security-heading">Account Security</h2>
-    <p class="text-sub">Two-factor authentication is required for Super Admin and Secretary sign-in. Manage recovery codes and authenticator settings from Settings.</p>
+    <p class="text-sub">Two-factor authentication is required for Super Admin and Secretary sign-in. Manage your authenticator settings from Settings.</p>
     <button type="button" class="btn btn-outline" data-navigate="admin-settings">Open security settings</button>
   </section>
   <div class="card form-card-narrow mt-4">
@@ -122,30 +122,33 @@
               <h1>Appointments Management</h1>
               <p>Approve, reschedule, or cancel patient booking requests.</p>
             </div>
-            <div>
-              <select id="admin-apt-filter" class="form-control-sm" aria-label="Filter appointments by status">
-                <option value="ALL">All Statuses</option>
+          </div>
+
+          <div class="card">
+            <div class="archive-filters">
+              <div class="form-group"><label for="admin-apt-search">Search</label><input type="search" id="admin-apt-search" placeholder="Patient, service, or doctor" maxlength="100"></div>
+              <div class="form-group"><label for="admin-apt-filter">Record type</label><select id="admin-apt-filter" aria-label="Filter appointments by status">
+                <option value="ALL">All statuses</option>
                 <option value="Pending">Pending</option>
                 <option value="Approved">Approved</option>
                 <option value="Rescheduled">Rescheduled</option>
                 <option value="Cancelled">Cancelled</option>
                 <option value="No-show">No-show</option>
                 <option value="Completed">Completed</option>
-              </select>
+              </select></div>
+              <div class="form-group"><label for="admin-apt-date-from">From</label><input type="date" id="admin-apt-date-from"></div>
+              <div class="form-group"><label for="admin-apt-date-to">To</label><input type="date" id="admin-apt-date-to"></div>
             </div>
-          </div>
-
-          <div class="card">
             <div class="table-scroll">
               <table class="data-table">
                 <thead>
-                  <tr>
-                    <th>Date & Time</th>
-                    <th>Patient Name</th>
-                    <th>Service</th>
-                    <th>Assigned Doctor</th>
-                    <th>Status</th>
-                    <th>Payment</th>
+                  <tr id="admin-apt-sort-headers">
+                    <th aria-sort="descending"><button type="button" class="sort-header" data-sort="date">Date & Time</button></th>
+                    <th aria-sort="none"><button type="button" class="sort-header" data-sort="patient">Patient Name</button></th>
+                    <th aria-sort="none"><button type="button" class="sort-header" data-sort="service">Service</button></th>
+                    <th aria-sort="none"><button type="button" class="sort-header" data-sort="dentist">Assigned Doctor</button></th>
+                    <th aria-sort="none"><button type="button" class="sort-header" data-sort="status">Status</button></th>
+                    <th aria-sort="none"><button type="button" class="sort-header" data-sort="payment">Payment</button></th>
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -193,25 +196,14 @@
           </div>
 
           <div class="card mb-3">
-            <div class="activity-filters">
-              <div class="form-group">
-                <label for="activity-from">From</label>
-                <input type="date" id="activity-from">
-              </div>
-              <div class="form-group">
-                <label for="activity-to">To</label>
-                <input type="date" id="activity-to">
-              </div>
-              <div class="form-group">
-                <label for="activity-action">Action</label>
-                <select id="activity-action"><option value="">All actions</option></select>
-              </div>
-              <div class="form-group">
-                <label for="activity-search">Search</label>
-                <input type="search" id="activity-search" placeholder="Name or description">
-              </div>
-              <button type="button" class="btn btn-secondary btn-align-bottom" id="btn-filter-activity">Filter</button>
-              <button type="button" class="btn btn-outline btn-align-bottom" id="btn-clear-activity">Clear</button>
+            <div class="archive-filters">
+              <div class="form-group"><label for="activity-search">Search</label><input type="search" id="activity-search" placeholder="Name or description"></div>
+              <div class="form-group"><label for="activity-action">Record type</label><select id="activity-action"><option value="">All actions</option></select></div>
+              <div class="form-group"><label for="activity-from">From</label><input type="date" id="activity-from"></div>
+              <div class="form-group"><label for="activity-to">To</label><input type="date" id="activity-to"></div>
+            </div>
+            <div class="transaction-toolbar">
+              <button type="button" class="btn btn-outline" id="btn-clear-activity">Clear filters</button>
             </div>
           </div>
 
@@ -341,6 +333,12 @@
             <button type="button" class="btn btn-primary" id="btn-modal-record">Add Clinical Record</button>
           </div>
           <div class="card">
+            <div class="archive-filters">
+              <div class="form-group"><label for="records-search">Search</label><input type="search" id="records-search" placeholder="Patient, treatment, or doctor" maxlength="100"></div>
+              <div class="form-group"><label for="records-type-filter">Record type</label><select id="records-type-filter"><option value="">All records</option><option value="In Progress">In progress</option><option value="Completed">Completed</option></select></div>
+              <div class="form-group"><label for="records-date-from">From</label><input type="date" id="records-date-from"></div>
+              <div class="form-group"><label for="records-date-to">To</label><input type="date" id="records-date-to"></div>
+            </div>
             <div class="table-scroll">
               <table class="data-table dental-records-table">
                 <thead>
@@ -372,12 +370,6 @@
               <p>Track post-visit check-ins, recalls, and patient outreach.</p>
             </div>
             <div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;">
-              <select id="admin-followup-filter" class="form-control-sm" aria-label="Filter follow-ups by status">
-                <option value="open">Open</option>
-                <option value="done">Done</option>
-                <option value="cancelled">Cancelled</option>
-                <option value="">All</option>
-              </select>
               <button type="button" class="btn btn-outline" id="btn-followup-task-create">New follow-up task</button>
               <button type="button" class="btn btn-primary" id="btn-followup-create">Schedule checkup</button>
             </div>
@@ -393,6 +385,18 @@
             </div>
           </div>
           <div class="card">
+            <h2>Follow-up tasks</h2>
+            <div class="archive-filters">
+              <div class="form-group"><label for="followup-search">Search</label><input type="search" id="followup-search" placeholder="Task, notes, or patient" maxlength="100"></div>
+              <div class="form-group"><label for="admin-followup-filter">Record type</label><select id="admin-followup-filter" aria-label="Filter follow-ups by status">
+                <option value="open">Open</option>
+                <option value="done">Done</option>
+                <option value="cancelled">Cancelled</option>
+                <option value="">All</option>
+              </select></div>
+              <div class="form-group"><label for="followup-date-from">From (due)</label><input type="date" id="followup-date-from"></div>
+              <div class="form-group"><label for="followup-date-to">To (due)</label><input type="date" id="followup-date-to"></div>
+            </div>
             <div class="table-scroll">
               <table class="data-table">
                 <thead>
@@ -423,9 +427,13 @@
             <button type="button" class="btn btn-outline" id="btn-manage-transaction-addons">Manage add-ons</button>
           </div>
           <div class="card">
+            <div class="archive-filters">
+              <div class="form-group"><label for="transactions-search">Search</label><input type="search" id="transactions-search" placeholder="Patient, service, or appointment" maxlength="100"></div>
+              <div class="form-group"><label for="transactions-status">Record type</label><select id="transactions-status" aria-label="Filter transactions by status"><option value="">All statuses</option><option>Open</option><option>Partially paid</option><option>Paid</option><option>Cancelled</option></select></div>
+              <div class="form-group"><label for="transactions-date-from">From</label><input type="date" id="transactions-date-from"></div>
+              <div class="form-group"><label for="transactions-date-to">To</label><input type="date" id="transactions-date-to"></div>
+            </div>
             <div class="transaction-toolbar">
-              <label>Search<input type="search" id="transactions-search" aria-label="Search transactions" placeholder="Patient, service, or appointment"></label>
-              <label>Status<select id="transactions-status" aria-label="Filter transactions by status"><option value="">All statuses</option><option>Open</option><option>Partially paid</option><option>Paid</option><option>Cancelled</option></select></label>
               <button type="button" class="btn btn-secondary" id="btn-refresh-transactions">Refresh</button>
             </div>
             <div class="table-scroll">
@@ -602,20 +610,18 @@
               </form>
             </section>
             <section class="card form-card-narrow" aria-labelledby="mfa-recovery-heading">
-              <h2 id="mfa-recovery-heading">MFA Recovery Codes</h2>
+              <h2 id="mfa-recovery-heading">Two-Factor Authentication</h2>
               <p class="text-sub">
-                Each recovery code works once. Regenerate a full set anytime while signed in
-                (authenticator app still required). Previous unused codes stop working.
+                Sign-in uses the 6-digit code from your authenticator app, which refreshes every 30 seconds.
+                Moving to a new phone? Enter your current code to show your setup key.
               </p>
-              <p class="text-sub" id="mfa-recovery-status">Checking remaining codes…</p>
               <div class="form-group">
                 <label for="mfa-regen-code">Current authenticator code</label>
                 <input type="text" id="mfa-regen-code" inputmode="numeric" autocomplete="one-time-code"
                   maxlength="6" placeholder="6-digit code" pattern="[0-9]{6}">
-                <span class="field-hint">Enter the code from your authenticator app, then choose an action below.</span>
+                <span class="field-hint">Enter the code from your authenticator app.</span>
               </div>
               <div class="settings-card-actions" style="margin-top:0;padding-top:0;">
-                <button type="button" class="btn btn-primary" id="btn-regen-recovery">Generate new recovery codes</button>
                 <button type="button" class="btn btn-outline" id="btn-show-totp-secret">Show setup key (new phone)</button>
               </div>
               <div id="mfa-totp-secret-panel" class="mfa-recovery-panel hidden" role="region" aria-live="polite" aria-labelledby="mfa-totp-secret-heading">
@@ -627,16 +633,6 @@
                   <button type="button" class="btn btn-outline" id="btn-copy-totp-secret">Copy setup key</button>
                 </div>
               </div>
-              <div id="mfa-recovery-codes-panel" class="mfa-recovery-panel hidden" role="region" aria-live="polite" aria-labelledby="mfa-codes-heading">
-                <h3 id="mfa-codes-heading">Your new recovery codes</h3>
-                <p class="text-sub"><strong>Copy and save these now — they are shown only once.</strong> Previous unused codes no longer work.</p>
-                <ul id="mfa-regen-codes-list" class="mfa-recovery-list"></ul>
-                <p class="field-hint">Store them in a password manager or printed copy, not only in this browser.</p>
-              </div>
-              <p class="field-hint mt-2" id="mfa-admin-recovery-help">
-                Locked out with no phone and no codes? On the server run:
-                <code>php tools/regenerate-mfa-recovery.php admin@brdental.com --reset-mfa</code>
-              </p>
             </section>
           </div>
         </section>
@@ -731,9 +727,10 @@
       </div>
     </div>
   </div>
-  <script type="module" src="scripts/api.js?v=12"></script>
-  <script type="module" src="scripts/modal.js?v=12"></script>
+  <script type="module" src="scripts/api.js?v=13"></script>
+  <script type="module" src="scripts/modal.js?v=13"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
-  <script type="module" src="scripts/portal.js?v=95"></script>
+  <script type="module" src="scripts/form-drafts.js?v=1"></script>
+  <script type="module" src="scripts/portal.js?v=98"></script>
 </body>
 </html>

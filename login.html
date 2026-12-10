@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://YOUR-DOMAIN.example/icon-512.png">
   <meta property="og:locale" content="en_PH">
   <meta name="twitter:card" content="summary">
-  <link rel="stylesheet" href="style.css?v=50">
+  <link rel="stylesheet" href="style.css?v=66">
 </head>
 <body>
   <a class="skip-link" href="#auth-screen">Skip to main content</a>
@@ -113,22 +113,18 @@
         </div>
         <form id="mfa-code-form" novalidate>
           <div class="form-group">
-            <label for="mfa-code">Authenticator or recovery code <span class="req">*</span></label>
-            <input type="text" id="mfa-code" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required maxlength="19" placeholder="XXXX-XXXX-XXXX-XXXX">
+            <label for="mfa-code">Authenticator code <span class="req">*</span></label>
+            <input type="text" id="mfa-code" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" required maxlength="6" pattern="[0-9]{6}" placeholder="6-digit code">
           </div>
           <button type="submit" class="btn btn-primary btn-block">Verify and continue</button>
         </form>
-        <div id="mfa-recovery-panel" class="hidden" role="status" aria-live="polite">
-          <p><strong>Save these recovery codes now.</strong> Each code works once. They will not be shown again.</p>
-          <ul id="mfa-recovery-codes"></ul>
-          <button id="mfa-finish" type="button" class="btn btn-primary btn-block">I saved the codes</button>
-        </div>
       </section>
     </section>
   </main>
   <div id="toast-container"></div>
-  <script type="module" src="scripts/api.js?v=12"></script>
+  <script type="module" src="scripts/api.js?v=13"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
-  <script type="module" src="scripts/login-page.js?v=15"></script>
+  <script type="module" src="scripts/form-drafts.js?v=1"></script>
+  <script type="module" src="scripts/login-page.js?v=17"></script>
 </body>
 </html>

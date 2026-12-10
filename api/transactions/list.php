@@ -53,8 +53,20 @@ if ($search !== '') {
     $like = '%' . $search . '%';
     array_push($params, $like, $like, $like);
 }
+// Date range on the visit date (falls back to the invoice date).
+foreach (['date_from' => '>=', 'date_to' => '<='] as $key => $operator) {
+    $value = $_GET[$key] ?? '';
+    if ($value === '') continue;
+    $parsed = is_string($value) ? DateTimeImmutable::createFromFormat('!Y-m-d', $value) : false;
+    if (!$parsed || $parsed->format('Y-m-d') !== $value) respondError("$key must be a valid YYYY-MM-DD date.", null, 400);
+    $where[] = "COALESCE(a.appointment_date, DATE(t.created_at)) $operator ?";
+    $params[] = $value;
+}
+if (($_GET['date_from'] ?? '') !== '' && ($_GET['date_to'] ?? '') !== '' && $_GET['date_from'] > $_GET['date_to']) {
+    respondError('date_from must not be later than date_to.', null, 400);
+}
 $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
-$count = $pdo->prepare('SELECT COUNT(*) FROM clinic_transactions t JOIN users u ON u.id = t.patient_id' . $whereSql);
+$count = $pdo->prepare('SELECT COUNT(*) FROM clinic_transactions t JOIN users u ON u.id = t.patient_id LEFT JOIN appointments a ON a.id = t.appointment_id' . $whereSql);
 $count->execute($params);
 $total = (int)$count->fetchColumn();
 $pages = max(1, (int)ceil($total / $limit));

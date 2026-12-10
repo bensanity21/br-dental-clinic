@@ -1,4 +1,5 @@
-import { api, openModal, confirmModal, escapeHtml, showToast } from '../portal-context.js?v=5';
+import { api, openModal, confirmModal, escapeHtml, showToast } from '../portal-context.js?v=6';
+import { statusBadge } from '../status-badge.js?v=1';
 
 let page = 1;
 const pageSize = 25;
@@ -23,6 +24,10 @@ export async function renderTransactions() {
     const params = new URLSearchParams({ page: String(page), limit: String(pageSize) });
     if (query) params.set('q', query);
     if (status) params.set('status', status);
+    const from = document.getElementById('transactions-date-from')?.value || '';
+    const to = document.getElementById('transactions-date-to')?.value || '';
+    if (from) params.set('date_from', from);
+    if (to) params.set('date_to', to);
     const result = await api.get('transactions/list.php?' + params.toString());
     if (!result.success) {
       tbody.innerHTML = '<tr><td colspan="10" class="empty-cell">' + escapeHtml(result.message || 'Could not load transactions.') + '</td></tr>';
@@ -40,9 +45,11 @@ export async function renderTransactions() {
       const cancel = row.status === 'Cancelled';
       // Paid invoices may still need authorized add-ons; server validation
       // prevents the revised total from dropping below money already received.
-      const actions = '<button type="button" class="btn btn-sm btn-outline" data-tx-edit="' + Number(row.id) + '"' + (cancel ? ' disabled' : '') + '>Charges</button> ' +
-        '<button type="button" class="btn btn-sm btn-primary" data-tx-pay="' + Number(row.id) + '"' + (cancel || row.status === 'Paid' ? ' disabled' : '') + '>Record payment</button> ' +
-        '<button type="button" class="btn btn-sm btn-outline" data-tx-history="' + Number(row.id) + '">History</button>';
+      const actions = '<div class="action-links">' +
+        '<button type="button" class="action-link action-link--blue" data-tx-edit="' + Number(row.id) + '"' + (cancel ? ' disabled' : '') + '>Charges</button>' +
+        '<button type="button" class="action-link action-link--teal" data-tx-pay="' + Number(row.id) + '"' + (cancel || row.status === 'Paid' ? ' disabled' : '') + '>Record payment</button>' +
+        '<button type="button" class="action-link action-link--gray" data-tx-history="' + Number(row.id) + '">History</button>' +
+        '</div>';
       return '<tr>' +
         '<td><strong>' + escapeHtml(row.patient_name || '—') + '</strong><div class="text-sub">' + escapeHtml(row.appointment_date || '—') + (row.time_slot ? ' · ' + escapeHtml(row.time_slot) : '') + ' · #'+ Number(row.appointment_id) + '</div></td>' +
         '<td>' + escapeHtml(row.service_name || '—') + (row.visit_type ? '<div class="text-sub">' + escapeHtml(row.visit_type) + '</div>' : '') + '</td>' +
@@ -52,7 +59,7 @@ export async function renderTransactions() {
         '<td><strong>' + money(row.total_amount, row.currency) + '</strong></td>' +
         '<td>' + money(row.amount_paid, row.currency) + '</td>' +
         '<td><strong>' + money(row.balance_due, row.currency) + '</strong></td>' +
-        '<td><span class="status-tag status-' + escapeHtml(String(row.status).toLowerCase().replace(/[^a-z-]/g, '-')) + '">' + escapeHtml(row.status) + '</span></td>' +
+        '<td>' + statusBadge(row.status) + '</td>' +
         '<td class="transaction-actions">' + actions + '</td></tr>';
     }).join('');
     paintPager(result.meta?.pagination);
@@ -196,6 +203,8 @@ export function initTransactions({ getRole }) {
   document.getElementById('transactions-status')?.addEventListener('change', (event) => {
     status = event.target.value; page = 1; renderTransactions();
   });
+  ['transactions-date-from', 'transactions-date-to'].forEach((id) =>
+    document.getElementById(id)?.addEventListener('change', () => { page = 1; renderTransactions(); }));
   document.getElementById('btn-refresh-transactions')?.addEventListener('click', renderTransactions);
   document.getElementById('btn-manage-transaction-addons')?.addEventListener('click', manageAddons);
   if (role !== 'super-admin') document.getElementById('btn-manage-transaction-addons')?.remove();

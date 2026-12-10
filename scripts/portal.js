@@ -2,32 +2,34 @@
 // Replaces localStorage demo state with real backend database calls.
 // All mutations require confirmModal + go through API endpoints (PDO, prepared statements).
 
-import { api, setCsrfToken } from './api.js?v=12';
-import { confirmModal, openModal, closeModal } from './modal.js?v=12';
+import { api, setCsrfToken } from './api.js?v=13';
+import { confirmModal, openModal, closeModal } from './modal.js?v=13';
 import { bindPatientAppointmentActions } from './patient-appointment-actions.js?v=1';
+import { setButtonLoading } from './loading.js?v=1';
 import { showToast } from './toast.js';
 import { setLanguage, t } from './i18n.js?v=6';
 import { escapeHtml } from './escape.js';
 import { renderReport, initReports } from './modules/reports.js?v=2';
-import { renderActivityLog, initActivityLog } from './modules/activity.js?v=2';
-import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=5';
-import { renderAdminRecords, initRecords } from './modules/records.js?v=12';
+import { renderActivityLog, initActivityLog } from './modules/activity.js?v=3';
+import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=7';
+import { renderAdminRecords, initRecords, focusAdminRecord } from './modules/records.js?v=14';
+import { focusRow, focusKey } from './focus-record.js?v=1';
 import { renderAdminDentists, initAvailability } from './modules/availability.js?v=4';
 import {
   renderPatientProfile, renderPatientSettings, initProfile,
   profileFormIsDirty, resetProfileEdit,
-} from './modules/profile.js?v=5';
-import { createNotifications } from './modules/notifications.js?v=2';
-import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=1';
+} from './modules/profile.js?v=6';
+import { createNotifications } from './modules/notifications.js?v=3';
+import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=2';
 import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=3';
-import { createAppointments } from './modules/appointments.js?v=8';
+import { createAppointments } from './modules/appointments.js?v=10';
 import { createBooking } from './modules/booking.js?v=7';
-import { createServices } from './modules/services.js?v=6';
+import { createServices } from './modules/services.js?v=7';
 import { createDentists } from './modules/dentists.js?v=4';
-import { createDashboard } from './modules/dashboard.js?v=4';
-import { renderFollowUps, initFollowUps } from './modules/followups.js?v=4';
-import { renderTransactions, initTransactions } from './modules/transactions.js?v=3';
-import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=3';
+import { createDashboard } from './modules/dashboard.js?v=5';
+import { renderFollowUps, initFollowUps } from './modules/followups.js?v=6';
+import { renderTransactions, initTransactions } from './modules/transactions.js?v=4';
+import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=4';
 import { applyAppearance } from './appearance.js?v=1';
 
 let currentUser = null;
@@ -443,14 +445,12 @@ function renderRoleBasedNav() {
   const profileDescription = document.querySelector('#view-admin-profile .page-header p');
   if (profileDescription && role === 'secretary') profileDescription.textContent = 'Your Secretary account details.';
   const profileSecurityCopy = document.querySelector('#view-admin-profile [aria-labelledby="admin-profile-security-heading"] .text-sub');
-  if (profileSecurityCopy && role === 'secretary') profileSecurityCopy.textContent = 'Two-factor authentication is required for your Secretary sign-in. Manage your recovery codes and authenticator settings from Settings.';
+  if (profileSecurityCopy && role === 'secretary') profileSecurityCopy.textContent = 'Two-factor authentication is required for your Secretary sign-in. Manage your authenticator settings from Settings.';
   const settingsDescription = document.querySelector('#view-admin-settings .page-header p');
   if (settingsDescription && role === 'secretary') settingsDescription.textContent = 'Manage your account security settings.';
   document.querySelectorAll('#view-admin-settings .secretary-hidden-setting').forEach((section) => {
     section.hidden = role === 'secretary';
   });
-  const adminRecoveryHelp = document.getElementById('mfa-admin-recovery-help');
-  if (adminRecoveryHelp) adminRecoveryHelp.hidden = role === 'secretary';
   // Hide a section header when every item inside its group is hidden.
   document.querySelectorAll('.nav-group').forEach((group) => {
     const items = group.querySelectorAll('li');
@@ -634,10 +634,7 @@ async function renderAdminReports() {
 }
 
 async function renderAdminSettings() {
-  if (role === 'secretary') {
-    await loadMfaRecoveryStatus();
-    return;
-  }
+  if (role === 'secretary') return;
   const [clinicRes, scheduleRes] = await Promise.all([
     api.get('settings/clinic.php'),
     api.get('schedules/clinic.php'),
@@ -657,46 +654,9 @@ async function renderAdminSettings() {
     if (hours) hours.value = scheduleRes.data.operating_hours || '';
   }
   await renderAdminIpList();
-  await loadMfaRecoveryStatus();
 }
 
-/** Staff: show remaining MFA recovery codes and wire regenerate. */
-async function loadMfaRecoveryStatus({ keepCodes = false } = {}) {
-  const statusEl = document.getElementById('mfa-recovery-status');
-  const panel = document.getElementById('mfa-recovery-codes-panel');
-  const list = document.getElementById('mfa-regen-codes-list');
-  // Never wipe a freshly generated code list while refreshing the counter.
-  if (!keepCodes) {
-    if (panel) panel.classList.add('hidden');
-    if (list) list.replaceChildren();
-  }
-
-  const res = await api.get('auth/mfa-recovery.php');
-  if (!statusEl) return;
-  if (!res.success) {
-    statusEl.textContent = res.message || 'Could not load recovery code status.';
-    return;
-  }
-  const remaining = Number(res.data?.remaining) || 0;
-  const enabled = !!res.data?.mfa_enabled;
-  const low = !!res.data?.low;
-  if (!enabled) {
-    statusEl.textContent = 'MFA is not enabled for this account.';
-    return;
-  }
-  statusEl.textContent = `Remaining unused recovery codes: ${remaining} of ${res.data?.total_codes ?? 10}.`;
-  if (low || remaining === 0) {
-    statusEl.append(document.createTextNode(
-      remaining === 0
-        ? ' All codes are used — generate a new set now.'
-        : ' Running low — generate a new set soon.',
-    ));
-    statusEl.classList.add('mfa-recovery-low');
-  } else {
-    statusEl.classList.remove('mfa-recovery-low');
-  }
-}
-
+/** Staff: reveal the authenticator setup key for a new phone. */
 function bindMfaRecoveryControls() {
   const codeInput = () => document.getElementById('mfa-regen-code');
   const readCode = () => {
@@ -709,33 +669,6 @@ function bindMfaRecoveryControls() {
     }
     return code;
   };
-
-  document.getElementById('btn-regen-recovery')?.addEventListener('click', async () => {
-    const code = readCode();
-    if (!code) return;
-    const res = await api.post('auth/mfa-recovery.php', { totp_code: code, action: 'recover' });
-    if (!res.success) {
-      showToast(res.message || 'Could not regenerate recovery codes.', 'error');
-      return;
-    }
-    const input = codeInput();
-    if (input) input.value = '';
-    document.getElementById('mfa-totp-secret-panel')?.classList.add('hidden');
-    const codes = Array.isArray(res.data?.recovery_codes) ? res.data.recovery_codes : [];
-    const panel = document.getElementById('mfa-recovery-codes-panel');
-    const list = document.getElementById('mfa-regen-codes-list');
-    if (list) {
-      list.replaceChildren(...codes.map((codeText) => {
-        const item = document.createElement('li');
-        item.textContent = codeText;
-        return item;
-      }));
-    }
-    panel?.classList.remove('hidden');
-    panel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    showToast(res.message || 'New recovery codes generated — save them now.');
-    await loadMfaRecoveryStatus({ keepCodes: true });
-  });
 
   // Reveal TOTP setup key so the admin can move to a new phone.
   document.getElementById('btn-show-totp-secret')?.addEventListener('click', async () => {
@@ -753,11 +686,9 @@ function bindMfaRecoveryControls() {
     const panel = document.getElementById('mfa-totp-secret-panel');
     if (secretEl) secretEl.textContent = res.data?.secret || '';
     if (accountEl) accountEl.textContent = res.data?.account || '';
-    document.getElementById('mfa-recovery-codes-panel')?.classList.add('hidden');
     panel?.classList.remove('hidden');
     panel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     showToast('Setup key shown — add it on your new phone.');
-    await loadMfaRecoveryStatus({ keepCodes: true });
   });
 
   document.getElementById('btn-copy-totp-secret')?.addEventListener('click', async () => {
@@ -795,7 +726,7 @@ function bindEvents() {
 
   bindAdminIp();
 
-  if (el.adminAppointmentFilter) el.adminAppointmentFilter.addEventListener('change', renderAdminAppointments);
+  appointmentsApi.bindAdminAppointmentFilters();
   servicesApi.bindServiceCards();
   dashboardApi.bindDashboard();
   // Reports buttons are wired by modules/reports.js.
@@ -1110,6 +1041,11 @@ function bindEvents() {
     else if (messageLower.includes('patient') && role !== 'patient') targetView = 'admin-patients';
     else if (messageLower.includes('dentist') || messageLower.includes('doctor')) targetView = role === 'patient' ? 'patient-dentists' : 'admin-dentists';
     else if ((messageLower.includes('schedule') || messageLower.includes('clinic')) && role === 'super-admin') targetView = 'admin-settings';
+    // Newer notifications name the exact record they are about.
+    const linkType = notificationButton.dataset.linkType || '';
+    const linkId = Number(notificationButton.dataset.linkId) || 0;
+    if (linkId && linkType === 'appointment') targetView = role === 'patient' ? 'patient-appointments' : 'admin-appointments';
+    else if (linkId && linkType === 'record') targetView = role === 'patient' ? 'patient-appointments' : 'admin-records';
 
     notificationButton.disabled = true;
     const markedRead = await api.post('notifications/read.php', { id: notificationId });
@@ -1134,6 +1070,14 @@ function bindEvents() {
     // Snapshot state lives in modules/notifications.js; re-fetch updates the list.
     await renderNotifications();
     await switchView(targetView);
+    if (linkId && (linkType === 'appointment' || linkType === 'record')) {
+      // Load the page that holds the record (filters are cleared first), then
+      // scroll to it and highlight it for a few seconds.
+      if (targetView === 'admin-appointments') await appointmentsApi.focusAdminAppointment(linkId);
+      else if (targetView === 'admin-records') await focusAdminRecord(linkId);
+      const found = await focusRow(focusKey(linkType, linkId));
+      if (!found) showToast('That ' + (linkType === 'record' ? 'record' : 'appointment') + ' is no longer available.', 'info');
+    }
   });
   document.addEventListener('click', closeDropdowns);
   document.querySelectorAll('[data-view-target]').forEach((item) => {
@@ -1178,7 +1122,13 @@ function bindEvents() {
         danger: action === 'cancel',
       });
       if (!confirmed) return;
-      btn.disabled = true;
+      // Loading state: spinner on the clicked action, and every action in the
+      // row disabled so a second click cannot send a duplicate request.
+      const loadingLabels = { Approved: 'Approving…', Completed: 'Completing…', Cancelled: 'Cancelling…', 'No-show': 'Marking…' };
+      const rowButtons = Array.from(btn.closest('tr')?.querySelectorAll('button') || []).filter((other) => other !== btn);
+      const rowWasDisabled = rowButtons.map((other) => other.disabled);
+      rowButtons.forEach((other) => { other.disabled = true; });
+      const stopLoading = setButtonLoading(btn, loadingLabels[newStatus] || 'Working…');
       try {
         const res = await api.patch('appointments/status.php', { id: parseInt(id), status: newStatus });
         if (!res.success) {
@@ -1203,7 +1153,8 @@ function bindEvents() {
         console.error('Appointment status action failed:', error);
         showToast('Could not update appointment status. Please try again.', 'error');
       } finally {
-        btn.disabled = false;
+        stopLoading();
+        rowButtons.forEach((other, index) => { other.disabled = rowWasDisabled[index]; });
       }
     });
   }

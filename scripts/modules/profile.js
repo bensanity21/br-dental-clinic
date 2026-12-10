@@ -9,8 +9,9 @@
 //   await renderPatientSettings()
 //   profileFormIsDirty() / resetProfileEdit()
 
-import { api, showToast, confirmModal, escapeHtml, setLanguage } from '../portal-context.js?v=5';
+import { api, showToast, confirmModal, escapeHtml, setLanguage } from '../portal-context.js?v=6';
 import { applyAppearance, clampFontScale } from '../appearance.js?v=1';
+import { statusBadge } from '../status-badge.js?v=1';
 
 let profileData = null;
 let profileBaseline = null;
@@ -154,7 +155,7 @@ async function renderProfileHistory() {
     return '<tr><td>' + escapeHtml(formatPatientDate(a.appointment_date)) + '</td>' +
       '<td>' + escapeHtml(a.service_name || '') + '</td>' +
       '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
-      '<td><span class="status-tag status-' + escapeHtml(status.toLowerCase()) + '">' + escapeHtml(status) + '</span></td></tr>';
+      '<td>' + statusBadge(status) + '</td></tr>';
   }).join('') : '<tr><td colspan="4" class="empty-cell">No appointments found.</td></tr>';
 }
 

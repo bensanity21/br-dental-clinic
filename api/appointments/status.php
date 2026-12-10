@@ -244,7 +244,7 @@ $statusMessages = [
         : "You were marked as a no-show for your appointment on {$apt['appointment_date']} at {$apt['time_slot']}. This is your first missed-appointment warning. Please contact the clinic if this is incorrect.",
     'Pending'     => "Your appointment on {$apt['appointment_date']} at {$apt['time_slot']} is pending approval.",
 ];
-createInAppNotification($pdo, (int)$apt['patient_id'], $statusMessages[$newStatus]);
+createLinkedNotification($pdo, (int)$apt['patient_id'], $statusMessages[$newStatus], 'appointment', (int)$appointmentId);
 
 logActivity(
     $pdo,
@@ -272,7 +272,7 @@ try {
         $admins = $pdo->prepare("SELECT id FROM users WHERE role = 'super-admin' AND id <> ?");
         $admins->execute([(int)$user['id']]);
         foreach ($admins->fetchAll() as $admin) {
-            createInAppNotification($pdo, (int)$admin['id'], "Appointment #$appointmentId is now $newStatus ({$apt['patient_name']}, $when).");
+            createLinkedNotification($pdo, (int)$admin['id'], "Appointment #$appointmentId is now $newStatus ({$apt['patient_name']}, $when).", 'appointment', (int)$appointmentId);
         }
     }
 } catch (Throwable $e) {

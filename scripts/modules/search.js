@@ -13,7 +13,7 @@
 //   - active services (booking catalog)
 //   - dentist directory (booking)
 //   - own profile only — never other patients
-import { api, escapeHtml } from '../portal-context.js?v=5';
+import { api, escapeHtml } from '../portal-context.js?v=6';
 
 const MAX_ITEMS_PER_GROUP = 6;
 

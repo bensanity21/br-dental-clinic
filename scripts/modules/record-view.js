@@ -1,4 +1,4 @@
-import { api, openModal, escapeHtml, showToast } from '../portal-context.js?v=5';
+import { api, openModal, escapeHtml, showToast } from '../portal-context.js?v=6';
 
 const DETAIL_FIELDS = [
   ['Date', 'record_date'], ['Time', 'record_time'], ['Treatment / service', 'treatment_procedure'],

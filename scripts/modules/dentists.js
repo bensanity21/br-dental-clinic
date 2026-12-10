@@ -1,6 +1,6 @@
 // scripts/modules/dentists.js - public/portal dentist lists and booking select.
 // Booking dropdown filters out dentists with no active schedule (Unavailable).
-import { api, showToast, escapeHtml } from '../portal-context.js?v=5';
+import { api, showToast, escapeHtml } from '../portal-context.js?v=6';
 
 /**
  * @param {{

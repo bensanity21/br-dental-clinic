@@ -1,6 +1,6 @@
 // scripts/reset-password.js - set a new password from a reset link.
 import { bindPasswordToggles, clearFieldErrors, setAuthAlert, showFieldError } from "./helpers.js";
-import { api } from "./api.js?v=12";
+import { api } from "./api.js?v=13";
 
 bindPasswordToggles();
 

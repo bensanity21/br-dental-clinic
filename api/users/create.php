@@ -51,6 +51,8 @@ try {
     $stmt = $pdo->prepare('INSERT INTO users (full_name, email, password_hash, phone_number, phone_number_hash, role) VALUES (?, ?, ?, ?, ?, ?)');
     $stmt->execute([$fullName, $email, $hash, $phoneStored['cipher'], $phoneStored['hash'], 'patient']);
     $userId = $pdo->lastInsertId();
+    require_once '../../includes/patient_code.php';
+    $patientCode = assignPatientCode($pdo, (int)$userId);
     clearLoginRateLimits($pdo, $email);
     $pdo->commit();
 } catch (Exception $e) {
@@ -62,4 +64,4 @@ logActivity($pdo, 'user.create', 'users', $userId,
     'User account created.',
     ['role' => 'patient']);
 
-respondSuccess('Patient account created successfully', ['user_id' => $userId, 'role' => 'patient'], 201);
+respondSuccess('Patient account created successfully', ['user_id' => $userId, 'role' => 'patient', 'patient_code' => $patientCode], 201);

@@ -163,7 +163,9 @@ try {
         $pdo,
         (int)$user['id'],
         "Appointment booked for $date at $timeSlot is pending approval.",
-        $patientNotificationId
+        $patientNotificationId,
+        'appointment',
+        (int)$appointmentId
     );
 
     $createdStmt = $pdo->prepare("SELECT a.id, a.patient_id, a.dentist_id, a.service_id,
@@ -199,7 +201,7 @@ try {
     $stmt->execute();
     $admin = $stmt->fetch();
     if ($admin) {
-        createInAppNotification($pdo, (int)$admin['id'], "New appointment booking requested by {$user['full_name']} for $date at $timeSlot.");
+        createLinkedNotification($pdo, (int)$admin['id'], "New appointment booking requested by {$user['full_name']} for $date at $timeSlot.", 'appointment', (int)$appointmentId);
     }
     logActivity(
         $pdo,

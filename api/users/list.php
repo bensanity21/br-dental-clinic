@@ -29,7 +29,7 @@ $page = max(1, (int)$pageRaw);
 $limit = min(200, max(1, (int)$limitRaw));
 if (strlen($q) > 100) $q = substr($q, 0, 100);
 
-$where = [];
+$where = ['u.archived_at IS NULL'];
 $params = [];
 if ($roleFilter && in_array($roleFilter, ['patient', 'super-admin'], true)) {
     $where[] = 'u.role = ?';
@@ -54,7 +54,7 @@ $page = min($page, $totalPages);
 $offset = ($page - 1) * $limit;
 
 $stmt = $pdo->prepare("
-    SELECT u.id, u.full_name, u.email, u.phone_number, u.role, u.created_at
+    SELECT u.id, u.patient_code, u.full_name, u.email, u.phone_number, u.role, u.created_at
     FROM users u
     WHERE $whereSql
     ORDER BY u.full_name ASC, u.id DESC

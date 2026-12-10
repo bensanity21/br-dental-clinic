@@ -303,11 +303,19 @@ CREATE TABLE `notifications` (
   `message` text NOT NULL,
   `is_read` tinyint(1) DEFAULT 0,
   `created_at` timestamp NULL DEFAULT current_timestamp(),
+  `link_type` varchar(30) DEFAULT NULL COMMENT 'appointment | record | followup | transaction',
+  `link_id` int(10) unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_notif_user_read` (`user_id`,`is_read`,`created_at`),
   CONSTRAINT `fk_notifications_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=86 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `patient_code_sequences`;
+CREATE TABLE `patient_code_sequences` (
+  `year` smallint(5) unsigned NOT NULL,
+  `last_seq` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`year`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 DROP TABLE IF EXISTS `patient_notification_preferences`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -402,8 +410,13 @@ CREATE TABLE `users` (
   `privacy_consent_at` datetime DEFAULT NULL COMMENT 'Database time when signup privacy consent was recorded',
   `suspended_at` datetime DEFAULT NULL COMMENT 'Non-null when patient access is suspended pending clinic review',
   `suspension_reason` varchar(255) DEFAULT NULL,
+  `archived_at` datetime DEFAULT NULL COMMENT 'Non-null when the account is archived (deactivated); data is kept',
+  `archived_by` int(10) unsigned DEFAULT NULL COMMENT 'Staff user who archived the account',
+  `patient_code` varchar(20) DEFAULT NULL COMMENT 'Year + yearly sequence, assigned to new patient accounts; never reused',
   PRIMARY KEY (`id`),
   UNIQUE KEY `email` (`email`),
+  UNIQUE KEY `uniq_users_patient_code` (`patient_code`),
+  KEY `idx_users_archived` (`archived_at`),
   KEY `idx_users_phone_hash` (`phone_number_hash`),
   KEY `idx_users_email_verified` (`email_verified_at`)
 ) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

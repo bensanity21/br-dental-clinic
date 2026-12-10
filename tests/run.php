@@ -121,6 +121,48 @@ try {
         [$s, $r] = $secretary->get('api/auth/me.php');
         $t->eq('secretary', $r['data']['user']['role'] ?? null, 'Secretary MFA challenge restores the staff session');
         $secretary->post('api/auth/logout.php');
+
+        // ---- Authenticator-only MFA (static recovery codes retired) ----
+        require_once dirname(__DIR__) . '/includes/totp.php';
+        $driftSecret = TestClient::TEST_ADMIN_TOTP_SECRET;
+        $now = time();
+        $t->ok(verifyTotp($driftSecret, (string)totpCodeAt($driftSecret, $now), $now) !== null, 'TOTP accepts the current 30-second code');
+        $t->ok(verifyTotp($driftSecret, (string)totpCodeAt($driftSecret, $now - 30), $now) !== null, 'TOTP allows one step of clock drift (previous code)');
+        $t->ok(verifyTotp($driftSecret, (string)totpCodeAt($driftSecret, $now + 30), $now) !== null, 'TOTP allows one step of clock drift (next code)');
+        $t->ok(verifyTotp($driftSecret, (string)totpCodeAt($driftSecret, $now - 120), $now) === null, 'TOTP rejects a code from two minutes ago');
+
+        testClearRateLimits();
+        $pdoMfa = testPdoFor(TEST_DB);
+        $adminId = (int)$pdoMfa->query("SELECT id FROM users WHERE email = 'admin@brdental.com'")->fetchColumn();
+        $pdoMfa->prepare('INSERT INTO mfa_recovery_codes (user_id, code_hash) VALUES (?, ?)')
+            ->execute([$adminId, password_hash('1234567890123456', PASSWORD_BCRYPT)]);
+        $legacy = new TestClient('legacy-recovery');
+        [$s, $r] = $legacy->post('api/login.php', ['email' => 'admin@brdental.com', 'password' => 'TestPass123!']);
+        $t->eq(true, $r['data']['mfa_required'] ?? null, 'staff password step still asks for the authenticator code');
+        $legacy->csrf = $r['data']['csrf_token'] ?? $legacy->csrf;
+        [$s, $r] = $legacy->post('api/auth/mfa.php', ['action' => 'verify', 'code' => '1234-5678-9012-3456']);
+        $t->eq(422, $s, 'an old static recovery code no longer signs in');
+        [$s, $r] = $legacy->get('api/auth/me.php');
+        $t->eq(false, $r['success'] ?? null, 'a rejected recovery code creates no session');
+        testClearRateLimits();
+
+        $staffMfa = new TestClient('staff-mfa-settings');
+        [$s, $r] = $staffMfa->login('admin@brdental.com', 'TestPass123!');
+        $t->eq(true, $r['success'] ?? null, 'super-admin signs in with the authenticator code');
+        $t->ok(!array_key_exists('recovery_codes', $r['data'] ?? []), 'sign-in response carries no recovery codes');
+        [$s, $r] = $staffMfa->get('api/auth/mfa-recovery.php');
+        $t->eq(true, $r['data']['mfa_enabled'] ?? null, 'Settings reports MFA as enabled');
+        $t->ok(!array_key_exists('remaining', $r['data'] ?? []), 'Settings no longer reports recovery code counts');
+        [$s, $r] = $staffMfa->post('api/auth/mfa-recovery.php', ['action' => 'recover', 'totp_code' => '000000']);
+        $t->eq(400, $s, 'generating recovery codes is no longer possible');
+        $pdoMfa->exec("UPDATE users SET mfa_last_used_step = NULL WHERE role = 'super-admin'");
+        [$s, $r] = $staffMfa->post('api/auth/mfa-recovery.php', [
+            'action' => 'show_setup_key',
+            'totp_code' => TestClient::totpCode(TestClient::TEST_ADMIN_TOTP_SECRET),
+        ]);
+        $t->eq(TestClient::TEST_ADMIN_TOTP_SECRET, $r['data']['secret'] ?? null, 'Show setup key returns the existing authenticator key');
+        $staffMfa->post('api/auth/logout.php');
+        testClearRateLimits();
     }
 
     // ------------------------------------------------------------- authz
@@ -398,6 +440,94 @@ try {
         $t->eq(200, $s, 'anonymous guest can read available slots');
         $t->eq(true, $r['success'] ?? null, 'public availability returns a successful response');
         $t->eq(false, isset($r['data']['appointments']) || isset($r['data']['patient']), 'public availability contains no patient or appointment records');
+
+        // ---- Staff list: Pending first on every page, column sorting, filters ----
+        $sortPdo = testPdoFor(TEST_DB);
+        $sortPatient = (int)$sortPdo->query("SELECT id FROM users WHERE email = 'jane@test.com'")->fetchColumn();
+        $sortService = (int)$sortPdo->query('SELECT id FROM services ORDER BY id LIMIT 1')->fetchColumn();
+        $sortDentist = (int)$sortPdo->query('SELECT id FROM dentists ORDER BY id LIMIT 1')->fetchColumn();
+        $insertSort = $sortPdo->prepare('INSERT INTO appointments (patient_id, service_id, dentist_id, appointment_date, time_slot, status) VALUES (?, ?, ?, ?, ?, ?)');
+        foreach ([
+            ['2031-01-05', '09:00 AM', 'Completed'], ['2031-01-06', '09:00 AM', 'Pending'],
+            ['2031-01-07', '09:00 AM', 'Cancelled'], ['2031-01-04', '01:00 PM', 'Pending'],
+            ['2031-01-08', '09:00 AM', 'Approved'], ['2031-01-04', '09:00 AM', 'Pending'],
+        ] as [$day, $slot, $status]) {
+            $insertSort->execute([$sortPatient, $sortService, $sortDentist, $day, $slot, $status]);
+        }
+        $sortAdmin = new TestClient('sort-admin');
+        $sortAdmin->login('admin@brdental.com', 'TestPass123!');
+        $window = 'date_from=2031-01-01&date_to=2031-01-31';
+        [$s, $r] = $sortAdmin->get("api/appointments/all.php?$window&limit=50");
+        $rows = $r['data'] ?? [];
+        $statuses = array_column($rows, 'status');
+        $firstOther = array_search(true, array_map(static fn($x) => $x !== 'Pending', $statuses), true);
+        $t->ok($firstOther !== false && !in_array('Pending', array_slice($statuses, (int)$firstOther), true), 'every Pending appointment is listed before the others');
+        $t->eq(['2031-01-06', '2031-01-04', '2031-01-04'], array_column(array_slice($rows, 0, 3), 'appointment_date'), 'Pending rows are sorted by date descending by default');
+        $t->eq('01:00 PM', $rows[1]['time_slot'] ?? null, 'same-day times sort as times (1 PM after 9 AM when descending)');
+        [$s, $r] = $sortAdmin->get("api/appointments/all.php?$window&limit=2&page=2");
+        $t->eq(['Pending', 'Approved'], array_column($r['data'] ?? [], 'status'), 'Pending stays on top across pages (page 2 continues the Pending group)');
+        [$s, $r] = $sortAdmin->get("api/appointments/all.php?$window&limit=50&sort=date&dir=asc");
+        $t->eq(['2031-01-04', '2031-01-04', '2031-01-06'], array_column(array_slice($r['data'] ?? [], 0, 3), 'appointment_date'), 'ascending sort applies within the Pending group');
+        $t->eq('Completed', $r['data'][3]['status'] ?? null, 'ascending sort applies within the non-Pending group');
+        [$s] = $sortAdmin->get('api/appointments/all.php?sort=password_hash');
+        $t->eq(400, $s, 'unknown sort columns are rejected');
+        [$s, $r] = $sortAdmin->get("api/appointments/all.php?$window&status=Cancelled");
+        $t->eq(['Cancelled'], array_values(array_unique(array_column($r['data'] ?? [], 'status'))), 'status filter is applied on the server');
+        [$s, $r] = $sortAdmin->get("api/appointments/all.php?$window&q=" . rawurlencode('Jane'));
+        $t->eq(6, count($r['data'] ?? []), 'search matches the patient name');
+        [$s, $r] = $sortAdmin->get("api/appointments/all.php?$window&q=" . rawurlencode('zzz-no-match'));
+        $t->eq(0, count($r['data'] ?? []), 'search with no match returns nothing');
+
+        // ---- Archive-style filters on Records, Follow-ups and Transactions ----
+        $sortPdo->prepare("INSERT INTO dental_records (patient_id, dentist_id, treatment_procedure, record_date, status) VALUES (?, ?, 'Filtertest Extraction', '2031-02-10', 'Completed')")
+            ->execute([$sortPatient, $sortDentist]);
+        $sortPdo->prepare("INSERT INTO dental_records (patient_id, dentist_id, treatment_procedure, record_date, status) VALUES (?, ?, 'Filtertest Cleaning', '2031-03-10', 'In Progress')")
+            ->execute([$sortPatient, $sortDentist]);
+        [$s, $r] = $sortAdmin->get('api/records/mine.php?q=Filtertest');
+        $t->eq(2, count($r['data'] ?? []), 'records search matches the treatment');
+        [$s, $r] = $sortAdmin->get('api/records/mine.php?q=Filtertest&status=' . rawurlencode('In Progress'));
+        $t->eq(['Filtertest Cleaning'], array_column($r['data'] ?? [], 'treatment_procedure'), 'records type filter keeps only In Progress');
+        [$s, $r] = $sortAdmin->get('api/records/mine.php?q=Filtertest&date_from=2031-02-01&date_to=2031-02-28');
+        $t->eq(['Filtertest Extraction'], array_column($r['data'] ?? [], 'treatment_procedure'), 'records date range filters on the record date');
+        [$s] = $sortAdmin->get('api/records/mine.php?status=Bogus');
+        $t->eq(400, $s, 'records reject an unknown type');
+
+        $sortPdo->prepare("INSERT INTO follow_up_tasks (title, patient_id, due_date, status) VALUES ('Filtertest recall', ?, '2031-04-01', 'open'), ('Filtertest call', ?, '2031-05-01', 'done')")
+            ->execute([$sortPatient, $sortPatient]);
+        [$s, $r] = $sortAdmin->get('api/followups.php?status=&q=Filtertest');
+        $t->eq(2, count($r['data'] ?? []), 'follow-up search with "All" returns every status');
+        [$s, $r] = $sortAdmin->get('api/followups.php?status=open&q=Filtertest');
+        $t->eq(['Filtertest recall'], array_column($r['data'] ?? [], 'title'), 'follow-up type filter keeps only Open');
+        [$s, $r] = $sortAdmin->get('api/followups.php?status=&q=Filtertest&date_from=2031-04-15&date_to=2031-05-15');
+        $t->eq(['Filtertest call'], array_column($r['data'] ?? [], 'title'), 'follow-up date range filters on the due date');
+
+        $txAppointment = (int)$sortPdo->query("SELECT id FROM appointments WHERE appointment_date = '2031-01-05' LIMIT 1")->fetchColumn();
+        $sortPdo->prepare("INSERT INTO clinic_transactions (appointment_id, patient_id, service_name, base_amount) VALUES (?, ?, 'Filtertest service', 500)")
+            ->execute([$txAppointment, $sortPatient]);
+        [$s, $r] = $sortAdmin->get('api/transactions/list.php?q=Filtertest&date_from=2031-01-01&date_to=2031-01-31');
+        $t->eq(1, count($r['data'] ?? []), 'transactions date range includes the visit date');
+        [$s, $r] = $sortAdmin->get('api/transactions/list.php?q=Filtertest&date_from=2031-02-01');
+        $t->eq(0, count($r['data'] ?? []), 'transactions date range excludes other visit dates');
+
+        // ---- Notification links: find the page that holds a record ----
+        $lastOf2031 = (int)$sortPdo->query("SELECT id FROM appointments WHERE appointment_date = '2031-01-05' LIMIT 1")->fetchColumn();
+        [$s, $r] = $sortAdmin->get('api/appointments/all.php?limit=2&focus_id=' . $lastOf2031);
+        $t->eq(true, $r['focus']['found'] ?? null, 'focus_id finds the appointment');
+        $t->ok(in_array($lastOf2031, array_map('intval', array_column($r['data'] ?? [], 'id')), true), 'focus_id returns the page that contains the appointment');
+        $t->eq((int)($r['focus']['page'] ?? 0), (int)($r['pagination']['page'] ?? -1), 'focus page matches the returned page');
+        [$s, $r] = $sortAdmin->get('api/appointments/all.php?limit=2&focus_id=999999');
+        $t->eq(false, $r['focus']['found'] ?? null, 'focus_id reports a missing appointment');
+        $focusRecord = (int)$sortPdo->query("SELECT id FROM dental_records WHERE treatment_procedure = 'Filtertest Extraction' LIMIT 1")->fetchColumn();
+        [$s, $r] = $sortAdmin->get('api/records/mine.php?limit=1&focus_id=' . $focusRecord);
+        $t->eq([$focusRecord], array_map('intval', array_column($r['data'] ?? [], 'id')), 'records focus_id returns the page holding the record');
+
+        $linkAppointment = (int)$sortPdo->query("SELECT id FROM appointments WHERE appointment_date = '2031-01-06' AND status = 'Pending' LIMIT 1")->fetchColumn();
+        [$s, $r] = $sortAdmin->patch('api/appointments/status.php', ['id' => $linkAppointment, 'status' => 'Approved']);
+        $t->eq(true, $r['success'] ?? null, 'approving an appointment for the link test succeeds');
+        $link = $sortPdo->prepare('SELECT link_type, link_id FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 1');
+        $link->execute([$sortPatient]);
+        $t->eq(['link_type' => 'appointment', 'link_id' => $linkAppointment], array_map(fn($v) => is_numeric($v) ? (int)$v : $v, $link->fetch(PDO::FETCH_ASSOC) ?: []), 'status notification links to the appointment');
+        $sortAdmin->post('api/auth/logout.php');
     }
 
     // --------------------------------------------------------------- users
@@ -469,6 +599,91 @@ try {
         $restoredHash->execute([$archiveEmail]);
         $t->eq($archivePasswordHash, $restoredHash->fetchColumn(), 'restored account retains its original password hash');
         testPdoFor(TEST_DB)->prepare('DELETE FROM users WHERE email = ?')->execute([$archiveEmail]);
+
+        // ---- Year + sequence patient IDs (new accounts only) ----
+        $codePdo = testPdoFor(TEST_DB);
+        $year = (string)$codePdo->query('SELECT YEAR(CURRENT_DATE())')->fetchColumn();
+        $codeFor = static function (int $userId) use ($codePdo) {
+            $q = $codePdo->prepare('SELECT patient_code FROM users WHERE id = ?');
+            $q->execute([$userId]);
+            return (string)$q->fetchColumn();
+        };
+        $makePatient = static function (string $label) use ($admin) {
+            [, $r] = $admin->post('api/users/create.php', [
+                'full_name' => 'Code ' . $label,
+                'email' => 'code-' . $label . '-' . bin2hex(random_bytes(3)) . '@test.local',
+                'password' => 'CodePatientPass123!',
+                'role' => 'patient',
+            ]);
+            return [(int)($r['data']['user_id'] ?? 0), (string)($r['data']['patient_code'] ?? ''), (string)($r['data']['user_id'] ?? '') !== '' ? $r : null];
+        };
+        [$codeA, $codeAValue] = $makePatient('a');
+        [$codeB, $codeBValue] = $makePatient('b');
+        $t->ok((bool)preg_match('/^' . $year . '\d{2,}$/', $codeAValue), 'new patient gets a year + sequence ID (' . $codeAValue . ')');
+        $t->eq($codeAValue, $codeFor($codeA), 'the patient ID is stored on the account');
+        $t->eq((int)substr($codeAValue, 4) + 1, (int)substr($codeBValue, 4), 'the next patient gets the next number');
+        $t->eq(null, $codePdo->query("SELECT patient_code FROM users WHERE email = 'jane@test.com'")->fetchColumn() ?: null, 'existing patients are not renumbered');
+        $codePdo->prepare('UPDATE patient_code_sequences SET last_seq = 99 WHERE year = ?')->execute([(int)$year]);
+        [$codeC, $codeCValue] = $makePatient('c');
+        $t->eq($year . '100', $codeCValue, 'the sequence continues past 99');
+        [$s, $r] = $admin->get('api/users/list.php?role=patient&q=Code%20c');
+        $t->eq($codeCValue, $r['data'][0]['patient_code'] ?? null, 'patient list returns the patient ID');
+
+        // ---- Patient archiving keeps data and blocks access ----
+        $archEmail = 'arch-' . bin2hex(random_bytes(4)) . '@test.local';
+        [, $r] = $admin->post('api/users/create.php', ['full_name' => 'Archive Me', 'email' => $archEmail, 'password' => 'ArchiveMePass123!', 'role' => 'patient']);
+        $archId = (int)($r['data']['user_id'] ?? 0);
+        $archCode = (string)($r['data']['patient_code'] ?? '');
+        $archDentist = (int)$codePdo->query('SELECT id FROM dentists ORDER BY id LIMIT 1')->fetchColumn();
+        $archService = (int)$codePdo->query('SELECT id FROM services ORDER BY id LIMIT 1')->fetchColumn();
+        $codePdo->prepare("INSERT INTO appointments (patient_id, service_id, dentist_id, appointment_date, time_slot, status) VALUES (?, ?, ?, '2032-03-03', '09:00 AM', 'Completed')")
+            ->execute([$archId, $archService, $archDentist]);
+        testClearRateLimits();
+        $archClient = new TestClient('archived-patient');
+        [$s, $r] = $archClient->post('api/login.php', ['email' => $archEmail, 'password' => 'ArchiveMePass123!']);
+        $t->eq(true, $r['success'] ?? null, 'patient can sign in before archiving');
+        [$s] = $archClient->get('api/auth/me.php');
+        $t->eq(200, $s, 'patient session works before archiving');
+
+        [$s, $r] = $admin->delete('api/users/delete.php', ['id' => $archId, 'table' => 'users']);
+        $t->eq(true, $r['success'] ?? null, 'admin archives the patient');
+        $row = $codePdo->prepare('SELECT archived_at, patient_code FROM users WHERE id = ?');
+        $row->execute([$archId]);
+        $archRow = $row->fetch(PDO::FETCH_ASSOC);
+        $t->ok(!empty($archRow['archived_at']), 'archived patient account row is kept and marked archived');
+        $appts = $codePdo->prepare('SELECT COUNT(*) FROM appointments WHERE patient_id = ?');
+        $appts->execute([$archId]);
+        $t->eq(1, (int)$appts->fetchColumn(), 'archived patient keeps their appointments');
+        [$s] = $archClient->get('api/auth/me.php');
+        $t->eq(401, $s, 'archiving ends the patient\'s open session');
+        testClearRateLimits();
+        [$s, $r] = (new TestClient('archived-again'))->post('api/login.php', ['email' => $archEmail, 'password' => 'ArchiveMePass123!']);
+        $t->eq(403, $s, 'archived patient cannot sign in');
+        $t->ok(str_contains((string)($r['message'] ?? ''), 'deactivated'), 'sign-in explains the account is deactivated');
+        [$s, $r] = (new TestClient('archived-wrong'))->post('api/login.php', ['email' => $archEmail, 'password' => 'WrongPassword123!']);
+        $t->ok(!str_contains((string)($r['message'] ?? ''), 'deactivated'), 'a wrong password does not reveal the archived state');
+        [$s, $r] = $admin->get('api/users/list.php?role=patient&q=' . rawurlencode($archEmail));
+        $t->eq(0, count($r['data'] ?? []), 'archived patient is hidden from the patient list');
+        [$s, $r] = $admin->get('api/patients/list.php');
+        $t->ok(!in_array($archId, array_map('intval', array_column($r['data'] ?? [], 'id')), true), 'archived patient is hidden from patient pickers');
+        [$s, $r] = $admin->delete('api/users/delete.php', ['id' => $archId, 'table' => 'users']);
+        $t->eq(409, $s, 'archiving twice is refused');
+        [$s, $r] = $admin->get('api/archives/list.php?table=users&q=' . rawurlencode($archEmail));
+        $archEntry = $r['data'][0] ?? [];
+        $t->eq(true, $archEntry['restore_only'] ?? null, 'archived patient appears in the Archive as restore-only');
+        [$s] = $admin->post('api/archives/hard-delete.php', ['id' => (int)($archEntry['id'] ?? 0), 'confirm' => 'DELETE']);
+        $t->eq(409, $s, 'an archived patient cannot be permanently deleted');
+        [$s, $r] = $admin->post('api/archives/restore.php', ['id' => (int)($archEntry['id'] ?? 0)]);
+        $t->eq(true, $r['success'] ?? null, 'admin restores the patient');
+        $row->execute([$archId]);
+        $archRow = $row->fetch(PDO::FETCH_ASSOC);
+        $t->ok(is_array($archRow) && $archRow['archived_at'] === null, 'restore clears the archived mark');
+        $t->eq($archCode, $archRow['patient_code'] ?? null, 'restored patient keeps the same patient ID');
+        testClearRateLimits();
+        [$s, $r] = (new TestClient('restored-patient'))->post('api/login.php', ['email' => $archEmail, 'password' => 'ArchiveMePass123!']);
+        $t->eq(true, $r['success'] ?? null, 'restored patient can sign in again');
+        [$codeD, $codeDValue] = $makePatient('d');
+        $t->ok(!in_array($codeDValue, [$codeAValue, $codeBValue, $codeCValue, $archCode], true) && (int)substr($codeDValue, 4) > (int)substr($archCode, 4), 'patient IDs are never reused');
 
         // Nobody may create a super-admin through this endpoint.
         [$s, $r] = $admin->post('api/users/create.php', [

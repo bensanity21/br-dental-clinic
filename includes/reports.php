@@ -82,7 +82,7 @@ function buildReport(PDO $pdo, string $type, string $from, string $to): array {
 
         case 'patients':
             $stmt = $pdo->prepare("
-                SELECT id, full_name, email, created_at
+                SELECT COALESCE(patient_code, CAST(id AS CHAR)) AS id, full_name, email, created_at
                 FROM users
                 WHERE role = 'patient' AND DATE(created_at) BETWEEN ? AND ?
                 ORDER BY created_at DESC

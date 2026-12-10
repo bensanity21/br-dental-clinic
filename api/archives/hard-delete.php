@@ -23,6 +23,14 @@ $stmt = $pdo->prepare('SELECT original_table, record_id FROM archives WHERE id =
 $stmt->execute([$archiveId]);
 $archive = $stmt->fetch();
 if (!$archive) { respondError('Archived record not found.', null, 404); }
+// Archived patients keep all their data, so their entry can only be restored.
+if ($archive['original_table'] === 'users') {
+    $live = $pdo->prepare('SELECT archived_at FROM users WHERE id = ? LIMIT 1');
+    $live->execute([(int)$archive['record_id']]);
+    if (!empty($live->fetchColumn())) {
+        respondError('Archived patients keep all their data and can only be restored.', null, 409);
+    }
+}
 
 $imageNames = [];
 if ($archive['original_table'] === 'dental_records') {

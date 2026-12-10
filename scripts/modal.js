@@ -94,6 +94,7 @@ export function openModal(title, bodyContent, actions = []) {
 
     modalBackdrop.classList.remove('hidden');
     modalBackdrop.setAttribute('aria-hidden', 'false');
+    document.dispatchEvent(new CustomEvent('br:modal-opened', { detail: { title, body: modalBody } }));
     requestAnimationFrame(() => {
       const firstField = modalBody.querySelector('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [autofocus]');
       const firstAction = modalFooter.querySelector('button:not([disabled])');
@@ -108,6 +109,7 @@ export function closeModal(result = false) {
   modalBackdrop.setAttribute('aria-hidden', 'true');
   const resolve = currentResolve;
   currentResolve = null;
+  if (resolve) document.dispatchEvent(new CustomEvent('br:modal-closed', { detail: { title: modalTitle?.textContent || '', result } }));
   resolve?.(result);
   const focusTarget = previousFocus;
   previousFocus = null;

@@ -3,7 +3,7 @@
 // Extracted from portal.js. Owns its own pagination and filter state, so the
 // host file no longer needs to know anything about it beyond initActivityLog().
 
-import { api, showToast, escapeHtml } from '../portal-context.js?v=5';
+import { api, showToast, escapeHtml } from '../portal-context.js?v=6';
 
 /** Readable labels for the dotted action names written by the API. */
 const ACTIVITY_LABELS = {
@@ -148,13 +148,22 @@ export function initActivityLog() {
   const filterButton = document.getElementById('btn-filter-activity');
   if (filterButton) filterButton.addEventListener('click', applyActivityFilters);
 
-  // Enter inside the search box applies the filters, matching the old behaviour.
+  // Archive-style filters apply automatically: search as you type (debounced),
+  // the other fields on change. Enter still applies immediately.
+  let activityFilterTimer;
+  const applySoon = () => {
+    clearTimeout(activityFilterTimer);
+    activityFilterTimer = setTimeout(applyActivityFilters, 250);
+  };
   const searchInput = document.getElementById('activity-search');
   if (searchInput) {
+    searchInput.addEventListener('input', applySoon);
     searchInput.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') { event.preventDefault(); applyActivityFilters(); }
+      if (event.key === 'Enter') { event.preventDefault(); clearTimeout(activityFilterTimer); applyActivityFilters(); }
     });
   }
+  ['activity-action', 'activity-from', 'activity-to'].forEach((id) =>
+    document.getElementById(id)?.addEventListener('change', applySoon));
 
   const clearButton = document.getElementById('btn-clear-activity');
   if (clearButton) clearButton.addEventListener('click', clearActivityFilters);

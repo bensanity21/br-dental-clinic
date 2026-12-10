@@ -1,6 +1,6 @@
 // scripts/login-page.js - Sign-in + structured unverified-email warning UX
 import { bindPasswordToggles, clearFieldErrors, setAuthAlert, showFieldError, validateEmail } from "./helpers.js";
-import { api, redirectIfSignedIn, setCsrfToken } from "./api.js?v=12";
+import { api, redirectIfSignedIn, setCsrfToken } from "./api.js?v=13";
 import { showToast } from "./toast.js";
 import { readPendingBooking } from './booking-intent.js?v=3';
 
@@ -18,7 +18,6 @@ const form = document.getElementById("signin-form");
 const mfaPanel = document.getElementById('mfa-panel');
 const mfaEnrollment = document.getElementById('mfa-enrollment');
 const mfaCodeForm = document.getElementById('mfa-code-form');
-const mfaRecoveryPanel = document.getElementById('mfa-recovery-panel');
 const mfaCodeInput = document.getElementById('mfa-code');
 const verifyWarning = document.getElementById('verify-warning');
 const verifySuccess = document.getElementById('verify-warning-success');
@@ -59,9 +58,9 @@ async function startMfaFlow(result) {
   mfaPanel?.classList.remove('hidden');
   if (mfaCodeInput) {
     mfaCodeInput.value = '';
-    mfaCodeInput.inputMode = 'text';
-    mfaCodeInput.maxLength = 19;
-    mfaCodeInput.placeholder = 'XXXX-XXXX-XXXX-XXXX';
+    mfaCodeInput.inputMode = 'numeric';
+    mfaCodeInput.maxLength = 6;
+    mfaCodeInput.placeholder = '6-digit code';
   }
 
   if (result.data.mfa_enrollment_required) {
@@ -75,14 +74,12 @@ async function startMfaFlow(result) {
     mfaEnrollment?.classList.remove('hidden');
     setAuthAlert('Add this setup key to an authenticator app, then enter its six-digit code.', 'info');
   } else {
-    setAuthAlert('Enter the current code from your authenticator app. A recovery code also works once.', 'info');
+    setAuthAlert('Enter the current 6-digit code from your authenticator app. It refreshes every 30 seconds.', 'info');
   }
 }
 
 mfaCodeInput?.addEventListener('input', () => {
-  const raw = mfaCodeInput.value.replace(/[^0-9a-f]/gi, '').toUpperCase().slice(0, 16);
-  const groups = raw.match(/.{1,4}/g) || [];
-  mfaCodeInput.value = groups.join('-');
+  mfaCodeInput.value = mfaCodeInput.value.replace(/\D/g, '').slice(0, 6);
 });
 
 document.getElementById('mfa-copy-secret')?.addEventListener('click', async () => {
@@ -95,18 +92,13 @@ document.getElementById('mfa-copy-secret')?.addEventListener('click', async () =
   }
 });
 
-document.getElementById('mfa-finish')?.addEventListener('click', () => {
-  window.location.replace(new URL('./admin', document.baseURI).href);
-});
-
 if (mfaCodeForm) {
   mfaCodeForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const input = mfaCodeInput;
-    const entered = input?.value.trim() || '';
-    const code = entered.replace(/-/g, '');
-    if (!code) {
-      setAuthAlert('Enter your authenticator or recovery code.', 'danger');
+    const code = (input?.value || '').replace(/\D/g, '');
+    if (!/^\d{6}$/.test(code)) {
+      setAuthAlert('Enter the current 6-digit code from your authenticator app.', 'danger');
       input?.focus();
       return;
     }
@@ -120,27 +112,6 @@ if (mfaCodeForm) {
         return;
       }
       setCsrfToken(result.data.csrf_token);
-      if (Array.isArray(result.data.recovery_codes) && result.data.recovery_codes.length) {
-        const list = document.getElementById('mfa-recovery-codes');
-        list.replaceChildren(...result.data.recovery_codes.map((codeText) => {
-          const item = document.createElement('li');
-          item.textContent = codeText;
-          return item;
-        }));
-        mfaCodeForm.classList.add('hidden');
-        mfaRecoveryPanel?.classList.remove('hidden');
-        setAuthAlert('MFA is enabled. Save each recovery code somewhere private.', 'success');
-        return;
-      }
-      if (result.data?.recovery_low || result.data?.recovery_used_this_sign_in) {
-        const remaining = Number(result.data?.recovery_remaining);
-        showToast(
-          Number.isFinite(remaining)
-            ? `Recovery codes remaining: ${remaining}. Regenerate from Settings when low.`
-            : 'Recovery codes are low. Regenerate from Settings soon.',
-          'error',
-        );
-      }
       redirectAfterLogin(result.data);
     } catch {
       setAuthAlert('Sign-in is temporarily unavailable. Please try again.', 'danger');

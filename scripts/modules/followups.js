@@ -1,12 +1,12 @@
 // scripts/modules/followups.js - Super Admin CRM follow-up / recall tasks.
-import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=5';
+import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=6';
+import { statusBadge as sharedStatusBadge } from '../status-badge.js?v=1';
 
 const STATUS_LABEL = { open: 'Open', done: 'Done', cancelled: 'Cancelled' };
 let statusFilter = 'open';
 
 function statusBadge(status) {
-  const cls = status === 'open' ? 'status-pending' : status === 'done' ? 'status-completed' : 'status-cancelled';
-  return '<span class="status-tag ' + cls + '">' + escapeHtml(STATUS_LABEL[status] || status) + '</span>';
+  return sharedStatusBadge(STATUS_LABEL[status] || status);
 }
 
 async function renderFollowUpTasks() {
@@ -14,7 +14,15 @@ async function renderFollowUpTasks() {
   if (!tbody) return;
   tbody.innerHTML = '<tr><td colspan="6">Loading follow-ups…</td></tr>';
 
-  const res = await api.get('followups.php?status=' + encodeURIComponent(statusFilter));
+  const params = new URLSearchParams({ status: statusFilter });
+  const q = document.getElementById('followup-search')?.value.trim() || '';
+  const from = document.getElementById('followup-date-from')?.value || '';
+  const to = document.getElementById('followup-date-to')?.value || '';
+  if (q) params.set('q', q);
+  if (from) params.set('date_from', from);
+  if (to) params.set('date_to', to);
+  const filtered = Boolean(q || from || to);
+  const res = await api.get('followups.php?' + params.toString());
   if (!res.success) {
     tbody.innerHTML = '<tr><td colspan="6">' + escapeHtml(res.message || 'Could not load follow-ups.') + '</td></tr>';
     showToast(res.message || 'Could not load follow-ups.', 'error');
@@ -22,8 +30,9 @@ async function renderFollowUpTasks() {
   }
   const rows = res.data || [];
   if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">No ' +
-      escapeHtml(statusFilter === 'open' ? 'open' : statusFilter) + ' follow-up tasks.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">' + (filtered
+      ? 'No follow-up tasks match these filters.'
+      : 'No ' + escapeHtml(statusFilter || '') + (statusFilter ? ' ' : '') + 'follow-up tasks.') + '</td></tr>';
     return;
   }
   tbody.innerHTML = rows.map((row) => {
@@ -32,11 +41,11 @@ async function renderFollowUpTasks() {
     const appt = row.appointment_date
       ? escapeHtml(row.appointment_date + (row.time_slot ? ' · ' + row.time_slot : ''))
       : '—';
-    const actions = row.status === 'open'
-      ? '<button type="button" class="btn btn-sm btn-outline" data-followup-done="' + Number(row.id) + '">Mark done</button> '
-        + '<button type="button" class="btn btn-sm btn-outline" data-followup-cancel="' + Number(row.id) + '">Cancel</button>'
-      : '<button type="button" class="btn btn-sm btn-outline" data-followup-reopen="' + Number(row.id) + '">Reopen</button>';
-    return '<tr>' +
+    const actions = '<div class="action-links">' + (row.status === 'open'
+      ? '<button type="button" class="action-link action-link--green" data-followup-done="' + Number(row.id) + '">Mark done</button>'
+        + '<button type="button" class="action-link action-link--red" data-followup-cancel="' + Number(row.id) + '">Cancel</button>'
+      : '<button type="button" class="action-link action-link--gray" data-followup-reopen="' + Number(row.id) + '">Reopen</button>') + '</div>';
+    return '<tr data-focus-key="followup-' + Number(row.id) + '">' +
       '<td>' + escapeHtml(row.title) + (row.notes ? '<div class="text-sub">' + escapeHtml(row.notes) + '</div>' : '') + '</td>' +
       '<td>' + patient + '</td>' +
       '<td>' + appt + '</td>' +
@@ -48,15 +57,12 @@ async function renderFollowUpTasks() {
 }
 
 function deliveryLabel(status) {
-  const labels = { sent: ['Sent', 'status-completed'], 'not-configured': ['SMTP not configured', 'status-pending'], failed: ['Not delivered', 'status-cancelled'], skipped: ['Not sent', 'status-pending'], pending: ['Pending', 'status-pending'] };
-  const [label, css] = labels[status] || ['Not tracked', 'status-pending'];
-  return '<span class="status-tag ' + css + '">' + escapeHtml(label) + '</span>';
+  const labels = { sent: 'Sent', 'not-configured': 'SMTP not configured', failed: 'Not delivered', skipped: 'Not sent', pending: 'Pending' };
+  return sharedStatusBadge(labels[status] || 'Not tracked');
 }
 
 function appointmentBadge(status) {
-  const value = String(status || 'Pending');
-  const css = { Approved: 'status-completed', Completed: 'status-completed', Pending: 'status-pending', Rescheduled: 'status-pending', Cancelled: 'status-cancelled', 'No-show': 'status-cancelled' }[value] || 'status-pending';
-  return '<span class="status-tag ' + css + '">' + escapeHtml(value) + '</span>';
+  return sharedStatusBadge(String(status || 'Pending'));
 }
 
 async function renderScheduledFollowUps() {
@@ -72,7 +78,7 @@ async function renderScheduledFollowUps() {
     tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">No follow-up checkups have been scheduled.</td></tr>';
     return;
   }
-  tbody.innerHTML = rows.map((appointment) => '<tr>' +
+  tbody.innerHTML = rows.map((appointment) => '<tr data-focus-key="appointment-' + Number(appointment.id) + '">' +
     '<td>' + escapeHtml(appointment.patient_name || '—') + '</td>' +
     '<td>' + escapeHtml(appointment.appointment_date || '—') + ' · ' + escapeHtml(appointment.time_slot || '—') + '</td>' +
     '<td>' + escapeHtml(appointment.service_name || '—') + (appointment.visit_type ? '<div class="text-sub">' + escapeHtml(appointment.visit_type) + '</div>' : '') + '</td>' +
@@ -304,9 +310,17 @@ export function initFollowUps() {
   document.getElementById('btn-followup-create')?.addEventListener('click', openCreateFollowUpModal);
   document.getElementById('btn-followup-task-create')?.addEventListener('click', openCreateFollowUpTaskModal);
   document.getElementById('admin-followup-filter')?.addEventListener('change', async (e) => {
-    statusFilter = e.target.value || 'open';
-    await renderFollowUps();
+    statusFilter = e.target.value;
+    await renderFollowUpTasks();
   });
+  let followupFilterTimer;
+  const applyFollowupFilters = () => {
+    clearTimeout(followupFilterTimer);
+    followupFilterTimer = setTimeout(renderFollowUpTasks, 180);
+  };
+  document.getElementById('followup-search')?.addEventListener('input', applyFollowupFilters);
+  ['followup-date-from', 'followup-date-to'].forEach((id) =>
+    document.getElementById(id)?.addEventListener('change', applyFollowupFilters));
   document.getElementById('admin-followups-tbody')?.addEventListener('click', async (event) => {
     const done = event.target.closest('[data-followup-done]');
     const cancel = event.target.closest('[data-followup-cancel]');

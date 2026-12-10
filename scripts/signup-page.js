@@ -1,6 +1,6 @@
 // scripts/signup-page.js - Registration + post-signup "Check Your Email" flow
 import { bindPasswordToggles, clearFieldErrors, setAuthAlert, showFieldError, validateEmail } from "./helpers.js";
-import { api, redirectIfSignedIn } from "./api.js?v=12";
+import { api, redirectIfSignedIn } from "./api.js?v=13";
 import { showToast } from "./toast.js";
 
 bindPasswordToggles();

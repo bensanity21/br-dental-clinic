@@ -1,7 +1,8 @@
 // scripts/modules/appointments.js - patient/admin appointment tables, cancel/reschedule.
-import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=5';
+import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=6';
 import { showClinicalRecordDetails } from './record-view.js?v=1';
 import { setButtonLoading } from '../loading.js?v=1';
+import { statusBadge } from '../status-badge.js?v=1';
 
 /**
  * @param {{
@@ -69,7 +70,7 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
         record.prescribed_medication && ('Medication: ' + record.prescribed_medication),
         record.clinical_notes,
       ].filter(Boolean).join(' · ');
-      return '<tr><td>' + escapeHtml(record.record_date || '') + '</td>' +
+      return '<tr data-focus-key="record-' + Number(record.id) + '"><td>' + escapeHtml(record.record_date || '') + '</td>' +
         '<td>' + escapeHtml(record.treatment_procedure || 'Dental visit') + (record.visit_type ? '<div class="text-sub">' + escapeHtml(record.visit_type) + '</div>' : '') + '</td>' +
         '<td>' + escapeHtml(summary || 'Visit details recorded by the clinic.') + '</td>' +
         '<td>' + escapeHtml(record.follow_up_date || '—') + '</td>' +
@@ -178,11 +179,11 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
     );
     const pastFollowups = followupAppointments.filter((appointment) => !upcomingFollowups.includes(appointment));
     const renderFollowupRows = (items, emptyMessage) => items.length
-      ? items.map((appointment) => '<tr>' +
+      ? items.map((appointment) => '<tr data-focus-key="appointment-' + Number(appointment.id) + '">' +
         '<td>' + escapeHtml(appointment.appointment_date || '—') + ' · ' + escapeHtml(appointment.time_slot || '—') + '</td>' +
         '<td>' + escapeHtml(appointment.dentist_name || '—') + '</td>' +
         '<td>' + escapeHtml(appointment.visit_type || appointment.service_name || 'Follow-up visit') + '</td>' +
-        '<td><span class="status-tag status-' + escapeHtml(String(appointment.status || 'Pending').toLowerCase().replace(/[^a-z-]/g, '-')) + '">' + escapeHtml(appointment.status || 'Pending') + '</span></td>' +
+        '<td>' + statusBadge(appointment.status || 'Pending') + '</td>' +
         '</tr>').join('')
       : '<tr><td colspan="4" class="empty-cell">' + escapeHtml(emptyMessage) + '</td></tr>';
     const upcomingFollowupsBody = document.getElementById('patient-followups-upcoming');
@@ -194,15 +195,15 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
         el.patientAppointmentsTbody.innerHTML = '<tr><td colspan="6" class="empty-cell">No appointments found.</td></tr>';
       } else {
         el.patientAppointmentsTbody.innerHTML = appts.map((a) => (
-          '<tr>' +
+          '<tr data-focus-key="appointment-' + Number(a.id) + '">' +
           '<td>' + escapeHtml(a.appointment_date) + ' at ' + escapeHtml(a.time_slot) + '</td>' +
           '<td>' + escapeHtml(a.service_name || '') + (a.visit_type ? '<div class="text-sub">' + escapeHtml(a.visit_type) + '</div>' : '') + '</td>' +
           '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
-          '<td><span class="status-tag status-' + escapeHtml((a.status || 'Pending').toLowerCase().replace(/[^a-z-]/g, '')) + '">' + escapeHtml(a.status || '') + '</span></td>' +
+          '<td>' + statusBadge(a.status || 'Pending') + '</td>' +
           '<td>' + paymentSummary(a) + '</td>' +
           '<td>' + (a.status === 'Pending' || a.status === 'Approved'
-            ? '<button type="button" class="btn btn-sm btn-outline" data-patient-appointment-action="reschedule" data-appointment-id="' + Number(a.id) + '" data-appointment-date="' + escapeHtml(a.appointment_date) + '">Reschedule</button> ' +
-              '<button type="button" class="btn btn-sm btn-outline" data-patient-appointment-action="cancel" data-appointment-id="' + Number(a.id) + '">Cancel</button>'
+            ? '<div class="action-links"><button type="button" class="action-link action-link--gray" data-patient-appointment-action="reschedule" data-appointment-id="' + Number(a.id) + '" data-appointment-date="' + escapeHtml(a.appointment_date) + '">Reschedule</button>' +
+              '<button type="button" class="action-link action-link--red" data-patient-appointment-action="cancel" data-appointment-id="' + Number(a.id) + '">Cancel</button></div>'
             : '-') + '</td>' +
           '</tr>'
         )).join('');
@@ -229,54 +230,111 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
     document.addEventListener('brdentalclinic:notifications-updated', refreshWhenVisible);
   }
 
+  // Sorting: Pending rows always stay on top (server side); the chosen column
+  // toggles descending -> ascending, starting with descending.
+  const adminApptSort = { key: 'date', dir: 'desc' };
+  let adminApptFocusId = 0;
+
+  function adminAppointmentQuery() {
+    const params = new URLSearchParams({ page: String(adminApptPage), limit: '50', sort: adminApptSort.key, dir: adminApptSort.dir });
+    const status = el.adminAppointmentFilter?.value || 'ALL';
+    if (status !== 'ALL') params.set('status', status);
+    const q = document.getElementById('admin-apt-search')?.value.trim() || '';
+    if (q) params.set('q', q);
+    const from = document.getElementById('admin-apt-date-from')?.value || '';
+    const to = document.getElementById('admin-apt-date-to')?.value || '';
+    if (from) params.set('date_from', from);
+    if (to) params.set('date_to', to);
+    if (adminApptFocusId) params.set('focus_id', String(adminApptFocusId));
+    return params.toString();
+  }
+
+  function adminAppointmentFiltersActive() {
+    return (el.adminAppointmentFilter?.value || 'ALL') !== 'ALL'
+      || Boolean(document.getElementById('admin-apt-search')?.value.trim())
+      || Boolean(document.getElementById('admin-apt-date-from')?.value)
+      || Boolean(document.getElementById('admin-apt-date-to')?.value);
+  }
+
+  function updateAdminSortHeaders() {
+    document.querySelectorAll('#admin-apt-sort-headers [data-sort]').forEach((button) => {
+      const active = button.dataset.sort === adminApptSort.key;
+      const th = button.closest('th');
+      th?.setAttribute('aria-sort', active ? (adminApptSort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+      button.classList.toggle('is-sorted', active);
+      button.dataset.dir = active ? adminApptSort.dir : '';
+    });
+  }
+
+  function bindAdminAppointmentFilters() {
+    const search = document.getElementById('admin-apt-search');
+    const from = document.getElementById('admin-apt-date-from');
+    const to = document.getElementById('admin-apt-date-to');
+    let filterTimer;
+    const apply = () => {
+      clearTimeout(filterTimer);
+      adminApptPage = 1;
+      filterTimer = setTimeout(renderAdminAppointments, 180);
+    };
+    search?.addEventListener('input', apply);
+    [el.adminAppointmentFilter, from, to].forEach((field) => field?.addEventListener('change', apply));
+    document.getElementById('admin-apt-sort-headers')?.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-sort]');
+      if (!button) return;
+      const key = button.dataset.sort;
+      if (adminApptSort.key === key) adminApptSort.dir = adminApptSort.dir === 'desc' ? 'asc' : 'desc';
+      else { adminApptSort.key = key; adminApptSort.dir = 'desc'; }
+      adminApptPage = 1;
+      updateAdminSortHeaders();
+      renderAdminAppointments();
+    });
+    updateAdminSortHeaders();
+  }
+
   async function renderAdminAppointments() {
-    const res = await api.get('appointments/all.php?page=' + adminApptPage + '&limit=50');
-    if (!res.success) { showToast('Failed to load appointments.', 'error'); return; }
+    const res = await api.get('appointments/all.php?' + adminAppointmentQuery());
+    adminApptFocusId = 0;
+    if (!res.success) { showToast(res.message || 'Failed to load appointments.', 'error'); return; }
+    const focus = res.focus || res.meta?.focus;
+    if (focus?.found) adminApptPage = Number(focus.page) || 1;
     const appts = res.data || [];
     const pagination = res.pagination || res.meta?.pagination || null;
-    const selectedStatus = el.adminAppointmentFilter?.value || 'ALL';
-    const visibleAppointments = selectedStatus === 'ALL'
-      ? appts
-      : appts.filter((appointment) => String(appointment.status || '').toLowerCase() === selectedStatus.toLowerCase());
+    const visibleAppointments = appts;
     if (el.adminAppointmentsTbody) {
       if (visibleAppointments.length === 0) {
-        const emptyMessage = appts.length ? 'No appointments match this status.' : 'No appointments found.';
+        const emptyMessage = adminAppointmentFiltersActive() ? 'No appointments match these filters.' : 'No appointments found.';
         el.adminAppointmentsTbody.innerHTML = '<tr><td colspan="7" class="empty-cell">' + emptyMessage + '</td></tr>';
       } else {
         const role = getRole();
-        const iconButton = (a, action, label, icon, variant) =>
-          '<button type="button" class="icon-action-button ' + variant + '" data-id="' + Number(a.id) + '" data-action="' + action + '" aria-label="' + label + ' appointment" title="' + label + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + icon + '</svg></button>';
-        const checkIcon = '<path d="m5 12 4 4L19 6"></path>';
-        const completeIcon = '<rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="m8 12 2.5 2.5L16 9"></path>';
-        const cancelIcon = '<path d="m6 6 12 12M18 6 6 18"></path>';
-        const trashIcon = '<path d="M3 6h18M8 6V4h8v2m3 0-.9 14H5.9L5 6m4 4v6m6-6v6"></path>';
-        const noShowIcon = '<circle cx="12" cy="8" r="4"></circle><path d="M4 21v-1a8 8 0 0 1 13.3-6"></path><path d="m16 19 5-5M21 19l-5-5"></path>';
+        // Colored text links (no border/background); same data-action hooks,
+        // so the existing click handler and confirmation dialogs are unchanged.
+        const actionLink = (a, action, label, tone) =>
+          '<button type="button" class="action-link action-link--' + tone + '" data-id="' + Number(a.id) + '" data-action="' + action + '" aria-label="' + label + ' appointment">' + label + '</button>';
         el.adminAppointmentsTbody.innerHTML = visibleAppointments.map((a) => {
-          const statusClass = 'status-' + escapeHtml((a.status || 'Pending').toLowerCase().replace(/[^a-z-]/g, ''));
           let actions;
           if (a.status === 'Pending') {
-            actions = iconButton(a, 'approve', 'Approve', checkIcon, 'icon-action-success') +
-                      iconButton(a, 'cancel', 'Cancel', cancelIcon, 'icon-action-neutral');
+            actions = actionLink(a, 'approve', 'Approve', 'green') +
+                      actionLink(a, 'cancel', 'Cancel', 'red');
           } else if (a.status === 'Approved') {
-            actions = iconButton(a, 'complete', 'Complete visit', completeIcon, 'icon-action-success') +
-                      iconButton(a, 'no-show', 'Mark as no-show', noShowIcon, 'icon-action-neutral') +
-                      iconButton(a, 'cancel', 'Cancel', cancelIcon, 'icon-action-neutral');
+            actions = actionLink(a, 'complete', 'Complete visit', 'green') +
+                      actionLink(a, 'no-show', 'Mark as No Show', 'black') +
+                      actionLink(a, 'cancel', 'Cancel', 'red');
           } else if (a.status === 'Rescheduled') {
-            actions = iconButton(a, 'approve', 'Approve', checkIcon, 'icon-action-success') +
-                      iconButton(a, 'cancel', 'Cancel', cancelIcon, 'icon-action-neutral');
+            actions = actionLink(a, 'approve', 'Approve', 'green') +
+                      actionLink(a, 'cancel', 'Cancel', 'red');
           } else {
             actions = '';
           }
-          if (role === 'super-admin') actions += iconButton(a, 'archive', 'Delete', trashIcon, 'icon-action-danger');
+          if (role === 'super-admin') actions += actionLink(a, 'archive', 'Delete', 'red');
           return (
-            '<tr>' +
+            '<tr data-focus-key="appointment-' + Number(a.id) + '">' +
             '<td>' + escapeHtml(a.appointment_date) + ' (' + escapeHtml(a.time_slot) + ')</td>' +
             '<td>' + (role === 'super-admin' ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(a.patient_id) + '">' + escapeHtml(a.patient_name || '') + '</button>' : escapeHtml(a.patient_name || '')) + '</td>' +
             '<td>' + escapeHtml(a.service_name || '') + (a.visit_type ? '<div class="text-sub">' + escapeHtml(a.visit_type) + '</div>' : '') + '</td>' +
             '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
-            '<td><span class="status-tag ' + statusClass + '">' + escapeHtml(a.status || '') + '</span></td>' +
+            '<td>' + statusBadge(a.status || 'Pending') + '</td>' +
             '<td>' + paymentSummary(a, role === 'super-admin' || role === 'secretary') + '</td>' +
-            '<td>' + actions + '</td>' +
+            '<td><div class="action-links">' + actions + '</div></td>' +
             '</tr>'
           );
         }).join('');
@@ -286,6 +344,22 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
       adminApptPage = page;
       renderAdminAppointments();
     });
+  }
+
+  /** Open the page holding one appointment (from a notification): clear the
+   *  filters and sort so the row is reachable, then load the page it is on. */
+  async function focusAdminAppointment(id) {
+    if (el.adminAppointmentFilter) el.adminAppointmentFilter.value = 'ALL';
+    ['admin-apt-search', 'admin-apt-date-from', 'admin-apt-date-to'].forEach((fieldId) => {
+      const field = document.getElementById(fieldId);
+      if (field) field.value = '';
+    });
+    adminApptSort.key = 'date';
+    adminApptSort.dir = 'desc';
+    updateAdminSortHeaders();
+    adminApptPage = 1;
+    adminApptFocusId = Number(id) || 0;
+    await renderAdminAppointments();
   }
 
   el.adminAppointmentsTbody?.addEventListener('click', async (event) => {
@@ -358,7 +432,7 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
       '<td>' + (role === 'super-admin' ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(a.patient_id) + '">' + escapeHtml(a.patient_name || '') + '</button>' : escapeHtml(a.patient_name || '')) + '</td>' +
       '<td>' + escapeHtml(a.service_name || '') + '</td>' +
       '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
-      '<td><span class="status-tag status-' + escapeHtml((a.status || 'Pending').toLowerCase().replace(/[^a-z-]/g, '')) + '">' + escapeHtml(a.status || '') + '</span></td>' +
+      '<td>' + statusBadge(a.status || 'Pending') + '</td>' +
       '</tr>'
     )).join('');
   }
@@ -473,6 +547,8 @@ export function createAppointments({ el, getRole, refreshNotifications }) {
     renderPatientAppointments,
     startPatientAppointmentPolling,
     renderAdminAppointments,
+    focusAdminAppointment,
+    bindAdminAppointmentFilters,
     renderAdminTodayAppointments,
     cancelApt,
     rescheduleApt,

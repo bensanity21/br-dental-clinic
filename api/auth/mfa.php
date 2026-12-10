@@ -5,7 +5,6 @@ require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 require_once '../../includes/encrypt.php';
 require_once '../../includes/totp.php';
-require_once '../../includes/mfa_recovery.php';
 require_once '../../includes/login_rate_limit.php';
 require_once '../../includes/admin_ip.php';
 require_once '../../includes/activity.php';
@@ -85,12 +84,9 @@ if ($action === 'begin-enrollment') {
 if ($action !== 'verify') respondError('Unsupported MFA action.', null, 400);
 
 $rawCode = trim((string)($data['code'] ?? ''));
-$normalizedRecoveryCode = strtoupper(preg_replace('/[\s-]/', '', $rawCode) ?? '');
 $ip = $remoteIp;
-$matchedRecoveryId = null;
 $matchedStep = null;
 $user = null;
-$recoveryCodes = [];
 
 try {
     $pdo->beginTransaction();
@@ -134,8 +130,6 @@ try {
             $enable = $pdo->prepare('UPDATE users SET mfa_totp_secret = ?, mfa_enabled_at = NOW(), mfa_last_used_step = ? WHERE id = ? AND mfa_enabled_at IS NULL');
             $enable->execute([encryptData($secret), $matchedStep, $pendingUserId]);
             if ($enable->rowCount() !== 1) throw new RuntimeException('Staff MFA could not be enabled.');
-
-            $recoveryCodes = regenerateMfaRecoveryCodes($pdo, $pendingUserId);
         }
     } else {
         if (empty($user['mfa_enabled_at']) || empty($user['mfa_totp_secret'])) {
@@ -151,23 +145,6 @@ try {
                     ->execute([$matchedStep, $pendingUserId]);
             }
         }
-
-        if (!$valid && preg_match('/^[A-F0-9]{16}$/', $normalizedRecoveryCode)) {
-            $codes = $pdo->prepare('SELECT id, code_hash FROM mfa_recovery_codes WHERE user_id = ? AND used_at IS NULL FOR UPDATE');
-            $codes->execute([$pendingUserId]);
-            foreach ($codes->fetchAll() as $candidate) {
-                if (password_verify($normalizedRecoveryCode, $candidate['code_hash'])) {
-                    $matchedRecoveryId = (int)$candidate['id'];
-                    $valid = true;
-                    break;
-                }
-            }
-            if ($matchedRecoveryId !== null) {
-                $consume = $pdo->prepare('UPDATE mfa_recovery_codes SET used_at = NOW() WHERE id = ? AND user_id = ? AND used_at IS NULL');
-                $consume->execute([$matchedRecoveryId, $pendingUserId]);
-                if ($consume->rowCount() !== 1) $valid = false;
-            }
-        }
     }
 
     if (!$valid) {
@@ -179,7 +156,6 @@ try {
     }
 
     clearLoginRateLimits($pdo, (string)$user['email']);
-    $remainingRecovery = countMfaRecoveryCodes($pdo, $pendingUserId);
     $pdo->commit();
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
@@ -198,24 +174,15 @@ logActivity(
     ['id' => $pendingUserId, 'name' => (string)$user['full_name'], 'role' => (string)$user['role']]
 );
 
-$usedRecovery = $pendingKind === 'login' && $matchedRecoveryId !== null;
 $payload = [
     'id' => (int)$user['id'],
     'name' => (string)$user['full_name'],
     'email' => (string)$user['email'],
     'role' => (string)$user['role'],
     'csrf_token' => $csrfToken,
-    'recovery_codes' => $recoveryCodes,
-    'recovery_remaining' => $remainingRecovery,
-    'recovery_low' => mfaRecoveryCodesAreLow($remainingRecovery),
-    'recovery_used_this_sign_in' => $usedRecovery,
 ];
 
 respondSuccess(
-    $pendingKind === 'enroll'
-        ? 'MFA is enabled. Save the recovery codes now.'
-        : ($usedRecovery
-            ? 'Login successful with a recovery code. Save new codes from Settings before you run out.'
-            : 'Login successful.'),
+    $pendingKind === 'enroll' ? 'MFA is enabled.' : 'Login successful.',
     $payload
 );

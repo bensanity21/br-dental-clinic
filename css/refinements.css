@@ -17,19 +17,8 @@
   flex-wrap: wrap;
 }
 .admin-ip-actions { display: flex; gap: 0.4rem; }
-.admin-ip-row .badge-inactive {
-  display: inline-block;
-  margin-left: 0.4rem;
-  padding: 0.1rem 0.45rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: #92400e;
-  background: #fef3c7;
-  border: 1px solid #fcd34d;
-  border-radius: 999px;
-}
+/* "Disabled" uses the shared .status-tag badge; only spacing is local. */
+.admin-ip-row .badge-inactive { margin-left: 0.4rem; }
 .btn-small { padding: 0.35rem 0.7rem; font-size: 0.82rem; }
 
 /* Pagination, filters, and public-site compact spacing on narrow screens. */

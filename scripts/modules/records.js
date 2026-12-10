@@ -4,9 +4,10 @@
 //   initRecords({ role, showPatientProfile })
 //   await renderAdminRecords()
 
-import { api, showToast, openModal, closeModal, confirmModal, escapeHtml } from '../portal-context.js?v=5';
+import { api, showToast, openModal, closeModal, confirmModal, escapeHtml } from '../portal-context.js?v=6';
 import { setButtonLoading, setRegionLoading } from '../loading.js?v=1';
 import { showClinicalRecordDetails } from './record-view.js?v=1';
+import { statusBadge } from '../status-badge.js?v=1';
 
 let recordsHost = { role: '', showPatientProfile: null };
 let recordsPage = 1;
@@ -102,16 +103,51 @@ function createRecordRequestKey() {
   return value.slice(0, 8) + '-' + value.slice(8, 12) + '-' + value.slice(12, 16) + '-' + value.slice(16, 20) + '-' + value.slice(20);
 }
 
+let recordsFocusId = 0;
+
+function recordsFilterQuery() {
+  const params = new URLSearchParams({ page: String(recordsPage), limit: '50' });
+  if (recordsFocusId) params.set('focus_id', String(recordsFocusId));
+  const q = document.getElementById('records-search')?.value.trim() || '';
+  const status = document.getElementById('records-type-filter')?.value || '';
+  const from = document.getElementById('records-date-from')?.value || '';
+  const to = document.getElementById('records-date-to')?.value || '';
+  if (q) params.set('q', q);
+  if (status) params.set('status', status);
+  if (from) params.set('date_from', from);
+  if (to) params.set('date_to', to);
+  return params.toString();
+}
+
+function recordsFiltersActive() {
+  return ['records-search', 'records-type-filter', 'records-date-from', 'records-date-to']
+    .some((id) => Boolean(document.getElementById(id)?.value.trim()));
+}
+
+/** Open the page holding one clinical record (from a notification). */
+export async function focusAdminRecord(id) {
+  ['records-search', 'records-type-filter', 'records-date-from', 'records-date-to'].forEach((fieldId) => {
+    const field = document.getElementById(fieldId);
+    if (field) field.value = '';
+  });
+  recordsPage = 1;
+  recordsFocusId = Number(id) || 0;
+  await renderAdminRecords();
+}
+
 export async function renderAdminRecords() {
-  const res = await api.get('records/mine.php?page=' + recordsPage + '&limit=50');
-  if (!res.success) { showToast('Failed to load records.', 'error'); return; }
+  const res = await api.get('records/mine.php?' + recordsFilterQuery());
+  recordsFocusId = 0;
+  if (!res.success) { showToast(res.message || 'Failed to load records.', 'error'); return; }
+  const focus = res.focus || res.meta?.focus;
+  if (focus?.found) recordsPage = Number(focus.page) || 1;
   const records = res.data || [];
   const pagination = res.pagination || res.meta?.pagination || null;
   const tbody = document.getElementById('admin-records-tbody');
 
   if (tbody) {
     if (records.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">No clinical records.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">' + (recordsFiltersActive() ? 'No clinical records match these filters.' : 'No clinical records.') + '</td></tr>';
     } else {
       tbody.innerHTML = records.map((r) => {
         const patientCell = r.patient_id
@@ -126,7 +162,7 @@ export async function renderAdminRecords() {
         const dx = r.diagnosis || r.chief_complaint
           ? '<div class="text-sub">' + escapeHtml([r.diagnosis, r.chief_complaint].filter(Boolean).join(' · ')) + '</div>'
           : '';
-        return '<tr>' +
+        return '<tr data-focus-key="record-' + Number(r.id) + '">' +
         '<td>' + escapeHtml(r.record_date || '') + '</td>' +
         '<td>' + patientCell + '</td>' +
         '<td class="record-time-cell">' + escapeHtml(formatRecordTime(r.record_time)) + '</td>' +
@@ -138,14 +174,15 @@ export async function renderAdminRecords() {
         '</td>' +
         '<td class="record-contact-cell">' + escapeHtml(r.patient_contact || '—') + '</td>' +
         '<td>' + escapeHtml(r.dentist_name || '') + '</td>' +
-        '<td class="record-actions-cell">' +
-          '<button type="button" class="btn btn-sm btn-outline" data-record-action="details" data-record-id="' + Number(r.id) + '">Details</button> ' +
-          '<button type="button" class="btn btn-sm btn-outline" data-record-action="images" data-record-id="' + Number(r.id) + '">Images (' + Number(r.image_count || 0) + ')</button> ' +
+        '<td class="record-actions-cell"><div class="action-links">' +
+          (r.status === 'Completed' ? statusBadge('Completed') : '') +
+          '<button type="button" class="action-link action-link--gray" data-record-action="details" data-record-id="' + Number(r.id) + '">Details</button>' +
+          '<button type="button" class="action-link action-link--gray" data-record-action="images" data-record-id="' + Number(r.id) + '">Images (' + Number(r.image_count || 0) + ')</button>' +
           (r.status === 'Completed'
-            ? '<span class="status-tag status-completed" role="status">Completed</span>'
-            : '<button type="button" class="icon-action-button icon-action-success" data-record-action="complete" data-record-id="' + Number(r.id) + '" aria-label="Mark record #' + Number(r.id) + ' complete" title="Mark complete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg></button>') +
-          '<button type="button" class="icon-action-button icon-action-danger" data-record-action="archive" data-record-id="' + Number(r.id) + '" aria-label="Archive dental record" title="Move to archive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-.9 14H5.9L5 6m4 4v6m6-6v6"></path></svg></button>' +
-        '</td>' +
+            ? ''
+            : '<button type="button" class="action-link action-link--green" data-record-action="complete" data-record-id="' + Number(r.id) + '" aria-label="Mark record #' + Number(r.id) + ' complete">Mark complete</button>') +
+          '<button type="button" class="action-link action-link--red" data-record-action="archive" data-record-id="' + Number(r.id) + '" aria-label="Delete dental record (moves to archive)">Delete</button>' +
+        '</div></td>' +
         '</tr>';
       }).join('');
     }
@@ -566,6 +603,17 @@ export function initRecords(context) {
   };
   const addButton = document.getElementById('btn-modal-record');
   if (addButton) addButton.addEventListener('click', openRecordForm);
+
+  // Archive-style filters: search applies as you type, the rest on change.
+  let recordsFilterTimer;
+  const applyRecordFilters = () => {
+    clearTimeout(recordsFilterTimer);
+    recordsPage = 1;
+    recordsFilterTimer = setTimeout(renderAdminRecords, 180);
+  };
+  document.getElementById('records-search')?.addEventListener('input', applyRecordFilters);
+  ['records-type-filter', 'records-date-from', 'records-date-to'].forEach((id) =>
+    document.getElementById(id)?.addEventListener('change', applyRecordFilters));
 
   const tbody = document.getElementById('admin-records-tbody');
   tbody?.addEventListener('click', (event) => {

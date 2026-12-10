@@ -151,10 +151,10 @@ $oldDate = (string)($apt['appointment_date'] ?? '');
 $oldTime = (string)($apt['time_slot'] ?? '');
 
 try {
-    createInAppNotification($pdo, (int)$user['id'], "Your appointment has been rescheduled to $dateString at $timeSlot and is pending approval.");
+    createLinkedNotification($pdo, (int)$user['id'], "Your appointment has been rescheduled to $dateString at $timeSlot and is pending approval.", 'appointment', (int)$appointmentId);
     $admin = $pdo->query("SELECT id FROM users WHERE role = 'super-admin' LIMIT 1")->fetch();
     if ($admin) {
-        createInAppNotification($pdo, (int)$admin['id'], "Appointment #$appointmentId was rescheduled by {$user['full_name']} to $dateString at $timeSlot.");
+        createLinkedNotification($pdo, (int)$admin['id'], "Appointment #$appointmentId was rescheduled by {$user['full_name']} to $dateString at $timeSlot.", 'appointment', (int)$appointmentId);
     }
 } catch (Throwable $e) {
     error_log('Reschedule notification failed: ' . $e->getMessage());

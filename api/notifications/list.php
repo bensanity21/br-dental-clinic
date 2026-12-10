@@ -14,7 +14,7 @@ header('Pragma: no-cache');
 try {
 
 $stmt = $pdo->prepare("
-    SELECT id, message, is_read, created_at
+    SELECT id, message, is_read, created_at, link_type, link_id
     FROM notifications
     WHERE user_id = ?
     ORDER BY created_at DESC

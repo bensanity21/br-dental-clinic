@@ -1,5 +1,5 @@
 // scripts/modules/admin-ip.js - administrator IP allowlist card (super-admin).
-import { api, showToast, confirmModal, escapeHtml } from '../portal-context.js?v=5';
+import { api, showToast, confirmModal, escapeHtml } from '../portal-context.js?v=6';
 
 /** Render allowlist rows + status text. */
 export async function renderAdminIpList() {
@@ -34,7 +34,7 @@ export async function renderAdminIpList() {
       <div>
         <strong>${escapeHtml(entry.ip_address)}</strong>
         ${entry.label ? `<span class="text-sub"> - ${escapeHtml(entry.label)}</span>` : ''}
-        ${Number(entry.is_active) === 1 ? '' : '<span class="badge badge-inactive">Disabled</span>'}
+        ${Number(entry.is_active) === 1 ? '' : '<span class="status-tag status-disabled badge-inactive">Disabled</span>'}
       </div>
       <div class="admin-ip-actions">
         <button type="button" class="btn btn-small btn-secondary"

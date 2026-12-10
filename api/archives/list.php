@@ -77,6 +77,13 @@ foreach ($archives as &$a) {
     }
     $allowed = $displayFields[$a['original_table']] ?? [];
     $a['record_data'] = array_intersect_key($record, array_flip($allowed));
+    // Patients archived in place can be restored but not permanently deleted.
+    $a['restore_only'] = false;
+    if ($a['original_table'] === 'users') {
+        $liveCheck = $pdo->prepare('SELECT archived_at FROM users WHERE id = ? LIMIT 1');
+        $liveCheck->execute([(int)$a['record_id']]);
+        $a['restore_only'] = !empty($liveCheck->fetchColumn());
+    }
 }
 unset($a);
 

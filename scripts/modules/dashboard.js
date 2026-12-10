@@ -1,5 +1,5 @@
 // scripts/modules/dashboard.js - admin KPI dashboard, patient table, profile modal.
-import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=5';
+import { api, showToast, openModal, confirmModal, escapeHtml } from '../portal-context.js?v=6';
 
 /**
  * @param {{
@@ -54,7 +54,7 @@ export function createDashboard({ el, getRole }) {
       } else {
         el.adminPatientsTbody.innerHTML = filtered.map((p) => (
           '<tr>' +
-          '<td>' + Number(p.id) + '</td>' +
+          '<td>' + escapeHtml(p.patient_code || String(Number(p.id))) + '</td>' +
           '<td><button type="button" class="text-link-button" data-patient-profile="' + Number(p.id) + '">' + escapeHtml(p.full_name) + '</button></td>' +
           '<td>' + escapeHtml(p.email) + '</td>' +
           '<td>' + escapeHtml(p.phone_number || '') + '</td>' +
@@ -71,7 +71,7 @@ export function createDashboard({ el, getRole }) {
     const profile = response.data || {};
     const display = (value) => value === null || value === undefined || String(value).trim() === '' ? 'Not provided' : String(value);
     const fields = [
-      ['Patient ID', profile.id], ['Full name', profile.full_name], ['Email', profile.email], ['Phone', profile.phone_number],
+      ['Patient ID', profile.patient_code || profile.id], ['Full name', profile.full_name], ['Email', profile.email], ['Phone', profile.phone_number],
       ['Emergency contact person', profile.emergency_contact], ['Emergency contact phone', profile.emergency_contact_phone], ['Address', profile.home_address],
       ['Date of birth', profile.date_of_birth], ['Registered', profile.created_at],
     ];
@@ -92,7 +92,22 @@ export function createDashboard({ el, getRole }) {
       '<section class="patient-profile-modal-section"><h3>Visit summary</h3>' + list(summary) + '</section></div>';
     const buttons = [{ text: 'Close', class: 'btn-outline', value: false }];
     if (profile.suspended_at && getRole() === 'super-admin') buttons.push({ text: 'Restore patient access', class: 'btn-primary', value: 'restore-access' });
+    if (!profile.archived_at && getRole() === 'super-admin') buttons.unshift({ text: 'Archive patient', class: 'btn-outline', danger: true, value: 'archive' });
     const action = await openModal('Patient Profile', body, buttons);
+    if (action === 'archive') {
+      const confirmed = await confirmModal({
+        title: 'Archive patient?',
+        message: 'Archive ' + (profile.full_name || 'this patient') + '? They will be signed out and can no longer sign in. All of their appointments, records and payments are kept, and you can restore them from Archived Records.',
+        danger: true,
+        confirmLabel: 'Archive patient',
+      });
+      if (!confirmed) return;
+      const result = await api.del('users/delete.php', { id: Number(patientId), table: 'users' });
+      if (!result.success) { showToast(result.message || 'Could not archive this patient.', 'error'); return; }
+      showToast(result.message || 'Patient archived.');
+      await renderAdminPatients();
+      return;
+    }
     if (action === 'restore-access') {
       const result = await api.patch('users/update.php', { id: Number(patientId), restore_access: true });
       if (!result.success) { showToast(result.message || 'Could not restore patient access.', 'error'); return; }

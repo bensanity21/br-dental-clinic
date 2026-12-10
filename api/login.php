@@ -41,7 +41,7 @@ try {
 
     // Fetch the user only after the same generic rate-limit decision has been
     // made for existing and non-existing account names.
-    $stmt = $pdo->prepare("SELECT id, full_name, email, password_hash, role, email_verified_at, mfa_enabled_at, suspended_at FROM users WHERE email = ?");
+    $stmt = $pdo->prepare("SELECT id, full_name, email, password_hash, role, email_verified_at, mfa_enabled_at, suspended_at, archived_at FROM users WHERE email = ?");
     $stmt->execute([$email]);
     $user = $stmt->fetch();
 
@@ -96,6 +96,13 @@ try {
         recordLoginRateLimitFailure($pdo, $rateLimit['keys']);
         $pdo->commit();
         respondError('This account type is no longer supported. Please contact the clinic.', null, 403);
+    }
+
+    if (!empty($user['archived_at'])) {
+        clearLoginRateLimits($pdo, $email);
+        $pdo->prepare("DELETE FROM login_attempts WHERE email = ? AND ip_address = ?")->execute([$email, $ip]);
+        $pdo->commit();
+        respondError('This account has been deactivated. Please contact the clinic.', null, 403);
     }
 
     if ($user['role'] === 'patient' && !empty($user['suspended_at'])) {

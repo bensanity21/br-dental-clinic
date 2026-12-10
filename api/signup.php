@@ -146,6 +146,8 @@ try {
         PRIVACY_POLICY_VERSION,
     ]);
     $newUserId = (int)$pdo->lastInsertId();
+    require_once '../includes/patient_code.php';
+    assignPatientCode($pdo, $newUserId);
     $verificationToken = createEmailVerificationToken($pdo, $newUserId);
     clearLoginRateLimits($pdo, $email);
     $pdo->commit();

@@ -51,7 +51,7 @@ const GUIDES = {
   },
   'admin-settings': {
     title: 'Settings quick guide',
-    body: 'Update clinic contact details and operating hours here. These feed the public site and booking rules. Administrator Access and MFA Recovery Codes are also managed on this page.',
+    body: 'Update clinic contact details and operating hours here. These feed the public site and booking rules. Administrator Access and two-factor authentication (authenticator setup key) are also managed on this page.',
   },
 
   // ---- Patient portal ----

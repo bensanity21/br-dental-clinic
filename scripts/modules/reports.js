@@ -6,7 +6,7 @@
 // The CSV export is generated server-side (api/reports/export.php) so the
 // browser never has to build a file; this module only triggers the download.
 
-import { api, showToast, confirmModal, escapeHtml } from '../portal-context.js?v=5';
+import { api, showToast, confirmModal, escapeHtml } from '../portal-context.js?v=6';
 
 /** Column header -> row key. Shared with the on-screen table and the CSV. */
 const HEADER_KEYS = {

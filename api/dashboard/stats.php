@@ -20,7 +20,7 @@ function countQuery(PDO $pdo, string $sql, array $params = []): int {
 }
 
 if ($user['role'] === 'super-admin') {
-    $totalPatients = countQuery($pdo, "SELECT COUNT(*) FROM users WHERE role = 'patient'");
+    $totalPatients = countQuery($pdo, "SELECT COUNT(*) FROM users WHERE role = 'patient' AND archived_at IS NULL");
     $todayAppts = countQuery($pdo, 'SELECT COUNT(*) FROM appointments WHERE appointment_date = ?', [$today]);
     $pending = countQuery($pdo, "SELECT COUNT(*) FROM appointments WHERE status = 'Pending'");
     $activeDentists = countQuery($pdo, 'SELECT COUNT(*) FROM dentists');

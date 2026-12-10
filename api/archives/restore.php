@@ -22,6 +22,28 @@ $table = $archived['original_table'];
 $allowedTables = ['users', 'services', 'appointments', 'dental_records', 'dentists'];
 if (!in_array($table, $allowedTables, true)) { respondError('Unsupported archived record type.', null, 400); }
 
+// A patient archived in place still has its account row: restoring just
+// reactivates it, so nothing is re-inserted and the patient keeps their ID.
+if ($table === 'users') {
+    $live = $pdo->prepare('SELECT archived_at FROM users WHERE id = ? LIMIT 1');
+    $live->execute([(int)$archived['record_id']]);
+    $liveRow = $live->fetch();
+    if ($liveRow && !empty($liveRow['archived_at'])) {
+        $pdo->beginTransaction();
+        try {
+            $pdo->prepare('UPDATE users SET archived_at = NULL, archived_by = NULL WHERE id = ?')->execute([(int)$archived['record_id']]);
+            $pdo->prepare('DELETE FROM archives WHERE id = ?')->execute([$archiveId]);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            respondError('Failed to restore record.', null, 500);
+        }
+        logActivity($pdo, 'archive.restore', 'archives', (int)$archiveId,
+            "Patient account #{$archived['record_id']} restored from archive.");
+        respondSuccess('Patient restored. They can sign in again.');
+    }
+}
+
 $dataRow = json_decode($archived['record_data'], true);
 if (!is_array($dataRow) || !$dataRow) { respondError('Archived record data is invalid.', null, 400); }
 unset($dataRow['id']); // let MySQL re-assign

@@ -522,20 +522,31 @@
 
 .empty-cell { padding: 2.5rem 1rem !important; text-align: center; color: var(--text-muted); }
 
+/* One status badge style for the whole site: colored text on a matching light
+   pill background. Badges are built by scripts/status-badge.js, which turns a
+   status label into .status-<slug>; each status maps to exactly one color. */
 .status-tag {
   display: inline-block;
   padding: 2px 8px;
+  border: 0;
   border-radius: 12px;
   font-size: 0.75rem;
   font-weight: 700;
+  line-height: 1.5;
   text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--gray-100, #f3f4f6);
+  color: var(--text-muted);
 }
-.status-pending     { background: var(--warning-bg); color: var(--warning); }
-.status-approved    { background: var(--success-bg); color: var(--success); }
-.status-cancelled   { background: var(--danger-bg);  color: var(--danger); }
-.status-rescheduled { background: var(--teal-light); color: var(--teal-dark); }
-/* A no-show frees the slot but stays on record. */
-.status-no-show { background: var(--danger-bg); color: var(--danger); border: 1px dashed currentColor; }
+/* Amber: waiting on someone. */
+.status-pending, .status-open { background: var(--warning-bg); color: var(--warning); }
+/* Green: done / successful. */
+.status-approved, .status-completed, .status-paid, .status-done, .status-sent, .status-active { background: var(--success-bg); color: var(--success); }
+/* Teal: in progress / changed. */
+.status-rescheduled, .status-partially-paid, .status-in-progress { background: var(--teal-light); color: var(--teal-dark); }
+/* Red: stopped or failed. */
+.status-cancelled, .status-no-show, .status-not-delivered, .status-inactive { background: var(--danger-bg); color: var(--danger); }
+/* Gray (base): not sent, not tracked, SMTP not configured, anything unknown. */
 
 
 /* 12. KPI CARDS & REPORTS ------------------------------------------------- */
@@ -1034,6 +1045,32 @@
 .pagination-count { margin-left: 0.5rem; color: var(--text-muted); font-size: 0.88rem; }
 .archive-filters { display: grid; grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(130px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
 .archive-filters input, .archive-filters select { width: 100%; min-height: 42px; padding: 0.55rem 0.7rem; border: 1px solid var(--border-color); border-radius: 8px; background: #fff; color: var(--text-main); }
+/* Actions columns: colored text links (no border or background). */
+.action-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.9rem; }
+.action-link { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.15rem 0; border: 0; background: transparent; font: inherit; font-size: 0.9rem; font-weight: 650; line-height: 1.3; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.action-link:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 0.18em; }
+.action-link:focus-visible { outline: 3px solid var(--teal-primary); outline-offset: 2px; border-radius: 3px; }
+.action-link:disabled { opacity: 0.5; cursor: not-allowed; }
+.action-link[aria-busy="true"] { opacity: 1; cursor: progress; }
+.action-link--green { color: #15803d; }
+.action-link--red { color: #b91c1c; }
+.action-link--black { color: #111827; }
+.action-link--blue { color: #1d4ed8; }
+.action-link--teal { color: #0f766e; }
+.action-link--gray { color: #6b7280; }
+html[data-theme="dark"] .action-link--green { color: #4ade80; }
+html[data-theme="dark"] .action-link--red { color: #f87171; }
+html[data-theme="dark"] .action-link--black { color: #e5e7eb; }
+html[data-theme="dark"] .action-link--blue { color: #60a5fa; }
+html[data-theme="dark"] .action-link--teal { color: #2dd4bf; }
+html[data-theme="dark"] .action-link--gray { color: #9ca3af; }
+/* Clickable column headers (appointments): descending first, then ascending. */
+.sort-header { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+.sort-header::after { content: "\2195"; font-size: 0.85em; opacity: 0.35; }
+.sort-header.is-sorted[data-dir="desc"]::after { content: "\2193"; opacity: 1; }
+.sort-header.is-sorted[data-dir="asc"]::after { content: "\2191"; opacity: 1; }
+.sort-header:hover { text-decoration: underline; text-underline-offset: 0.15em; }
+.sort-header:focus-visible { outline: 3px solid var(--teal-primary); outline-offset: 2px; border-radius: 4px; }
 .text-link-button { padding: 0; border: 0; background: transparent; color: var(--teal-dark); font: inherit; font-weight: 650; text-align: left; text-decoration: underline; text-underline-offset: 0.15em; cursor: pointer; }
 .patient-profile-modal-list { display: grid; gap: 0.8rem; margin: 0; }
 .patient-profile-modal-list > div { display: grid; grid-template-columns: minmax(130px, 0.7fr) minmax(0, 1.3fr); gap: 1rem; padding-bottom: 0.65rem; border-bottom: 1px solid var(--border-color); }
@@ -1222,7 +1259,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 #view-patient-profile .data-table th,
 #view-patient-profile .data-table td { padding: 0.6rem 0.75rem; }
-.status-completed { background: var(--success-bg); color: var(--success); }
 
 #view-patient-profile .patient-profile-side-column {
   display: flex; flex-direction: column; gap: 0; overflow: hidden;
@@ -1298,23 +1334,20 @@ input[type="range"]#patient-font-scale {
   font-variant-numeric: tabular-nums;
 }
 
-/* Dentist schedule status badge */
+/* Dentist schedule status badge: same pill style and colors as .status-tag. */
 .avail-status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.28rem 0.65rem;
-  border-radius: 999px;
-  font-size: 0.78rem;
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.01em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
-.avail-status-badge--active { background: #dcfce7; color: #166534; }
-.avail-status-badge--default { background: #e0f2fe; color: #075985; }
-.avail-status-badge--unavailable { background: #fee2e2; color: #991b1b; }
-html[data-theme="dark"] .avail-status-badge--active { background: #14532d; color: #86efac; }
-html[data-theme="dark"] .avail-status-badge--default { background: #0c4a6e; color: #7dd3fc; }
-html[data-theme="dark"] .avail-status-badge--unavailable { background: #7f1d1d; color: #fca5a5; }
+.avail-status-badge--active { background: var(--success-bg); color: var(--success); }
+.avail-status-badge--default { background: var(--teal-light); color: var(--teal-dark); }
+.avail-status-badge--unavailable { background: var(--danger-bg); color: var(--danger); }
 
 /* Admin page quick guides */
 .page-guide {
@@ -1488,4 +1521,14 @@ html[data-theme="dark"] .tooth-chip.is-selected {
 @media (max-width: 640px) {
   .avail-header__actions { width: 100%; }
   .avail-header__actions .btn { flex: 1 1 auto; }
+}
+
+/* Row opened from a notification: brief highlight that fades out. */
+@keyframes focus-highlight-fade {
+  0%, 60% { background-color: rgba(250, 204, 21, 0.32); box-shadow: inset 4px 0 0 #ca8a04; }
+  100% { background-color: transparent; box-shadow: inset 4px 0 0 transparent; }
+}
+tr.is-focus-highlight > td { animation: focus-highlight-fade 4s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) {
+  tr.is-focus-highlight > td { animation: none; background-color: rgba(250, 204, 21, 0.32); }
 }

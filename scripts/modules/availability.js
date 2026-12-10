@@ -8,7 +8,7 @@
 // The host passes a role reader instead of sharing module state, so neither
 // file can silently depend on the other's internals.
 
-import { api, showToast, confirmModal, escapeHtml } from '../portal-context.js?v=5';
+import { api, showToast, confirmModal, escapeHtml } from '../portal-context.js?v=6';
 
 export const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 

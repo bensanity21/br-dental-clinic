@@ -76,7 +76,7 @@ try {
     $dentist = $dentistLock->fetch();
     if (!$dentist) { $pdo->rollBack(); respondError('Selected dentist was not found.', null, 404); }
 
-    $patientStmt = $pdo->prepare("SELECT id, full_name, email FROM users WHERE id = ? AND role = 'patient'");
+    $patientStmt = $pdo->prepare("SELECT id, full_name, email FROM users WHERE id = ? AND role = 'patient' AND archived_at IS NULL");
     $patientStmt->execute([$patientId]);
     $patient = $patientStmt->fetch();
     if (!$patient) { $pdo->rollBack(); respondError('Selected patient was not found.', null, 404); }
@@ -134,7 +134,7 @@ try {
         $appointmentId = (int)$pdo->lastInsertId();
         $emailStatus = $reminder ? 'pending' : 'skipped';
         $notification->execute([$appointmentId, $emailStatus]);
-        createInAppNotification($pdo, $patientId, "A follow-up checkup is scheduled for $dateKey at $timeSlot.");
+        createLinkedNotification($pdo, $patientId, "A follow-up checkup is scheduled for $dateKey at $timeSlot.", 'appointment', $appointmentId);
         $created[] = ['id' => $appointmentId, 'appointment_date' => $dateKey, 'time_slot' => $timeSlot, 'status' => 'Approved', 'email_status' => $emailStatus];
     }
 

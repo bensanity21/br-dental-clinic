@@ -1,6 +1,7 @@
 // scripts/modules/services.js - service catalog, cards, admin CRUD forms.
 // UX: search + page-size + top/bottom pagination, compact cards, scroll-to-top.
-import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=5';
+import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=6';
+import { statusBadge } from '../status-badge.js?v=1';
 
 const DEFAULT_PAGE_SIZE = 8;
 const PAGE_SIZE_OPTIONS = [8, 12, 'all'];
@@ -208,7 +209,7 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
         return '<article class="service-card' + (inactive ? ' service-card-inactive' : '') + '">' +
           '<img class="service-card-image" src="' + escapeHtml(image) + '" alt="Illustration for ' + name + '" loading="lazy">' +
           '<div class="service-card-content">' +
-          (inactive ? '<span class="status-tag status-cancelled service-card-status">Inactive</span>' : '') +
+          (inactive ? statusBadge('Inactive', 'Inactive', 'service-card-status') : '') +
           '<h2 class="service-card-title">' + name + '</h2>' +
         '<div class="service-card-description-wrap"><p class="service-card-description is-collapsed">' + escapeHtml(service.description || 'Ask the clinic for more information about this treatment.') + '</p>' +
           '<button type="button" class="service-description-toggle hidden" aria-expanded="false">Read more</button></div>' +

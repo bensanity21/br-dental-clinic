@@ -1,5 +1,5 @@
 // Guest booking capture; the server only creates an appointment after patient sign-in.
-import { api } from './api.js?v=12';
+import { api } from './api.js?v=13';
 import { initSiteNav, initBookingLinks, loadClinicInfo, stampYear } from './site.js?v=11';
 import { readPendingBookingForFlow, persistPendingBooking } from './booking-intent.js?v=3';
 import { setButtonLoading } from './loading.js?v=1';

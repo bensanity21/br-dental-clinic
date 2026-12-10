@@ -3,8 +3,8 @@
 // Extracted from portal.js. Covers listing accounts, the create-account modal
 // and the archive page, which also deals in records rather than only users.
 
-import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=5';
-import { confirmModal } from '../portal-context.js?v=5';
+import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=6';
+import { confirmModal } from '../portal-context.js?v=6';
 
 const ROLE_LABELS = { 'super-admin': 'Super Admin', secretary: 'Secretary', patient: 'Patient' };
 let archivePage = 1;
@@ -186,8 +186,8 @@ export async function renderArchives() {
       '<td>' + escapeHtml(String(entry.original_table || '').replaceAll('_', ' ')) + '</td>' +
       '<td>' + escapeHtml(summary) + '</td>' +
       '<td>' + escapeHtml(entry.deleted_at || '') + '</td>' +
-      '<td><button type="button" class="btn btn-sm btn-primary" data-archive-restore="' + Number(entry.id) + '">Restore</button> ' +
-      '<button type="button" class="btn btn-sm btn-danger" data-archive-purge="' + Number(entry.id) + '">Delete permanently</button></td>' +
+      '<td><div class="action-links"><button type="button" class="action-link action-link--green" data-archive-restore="' + Number(entry.id) + '">Restore</button>' +
+      (entry.restore_only ? '' : '<button type="button" class="action-link action-link--red" data-archive-purge="' + Number(entry.id) + '">Delete permanently</button>') + '</div></td>' +
       '</tr>';
   }).join('');
 }

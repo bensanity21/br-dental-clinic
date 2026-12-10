@@ -39,6 +39,23 @@ try {
             $where[] = 'f.patient_id = ?';
             $params[] = $patientId;
         }
+        // Archive-style filters: free-text search and a due-date range.
+        $search = $_GET['q'] ?? '';
+        if (!is_string($search)) respondError('Search must be text.', null, 400);
+        $search = trim($search);
+        if (strlen($search) > 100) respondError('Search must be 100 characters or fewer.', null, 400);
+        if ($search !== '') {
+            $needle = '%' . addcslashes($search, '%_\\') . '%';
+            $where[] = '(f.title LIKE ? OR f.notes LIKE ? OR p.full_name LIKE ?)';
+            array_push($params, $needle, $needle, $needle);
+        }
+        $dateFrom = (string)($_GET['date_from'] ?? '');
+        $dateTo = (string)($_GET['date_to'] ?? '');
+        if (!followUpValidateDate($dateFrom) || !followUpValidateDate($dateTo) || ($dateFrom !== '' && $dateTo !== '' && $dateFrom > $dateTo)) {
+            respondError('Date filters must be valid dates in YYYY-MM-DD order.', null, 400);
+        }
+        if ($dateFrom !== '') { $where[] = 'f.due_date >= ?'; $params[] = $dateFrom; }
+        if ($dateTo !== '') { $where[] = 'f.due_date <= ?'; $params[] = $dateTo; }
         $whereSql = implode(' AND ', $where);
         $stmt = $pdo->prepare("
             SELECT f.id, f.patient_id, f.appointment_id, f.title, f.notes, f.due_date,
@@ -85,7 +102,7 @@ try {
         $appointmentId = ($appointmentId === '' || $appointmentId === null) ? null : (int)$appointmentId;
 
         if ($patientId !== null) {
-            $chk = $pdo->prepare("SELECT id FROM users WHERE id = ? AND role = 'patient' LIMIT 1");
+            $chk = $pdo->prepare("SELECT id FROM users WHERE id = ? AND role = 'patient' AND archived_at IS NULL LIMIT 1");
             $chk->execute([$patientId]);
             if (!$chk->fetch()) respondError('Patient not found.', null, 404);
         }

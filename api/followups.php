@@ -102,9 +102,18 @@ try {
         $appointmentId = ($appointmentId === '' || $appointmentId === null) ? null : (int)$appointmentId;
 
         if ($patientId !== null) {
-            $chk = $pdo->prepare("SELECT id FROM users WHERE id = ? AND role = 'patient' AND archived_at IS NULL LIMIT 1");
-            $chk->execute([$patientId]);
-            if (!$chk->fetch()) respondError('Patient not found.', null, 404);
+            // Staff type the Patient ID shown on screen: the new-format patient
+            // ID (e.g. 202601) when the patient has one, else the account number.
+            $chk = $pdo->prepare("SELECT id FROM users WHERE patient_code = ? AND role = 'patient' AND archived_at IS NULL LIMIT 1");
+            $chk->execute([(string)$patientId]);
+            $byCode = $chk->fetchColumn();
+            if ($byCode) {
+                $patientId = (int)$byCode;
+            } else {
+                $chk = $pdo->prepare("SELECT id FROM users WHERE id = ? AND role = 'patient' AND archived_at IS NULL LIMIT 1");
+                $chk->execute([$patientId]);
+                if (!$chk->fetch()) respondError('Patient not found.', null, 404);
+            }
         }
         if ($appointmentId !== null) {
             $chk = $pdo->prepare('SELECT id FROM appointments WHERE id = ? LIMIT 1');

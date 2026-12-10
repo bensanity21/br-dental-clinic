@@ -11,9 +11,9 @@ import { setLanguage, t } from './i18n.js?v=6';
 import { escapeHtml } from './escape.js';
 import { renderReport, initReports } from './modules/reports.js?v=2';
 import { renderActivityLog, initActivityLog } from './modules/activity.js?v=3';
-import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=7';
-import { renderAdminRecords, initRecords, focusAdminRecord } from './modules/records.js?v=14';
-import { focusRow, focusKey } from './focus-record.js?v=1';
+import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=9';
+import { renderAdminRecords, initRecords, focusAdminRecord } from './modules/records.js?v=15';
+import { focusRow, focusKey } from './focus-record.js?v=2';
 import { renderAdminDentists, initAvailability } from './modules/availability.js?v=4';
 import {
   renderPatientProfile, renderPatientSettings, initProfile,

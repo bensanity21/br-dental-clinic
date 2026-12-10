@@ -153,7 +153,7 @@ export async function renderAdminRecords() {
         const patientCell = r.patient_id
           ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(r.patient_id) + '">' +
               '<strong>' + escapeHtml(r.patient_name || '') + '</strong></button>' +
-              '<div class="text-sub">#' + Number(r.patient_id) + '</div>'
+              '<div class="text-sub">' + (r.patient_code ? escapeHtml(r.patient_code) : '#' + Number(r.patient_id)) + '</div>'
           : '<strong>' + escapeHtml(r.patient_name || '') + '</strong>';
         const teeth = r.teeth_treated
           ? '<div class="text-sub">Teeth: ' + escapeHtml(r.teeth_treated === 'FULL_MOUTH' ? 'Full mouth' : r.teeth_treated) +

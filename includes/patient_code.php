@@ -10,9 +10,11 @@
  * Give a new patient account its patient ID. Call inside the transaction that
  * inserts the account, so a failed signup also rolls back the counter.
  */
-function assignPatientCode(PDO $pdo, int $userId): string
+function assignPatientCode(PDO $pdo, int $userId, ?int $year = null): string
 {
-    $year = (int)$pdo->query('SELECT YEAR(CURRENT_DATE())')->fetchColumn();
+    // New accounts use the current year (the year they are created). The
+    // backfill tool passes each older account's creation year instead.
+    $year = $year ?? (int)$pdo->query('SELECT YEAR(CURRENT_DATE())')->fetchColumn();
     // The upsert row-locks this year's counter until the caller commits, so
     // two signups at the same moment can never read the same number.
     $pdo->prepare('INSERT INTO patient_code_sequences (year, last_seq) VALUES (?, 1)

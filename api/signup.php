@@ -66,51 +66,38 @@ $signupAccepted = [
 const SIGNUP_MIN_PASSWORD = 12;
 const SIGNUP_MAX_PASSWORD = 72;
 
-if (empty($fullName) || !$email || !is_string($password) || strlen($password) < SIGNUP_MIN_PASSWORD) {
-    respondError("Please complete all fields properly. Passwords need at least " . SIGNUP_MIN_PASSWORD . " characters.", null, 400);
-}
-if (strlen($password) > SIGNUP_MAX_PASSWORD) {
-    respondError("Password must not exceed 72 characters.", null, 400);
-}
-
-$nameLength = function_exists('mb_strlen') ? mb_strlen($fullName, 'UTF-8') : strlen($fullName);
-if ($nameLength > 100) {
-    respondError("Your name must be 100 characters or fewer.", null, 422);
-}
-
-if ($nameLength < 2 || preg_match('/[\x00-\x1F\x7F]/u', $fullName)) {
-    respondError('Enter a valid full name.', null, 422);
-}
-if (!$privacyPolicyAccepted) {
-    respondError('Please agree to the Privacy Policy before creating your account.', null, 422);
-}
-
-$phonePattern = '/^\+?[0-9 ()\-\.]{7,20}$/';
-if (!preg_match($phonePattern, $phone) || strlen(preg_replace('/\D/', '', $phone)) < 7 || strlen(preg_replace('/\D/', '', $phone)) > 15) {
-    respondError('Enter a valid phone number.', null, 422);
-}
-if (function_exists('mb_strlen') ? mb_strlen($emergencyContact, 'UTF-8') < 2 || mb_strlen($emergencyContact, 'UTF-8') > 150 : strlen($emergencyContact) < 2 || strlen($emergencyContact) > 150) {
-    respondError('Enter an emergency contact name between 2 and 150 characters.', null, 422);
-}
-if (preg_match('/[\x00-\x1F\x7F]/u', $emergencyContact)) {
-    respondError('Enter a valid emergency contact name.', null, 422);
-}
-if (!preg_match($phonePattern, $emergencyPhone)
-    || strlen(preg_replace('/\D/', '', $emergencyPhone)) < 7
-    || strlen(preg_replace('/\D/', '', $emergencyPhone)) > 15) {
-    respondError('Enter a valid emergency contact phone number.', null, 422);
-}
+// Field rules shared with the admin account editor (includes/account_validation.php).
+// Every failing field is reported at once so the form can mark each one.
+require_once "../includes/account_validation.php";
+$fieldErrors = [];
+$addError = static function (string $field, ?string $message) use (&$fieldErrors): void {
+    if ($message !== null && !isset($fieldErrors[$field])) $fieldErrors[$field] = $message;
+};
+$addError('full_name', accountNameError($fullName, 'Full name', 100));
+$addError('email', accountEmailError($emailInput));
+$addError('phone_number', accountPhoneError($phone, 'Phone number'));
+$addError('emergency_contact', accountNameError($emergencyContact, 'Emergency contact person', 150));
+$addError('emergency_contact_phone', accountPhoneError($emergencyPhone, 'Emergency contact number'));
 $addressLength = function_exists('mb_strlen') ? mb_strlen($homeAddress, 'UTF-8') : strlen($homeAddress);
 if ($addressLength < 5 || $addressLength > 255 || preg_match('/[\x00-\x1F\x7F]/u', $homeAddress)) {
-    respondError('Enter a complete address between 5 and 255 characters.', null, 422);
+    $addError('home_address', 'Enter a complete address between 5 and 255 characters.');
 }
-$dob = DateTimeImmutable::createFromFormat('!Y-m-d', $dateOfBirth);
-$dobErrors = DateTimeImmutable::getLastErrors();
-if (!$dob || ($dobErrors !== false && ($dobErrors['warning_count'] > 0 || $dobErrors['error_count'] > 0))
-    || $dob->format('Y-m-d') !== $dateOfBirth
-    || $dob > new DateTimeImmutable('today')) {
-    respondError('Enter a valid date of birth that is not in the future.', null, 422);
+$dobIso = null;
+$addError('date_of_birth', accountDobError($dateOfBirth, $dobIso));
+if (!is_string($password) || strlen($password) < SIGNUP_MIN_PASSWORD) {
+    $addError('password', 'Passwords need at least ' . SIGNUP_MIN_PASSWORD . ' characters.');
+} elseif (strlen($password) > SIGNUP_MAX_PASSWORD) {
+    $addError('password', 'Password must not exceed 72 characters.');
 }
+if (!$privacyPolicyAccepted) {
+    $addError('privacy_policy_accepted', 'Please agree to the Privacy Policy before creating your account.');
+}
+if ($fieldErrors) {
+    $status = isset($fieldErrors['password']) && count($fieldErrors) === 1 ? 400 : 422;
+    respondError(reset($fieldErrors), ['fields' => $fieldErrors], $status);
+}
+// Stored exactly as before: YYYY-MM-DD, encrypted below.
+$dateOfBirth = $dobIso;
 
 // Only refuse a password that matches the email. Common words and names are allowed.
 if (strcasecmp($password, $email) === 0) {

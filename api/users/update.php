@@ -1,10 +1,15 @@
 <?php
 // api/users/update.php - Update user info / deactivate (super-admin only)
-// PATCH: { id, full_name?, email?, phone_number?, role?, is_active? }
+// PATCH: { id, full_name?, email?, phone_number?, emergency_contact?,
+//          emergency_contact_phone?, date_of_birth? (MM/DD/YYYY), restore_access? }
+// Only the fields sent are validated and saved, so old data in untouched
+// fields never blocks an edit. Field rules: includes/account_validation.php.
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 require_once '../../includes/activity.php';
+require_once '../../includes/account_validation.php';
+require_once '../../includes/encrypt.php';
 
 requireLogin();
 requireRole(['super-admin']);
@@ -26,40 +31,56 @@ try {
         respondError('Invalid role. Only patient accounts can be changed here.', null, 400);
     }
 
-    // Validate optional plain fields before any write.
-    if (isset($data['full_name'])) {
-        if (!is_string($data['full_name'])) {
-            respondError('Full name must be text.', null, 422);
+    // Validate only the fields being changed, before any write.
+    $fieldErrors = [];
+    $textField = static function (string $key) use ($data): ?string {
+        if (!array_key_exists($key, $data)) return null;
+        return is_string($data[$key]) ? trim($data[$key]) : '';
+    };
+    $changes = [];
+    if (($v = $textField('full_name')) !== null) {
+        if ($e = accountNameError($v, 'Full name', 100)) $fieldErrors['full_name'] = $e; else $changes['full_name'] = $v;
+    }
+    if (($v = $textField('email')) !== null) {
+        if ($e = accountEmailError($v)) {
+            $fieldErrors['email'] = $e;
+        } else {
+            $chk = $pdo->prepare('SELECT id FROM users WHERE email = ? AND id <> ?');
+            $chk->execute([$v, $id]);
+            if ($chk->fetch()) $fieldErrors['email'] = 'That email address is already in use.';
+            else $changes['email'] = $v;
         }
-        $fullName = trim($data['full_name']);
-        $nameLength = function_exists('mb_strlen') ? mb_strlen($fullName, 'UTF-8') : strlen($fullName);
-        if ($nameLength < 2 || $nameLength > 100) {
-            respondError('Full name must be between 2 and 100 characters.', null, 422);
-        }
-        $data['full_name'] = $fullName;
+    }
+    if (($v = $textField('phone_number')) !== null) {
+        if ($e = accountPhoneError($v, 'Phone number')) $fieldErrors['phone_number'] = $e; else $changes['phone_number'] = $v;
+    }
+    if (($v = $textField('emergency_contact')) !== null) {
+        if ($e = accountNameError($v, 'Emergency contact person', 150)) $fieldErrors['emergency_contact'] = $e; else $changes['emergency_contact'] = $v;
+    }
+    if (($v = $textField('emergency_contact_phone')) !== null) {
+        if ($e = accountPhoneError($v, 'Emergency contact number')) $fieldErrors['emergency_contact_phone'] = $e; else $changes['emergency_contact_phone'] = $v;
+    }
+    if (($v = $textField('date_of_birth')) !== null) {
+        $dobIso = null;
+        if ($e = accountDobError($v, $dobIso)) $fieldErrors['date_of_birth'] = $e; else $changes['date_of_birth'] = $dobIso;
+    }
+    if ($fieldErrors) {
+        respondError(reset($fieldErrors), ['fields' => $fieldErrors], 422);
     }
 
-    if (isset($data['email'])) {
-        $email = is_string($data['email']) ? trim($data['email']) : '';
-        $email = filter_var($email, FILTER_VALIDATE_EMAIL);
-        if (!$email) {
-            respondError('Enter a valid email address.', null, 422);
-        }
-        $chk = $pdo->prepare('SELECT id FROM users WHERE email = ? AND id <> ?');
-        $chk->execute([$email, $id]);
-        if ($chk->fetch()) {
-            respondError('That email address is already in use.', null, 409);
-        }
-        $data['email'] = $email;
-    }
-
-    // There is exactly one Super Admin (created by the seed SQL); this endpoint never touches it.
-    $stmt = $pdo->prepare('SELECT role, suspended_at FROM users WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT role, suspended_at, archived_at FROM users WHERE id = ?');
     $stmt->execute([$id]);
     $target = $stmt->fetch();
     if (!$target) { respondError('User not found.', null, 404); }
-    if ($target['role'] === 'super-admin') {
-        respondError('The Super Admin account cannot be modified from this page.', null, 403);
+    if (!empty($target['archived_at'])) { respondError('This account is deactivated. Restore it from Archived Records first.', null, 409); }
+    // Admin accounts can have their name, email and phone edited, but their
+    // role can never be changed here.
+    if ($target['role'] !== 'patient' && isset($data['role'])) {
+        respondError('The role of an admin account cannot be changed from this page.', null, 403);
+    }
+    $patientOnly = array_intersect(array_keys($changes), ['emergency_contact', 'emergency_contact_phone', 'date_of_birth']);
+    if ($patientOnly && $target['role'] !== 'patient') {
+        respondError('Emergency contact and date of birth apply to patient accounts only.', null, 422);
     }
 
     if (($data['restore_access'] ?? false) === true) {
@@ -79,24 +100,24 @@ try {
         respondSuccess('Patient access restored.');
     }
 
-    // Build dynamic update. phone_number is handled separately below because it is
-    // encrypted at rest and carries a keyed index that must stay in step.
+    // Build the update from the validated changes. Phone numbers keep their
+    // encrypted value and keyed index in step; private patient details are
+    // encrypted exactly as Sign Up stores them.
     $fields = []; $params = [];
-    $plainFields = ['full_name', 'email', 'role'];
-    if (!isset($data['phone_number'])) {
-        $plainFields[] = 'phone_number';
+    if (isset($data['role'])) { $fields[] = 'role = ?'; $params[] = 'patient'; }
+    foreach (['full_name', 'email'] as $f) {
+        if (isset($changes[$f])) { $fields[] = "$f = ?"; $params[] = $changes[$f]; }
     }
-    foreach ($plainFields as $f) {
-        if (isset($data[$f])) { $fields[] = "$f = ?"; $params[] = $data[$f]; }
-    }
-
-    if (isset($data['phone_number'])) {
+    if (isset($changes['phone_number'])) {
         require_once '../../includes/phone.php';
-        $stored = phoneForStorage((string)$data['phone_number']);
+        $stored = phoneForStorage($changes['phone_number']);
         $fields[] = 'phone_number = ?';
         $params[]  = $stored['cipher'];
         $fields[] = 'phone_number_hash = ?';
         $params[]  = $stored['hash'];
+    }
+    foreach (['emergency_contact', 'emergency_contact_phone', 'date_of_birth'] as $f) {
+        if (isset($changes[$f])) { $fields[] = "$f = ?"; $params[] = encryptData($changes[$f]); }
     }
 
     if ($fields) {

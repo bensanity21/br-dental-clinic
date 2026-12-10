@@ -77,6 +77,12 @@ foreach ($archives as &$a) {
     }
     $allowed = $displayFields[$a['original_table']] ?? [];
     $a['record_data'] = array_intersect_key($record, array_flip($allowed));
+    // Show the patient's current patient ID in appointment summaries.
+    if ($a['original_table'] === 'appointments' && isset($record['patient_id'])) {
+        $codeLookup = $pdo->prepare('SELECT patient_code FROM users WHERE id = ? LIMIT 1');
+        $codeLookup->execute([(int)$record['patient_id']]);
+        $a['record_data']['patient_code'] = $codeLookup->fetchColumn() ?: null;
+    }
     // Patients archived in place can be restored but not permanently deleted.
     $a['restore_only'] = false;
     if ($a['original_table'] === 'users') {

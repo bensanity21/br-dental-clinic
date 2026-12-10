@@ -51,7 +51,7 @@ $privacyPolicyAccepted = ($data['privacy_policy_accepted'] ?? null) === true;
 // Same response whether or not the address already exists (no account enumeration).
 $signupAccepted = [
     "success" => true,
-    "message" => "If this address can be registered, a verification email has been sent. Verify it within 30 minutes before signing in.",
+    "message" => "If registration can be completed and email delivery succeeds, a verification link will be sent. It expires in 30 minutes.",
     "data" => [
         "next" => "check_email",
         "email" => $email ?: null,
@@ -162,12 +162,12 @@ try {
 try {
     $emailDelivery = sendEmailVerification($email, $verificationToken, $fullName);
     if ($emailDelivery !== 'sent') {
-        error_log('Signup verification email was not accepted by SMTP.');
+        error_log('Signup verification email delivery was not accepted by SMTP (status=' . $emailDelivery . ').');
     }
 } catch (Throwable $e) {
     // The account remains pending and can use the public resend flow. Never log
     // the raw token or the generated verification URL.
-    error_log('Signup verification email could not be issued.');
+    error_log('Signup verification email could not be issued (status=exception).');
 }
 
 require_once "../includes/activity.php";

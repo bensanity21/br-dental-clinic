@@ -242,3 +242,25 @@
 #check-email-panel .auth-heading { text-align: center; }
 #check-email-panel .auth-subtext { text-align: center; margin-inline: auto; max-width: 430px; }
 #check-email-panel .auth-kicker { text-align: center; }
+#check-email-panel {
+  box-sizing: border-box;
+  max-width: 520px;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 4vw, 2.25rem);
+  border: 1px solid var(--border-color, #dce7e3);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgb(22 55 47 / 7%);
+}
+#check-email-panel .auth-header { margin-bottom: 1.35rem; }
+#check-email-panel .auth-state-icon { margin-bottom: 0.85rem; }
+#check-email-panel .auth-heading { margin-bottom: 0.65rem; }
+#check-email-panel .auth-subtext { line-height: 1.65; overflow-wrap: anywhere; }
+#check-email-panel .auth-form--center { width: 100%; max-width: 100%; }
+#check-email-panel .alert { margin-bottom: 1rem; text-align: left; line-height: 1.5; }
+#check-email-panel .auth-note { margin-bottom: 1rem; }
+#check-email-panel .btn-block { width: 100%; }
+@media (max-width: 480px) {
+  #check-email-panel { padding: 1.25rem 1rem; border-radius: 12px; }
+  #check-email-panel .auth-heading { font-size: clamp(1.65rem, 8vw, 2rem); }
+}

@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://YOUR-DOMAIN.example/icon-512.png">
   <meta property="og:locale" content="en_PH">
   <meta name="twitter:card" content="summary">
-  <link rel="stylesheet" href="style.css?v=51">
+  <link rel="stylesheet" href="style.css?v=52">
 </head>
 <body>
   <a class="skip-link" href="#auth-screen">Skip to main content</a>
@@ -132,7 +132,7 @@
       </div>
 
       <!-- Check-your-email state (shown after successful signup) -->
-      <div id="check-email-panel" class="hidden" aria-live="polite">
+      <div id="check-email-panel" class="auth-state hidden" aria-live="polite">
         <header class="auth-header auth-header--center">
           <div class="auth-state-icon auth-state-icon--teal" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -143,8 +143,7 @@
           <p class="auth-kicker">Almost there</p>
           <h1 class="auth-heading">Verify your email address</h1>
           <p class="auth-subtext">
-            We’ve sent a verification link to <strong id="check-email-address">your email</strong>.
-            Please click the link inside to activate your BR Dental Clinic patient account.
+            Check <strong id="check-email-address">the email address you entered</strong> and its Spam/Junk folder for a verification link. Your account can be activated after the link is received and opened.
           </p>
         </header>
 
@@ -152,7 +151,7 @@
 
         <div class="auth-form auth-form--center">
           <p class="auth-note">
-            The link will expire in <strong>30 minutes</strong>. Can’t find it? Check your spam or junk folder.
+            Verification links expire after <strong>30 minutes</strong>. If no email arrives, use the resend button. Requests are limited to protect your account.
           </p>
           <button type="button" class="btn btn-primary btn-block" id="btn-resend-verification" disabled>
             Resend available in 60s
@@ -165,8 +164,8 @@
     </section>
   </main>
   <div id="toast-container"></div>
-  <script type="module" src="scripts/api.js?v=11"></script>
+  <script type="module" src="scripts/api.js?v=12"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
-  <script type="module" src="scripts/signup-page.js?v=7"></script>
+  <script type="module" src="scripts/signup-page.js?v=9"></script>
 </body>
 </html>

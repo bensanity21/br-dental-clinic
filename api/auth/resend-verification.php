@@ -33,7 +33,7 @@ if ($rate['limited']) {
     respondError('If this address can be verified, a new link will be sent. Try again later.', null, 429);
 }
 
-$generic = 'If this address belongs to an unverified patient account, a new link will be sent. Verification links expire after 30 minutes.';
+$generic = 'If this address belongs to an unverified patient account and email delivery succeeds, a new link will be sent. Check your inbox and Spam/Junk folder. Links expire after 30 minutes.';
 $lookup = $pdo->prepare("SELECT id FROM users WHERE email = ? AND role = 'patient' LIMIT 1");
 $lookup->execute([$email]);
 $userId = (int)$lookup->fetchColumn();
@@ -64,6 +64,7 @@ try {
         $pdo->commit();
     } else {
         $pdo->rollBack();
+        error_log('Email verification resend was not accepted by SMTP.');
     }
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
@@ -76,7 +77,6 @@ if ($sent) {
         'Patient email verification link reissued.', null,
         ['id' => $userId, 'name' => 'Patient', 'role' => 'patient']);
 }
-respondSuccess('A new verification link has been sent!', [
-    'cooldown_seconds' => 60,
-    'email' => $email,
-]);
+// Keep the same response for eligible and ineligible addresses so this route
+// cannot be used to discover patient accounts or claim delivery on SMTP failure.
+respondSuccess($generic, ['cooldown_seconds' => 60]);

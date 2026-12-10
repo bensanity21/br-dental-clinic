@@ -164,9 +164,9 @@ resendVerifyBtn?.addEventListener('click', async () => {
     if (result?.success) {
       if (verifySuccess) {
         verifySuccess.classList.remove('hidden');
-        verifySuccess.textContent = 'Verification link sent! Please check your inbox.';
+        verifySuccess.textContent = result.message || 'If this address belongs to an unverified patient account and delivery succeeds, a verification link will be sent. Check your inbox and Spam/Junk folder.';
       }
-      showToast('Verification link sent! Please check your inbox.');
+      showToast('Request processed. Check your inbox and Spam/Junk folder.');
       // Brief cooldown so users cannot spam resend
       let left = 60;
       const tick = () => {

@@ -49,8 +49,8 @@ function showCheckEmail(email) {
   signupPanel?.classList.add('hidden');
   checkPanel?.classList.remove('hidden');
   if (checkAlert) {
-    checkAlert.className = 'alert alert-success';
-    checkAlert.textContent = 'A verification link is on its way. Open it to activate your account.';
+    checkAlert.className = 'alert alert-info';
+    checkAlert.textContent = 'If registration can be completed and email delivery succeeds, a verification link will be sent. Check your inbox and Spam/Junk folder. If it does not arrive, use Resend Verification Email below.';
     checkAlert.classList.remove('hidden');
   }
   const title = document.getElementById('auth-title');
@@ -67,11 +67,11 @@ async function resendVerification() {
     const result = await api.post('auth/resend-verification.php', { email: pendingEmail });
     if (result?.success) {
       if (checkAlert) {
-        checkAlert.className = 'alert alert-success';
-        checkAlert.textContent = 'A new verification link has been sent!';
+        checkAlert.className = 'alert alert-info';
+        checkAlert.textContent = result.message || 'If this address belongs to an unverified patient account and email delivery succeeds, a new link will be sent. Check your inbox and Spam/Junk folder.';
         checkAlert.classList.remove('hidden');
       }
-      showToast('A new verification link has been sent!');
+      showToast('Verification request processed. Check your inbox and Spam/Junk folder.');
       startResendCooldown(result.data?.cooldown_seconds || 60);
     } else {
       if (checkAlert) {
@@ -166,7 +166,7 @@ if (form) {
         // Stay on this page: show Check Your Email (do not bounce to login).
         const returnedEmail = res.data?.email || email;
         showCheckEmail(returnedEmail);
-        showToast('Account created — check your email to verify.');
+        showToast('Registration received. Check your inbox and Spam/Junk folder for next steps.');
       } else {
         setAuthAlert(res.message || "Failed to create account.", "danger");
       }

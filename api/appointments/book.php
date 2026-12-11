@@ -203,6 +203,7 @@ try {
     if ($admin) {
         createLinkedNotification($pdo, (int)$admin['id'], "New appointment booking requested by {$user['full_name']} for $date at $timeSlot.", 'appointment', (int)$appointmentId);
     }
+    notifySecretaries($pdo, "New appointment booking requested by {$user['full_name']} for $date at $timeSlot.", 'appointment', (int)$appointmentId, (int)$user['id']);
     logActivity(
         $pdo,
         'appointment.create',

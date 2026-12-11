@@ -274,6 +274,11 @@ try {
         foreach ($admins->fetchAll() as $admin) {
             createLinkedNotification($pdo, (int)$admin['id'], "Appointment #$appointmentId is now $newStatus ({$apt['patient_name']}, $when).", 'appointment', (int)$appointmentId);
         }
+        notifySecretaries($pdo, "Appointment #$appointmentId is now $newStatus ({$apt['patient_name']}, $when).", 'appointment', (int)$appointmentId, (int)$user['id']);
+    }
+    // A completed visit opens a new transaction (invoice) for billing.
+    if ($newStatus === 'Completed' && !empty($invoiceId)) {
+        notifySecretaries($pdo, "New transaction for {$apt['patient_name']} ($when) is ready for payment.", 'transaction', (int)$invoiceId, (int)$user['id']);
     }
 } catch (Throwable $e) {
     error_log('Appointment status notification failed: ' . $e->getMessage());

@@ -138,6 +138,11 @@ try {
         $created[] = ['id' => $appointmentId, 'appointment_date' => $dateKey, 'time_slot' => $timeSlot, 'status' => 'Approved', 'email_status' => $emailStatus];
     }
 
+    $firstVisit = $created[0];
+    notifySecretaries($pdo, count($created) > 1
+        ? count($created) . " follow-up checkups scheduled for {$patient['full_name']}, starting {$firstVisit['appointment_date']} at {$firstVisit['time_slot']}."
+        : "Follow-up checkup scheduled for {$patient['full_name']} on {$firstVisit['appointment_date']} at {$firstVisit['time_slot']}.",
+        'followup_visit', (int)$firstVisit['id'], (int)$staff['id']);
     logActivity($pdo, 'followup.appointments.create', 'appointments', (int)$created[0]['id'],
         'Follow-up checkup series scheduled.', ['appointment_count' => count($created), 'service_id' => $serviceId, 'dentist_id' => $dentistId]);
     $pdo->commit();

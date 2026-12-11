@@ -12,6 +12,7 @@ let loading = false;
 let renderQueued = false;
 let role = 'patient';
 let lastRows = [];
+let focusId = 0; // transaction to open from a notification
 
 const money = (value, currency = 'PHP') => {
   const amount = Number(value) || 0;
@@ -34,6 +35,8 @@ export async function renderTransactions() {
     const to = document.getElementById('transactions-date-to')?.value || '';
     if (from) params.set('date_from', from);
     if (to) params.set('date_to', to);
+    if (focusId) params.set('focus_id', String(focusId));
+    focusId = 0;
     const result = await api.get('transactions/list.php?' + params.toString());
     if (!result.success) {
       tbody.innerHTML = '<tr><td colspan="11" class="empty-cell">' + escapeHtml(result.message || 'Could not load transactions.') + '</td></tr>';
@@ -58,7 +61,7 @@ export async function renderTransactions() {
         '<button type="button" class="action-link action-link--teal" data-tx-pay="' + Number(row.id) + '"' + (cancel || row.status === 'Paid' ? ' disabled' : '') + '>Record payment</button>' +
         '<button type="button" class="action-link action-link--gray" data-tx-history="' + Number(row.id) + '">History</button>' +
         '</div>';
-      return '<tr>' +
+      return '<tr data-focus-key="transaction-' + Number(row.id) + '">' +
         '<td class="row-num">' + (rowBase + index + 1) + '</td>' +
         '<td><button type="button" class="text-link-button transaction-patient-link" data-patient-profile="' + Number(row.patient_id) + '">' + escapeHtml(row.patient_name || '—') + '</button><div class="text-sub">' + escapeHtml(row.appointment_date || '—') + (row.time_slot ? ' · ' + escapeHtml(row.time_slot) : '') + ' · #'+ Number(row.appointment_id) + '</div></td>' +
         '<td><button type="button" class="text-link-button transaction-service-link" data-tx-service="' + Number(row.id) + '">' + escapeHtml(row.service_name || '—') + '</button>' + (row.visit_type ? '<div class="text-sub">' + escapeHtml(row.visit_type) + '</div>' : '') + '</td>' +
@@ -207,6 +210,19 @@ async function manageAddons() {
   });
   if (!response.success) { showToast(response.message || 'Could not add this option.', 'error'); return; }
   showToast('Add-on added.');
+}
+
+/** Clear the filters and load the page that holds this transaction (notification click). */
+export async function focusTransaction(id) {
+  query = '';
+  status = '';
+  ['transactions-search', 'transactions-status', 'transactions-date-from', 'transactions-date-to'].forEach((fieldId) => {
+    const field = document.getElementById(fieldId);
+    if (field) field.value = '';
+  });
+  pager.reset();
+  focusId = Number(id) || 0;
+  await renderTransactions();
 }
 
 export function initTransactions({ getRole }) {

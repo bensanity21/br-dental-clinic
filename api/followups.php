@@ -7,6 +7,7 @@ require_once '../includes/auth.php';
 require_once '../includes/response.php';
 require_once '../includes/db.php';
 require_once '../includes/activity.php';
+require_once '../includes/notifications.php';
 
 requireLogin();
 requireRole(['super-admin', 'secretary']);
@@ -69,6 +70,20 @@ try {
         $total = (int)$count->fetchColumn();
         $totalPages = max(1, (int)ceil($total / $limit));
         $page = min($page, $totalPages);
+        // focus_id (from a notification): open the page that holds this row.
+        $focusRaw = $_GET['focus_id'] ?? '';
+        if ($focusRaw !== '' && (!is_string($focusRaw) || !ctype_digit($focusRaw) || (int)$focusRaw < 1)) respondError('focus_id must be a positive integer.', null, 400);
+        if ($focusRaw !== '') {
+            $position = $pdo->prepare("SELECT x.rn FROM (
+                    SELECT f.id, ROW_NUMBER() OVER (ORDER BY CASE f.status WHEN 'open' THEN 0 WHEN 'done' THEN 1 ELSE 2 END,
+                        f.due_date IS NULL, f.due_date ASC, f.id DESC) AS rn
+                    FROM follow_up_tasks f LEFT JOIN users p ON f.patient_id = p.id
+                    WHERE $whereSql
+                ) x WHERE x.id = ? LIMIT 1");
+            $position->execute(array_merge($params, [(int)$focusRaw]));
+            $rowNumber = (int)$position->fetchColumn();
+            if ($rowNumber > 0) $page = (int)ceil($rowNumber / $limit);
+        }
         $offset = ($page - 1) * $limit;
         $stmt = $pdo->prepare("
             SELECT f.id, f.patient_id, f.appointment_id, f.title, f.notes, f.due_date,
@@ -150,6 +165,11 @@ try {
         ]);
         $newId = (int)$pdo->lastInsertId();
         logActivity($pdo, 'followup.create', 'follow_up_tasks', $newId, "Follow-up task #$newId created.");
+        try {
+            notifySecretaries($pdo, "New follow-up task: $title" . ($dueDate !== '' ? " (due $dueDate)" : '') . '.', 'followup', $newId, (int)$user['id']);
+        } catch (Throwable $e) {
+            error_log('Follow-up task notification failed: ' . $e->getMessage());
+        }
         respondSuccess('Follow-up task created', ['id' => $newId, 'status' => 'open'], 201);
         return;
     }

@@ -46,6 +46,18 @@ if ($user['role'] === 'patient') {
     $total = (int)$pdo->query('SELECT COUNT(*) FROM appointments a WHERE ' . $where)->fetchColumn();
     $totalPages = max(1, (int)ceil($total / $limit));
     $page = min(max(1, (int)$pageRaw), $totalPages);
+    // focus_id (from a notification): open the page that holds this row.
+    $focusRaw = $_GET['focus_id'] ?? '';
+    if ($focusRaw !== '' && (!is_string($focusRaw) || !ctype_digit($focusRaw) || (int)$focusRaw < 1)) respondError('focus_id must be a positive integer.', null, 400);
+    if ($focusRaw !== '') {
+        $position = $pdo->prepare("SELECT x.rn FROM (
+                SELECT a.id, ROW_NUMBER() OVER (ORDER BY a.appointment_date DESC, a.time_slot DESC, a.id DESC) AS rn
+                FROM appointments a WHERE $where
+            ) x WHERE x.id = ? LIMIT 1");
+        $position->execute([(int)$focusRaw]);
+        $rowNumber = (int)$position->fetchColumn();
+        if ($rowNumber > 0) $page = (int)ceil($rowNumber / $limit);
+    }
     $offset = ($page - 1) * $limit;
     $stmt = $pdo->prepare("
         SELECT a.id, a.patient_id, a.dentist_id, a.service_id, a.appointment_date, a.time_slot, a.visit_type,

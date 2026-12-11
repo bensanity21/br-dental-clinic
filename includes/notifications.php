@@ -25,3 +25,14 @@ function createLinkedNotification(PDO $pdo, int $userId, string $message, string
     $unused = null;
     return createInAppNotification($pdo, $userId, $message, $unused, $linkType, $linkId);
 }
+
+// Tell every active secretary about something that happened (a new
+// appointment, follow-up or transaction). The person who did it is skipped.
+// Super-admin notifications are sent separately by each endpoint, as before.
+function notifySecretaries(PDO $pdo, string $message, string $linkType, int $linkId, int $exceptUserId = 0): void {
+    $stmt = $pdo->prepare("SELECT id FROM users WHERE role = 'secretary' AND archived_at IS NULL AND id <> ?");
+    $stmt->execute([$exceptUserId]);
+    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $secretaryId) {
+        createLinkedNotification($pdo, (int)$secretaryId, $message, $linkType, $linkId);
+    }
+}

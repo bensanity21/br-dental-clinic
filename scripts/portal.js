@@ -29,8 +29,8 @@ import { patientBookingFormDraftKey, clearPatientBookingFormDraftForUser, clearG
 import { createServices } from './modules/services.js?v=12';
 import { createDentists } from './modules/dentists.js?v=4';
 import { createDashboard } from './modules/dashboard.js?v=8';
-import { renderFollowUps, initFollowUps } from './modules/followups.js?v=9';
-import { renderTransactions, initTransactions } from './modules/transactions.js?v=7';
+import { renderFollowUps, initFollowUps, focusFollowUp } from './modules/followups.js?v=10';
+import { renderTransactions, initTransactions, focusTransaction } from './modules/transactions.js?v=8';
 import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=6';
 import { applyAppearance } from './appearance.js?v=1';
 import { createPatientHome } from './modules/patient-home.js?v=5';
@@ -1197,6 +1197,9 @@ function bindEvents() {
     const linkId = Number(notificationButton.dataset.linkId) || 0;
     if (linkId && linkType === 'appointment') targetView = role === 'patient' ? 'patient-appointments' : 'admin-appointments';
     else if (linkId && linkType === 'record') targetView = role === 'patient' ? 'patient-appointments' : 'admin-records';
+    // Staff notifications about follow-ups and transactions (sent to secretaries).
+    else if (linkId && role !== 'patient' && (linkType === 'followup' || linkType === 'followup_visit')) targetView = 'admin-followups';
+    else if (linkId && role !== 'patient' && linkType === 'transaction') targetView = 'admin-transactions';
 
     notificationButton.disabled = true;
     const markedRead = await api.post('notifications/read.php', { id: notificationId });
@@ -1232,6 +1235,15 @@ function bindEvents() {
         ? { wait: 5000, hold: 3000, keepThroughRerender: true, openCollapsed: true }
         : undefined);
       if (!found) showToast('That ' + (linkType === 'record' ? 'record' : 'appointment') + ' is no longer available.', 'info');
+    } else if (linkId && targetView === 'admin-followups') {
+      await focusFollowUp(linkType, linkId);
+      // Follow-up checkups are appointments; their rows are keyed by appointment id.
+      const found = await focusRow(focusKey(linkType === 'followup' ? 'followup' : 'appointment', linkId));
+      if (!found) showToast('That follow-up is no longer available.', 'info');
+    } else if (linkId && targetView === 'admin-transactions') {
+      await focusTransaction(linkId);
+      const found = await focusRow(focusKey('transaction', linkId));
+      if (!found) showToast('That transaction is no longer available.', 'info');
     }
   });
   document.addEventListener('click', closeDropdowns);

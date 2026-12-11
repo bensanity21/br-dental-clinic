@@ -156,6 +156,7 @@ try {
     if ($admin) {
         createLinkedNotification($pdo, (int)$admin['id'], "Appointment #$appointmentId was rescheduled by {$user['full_name']} to $dateString at $timeSlot.", 'appointment', (int)$appointmentId);
     }
+    notifySecretaries($pdo, "Appointment #$appointmentId was rescheduled by {$user['full_name']} to $dateString at $timeSlot.", 'appointment', (int)$appointmentId, (int)$user['id']);
 } catch (Throwable $e) {
     error_log('Reschedule notification failed: ' . $e->getMessage());
 }

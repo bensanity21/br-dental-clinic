@@ -172,6 +172,7 @@ try {
                 $patientId, mb_substr($taskTitle, 0, 150), 'Auto-created from dental record #' . $recordId,
                 $followUpDate, (int)$admin['id'],
             ]);
+        notifySecretaries($pdo, "New follow-up task for {$patient['full_name']}, due $followUpDate.", 'followup', (int)$pdo->lastInsertId(), (int)$admin['id']);
     }
 
     if ($scheduleFollowups) {
@@ -223,6 +224,9 @@ try {
                 'to' => $clinicEmail, 'context' => $emailContext, 'label' => 'clinic-orthodontic-follow-up-booking',
             ];
         }
+    }
+    if ($followupAppointmentIds) {
+        notifySecretaries($pdo, count($followupAppointmentIds) . " orthodontic follow-up visit(s) requested for {$patient['full_name']}; clinic approval is pending.", 'followup_visit', (int)$followupAppointmentIds[0], (int)$admin['id']);
     }
     logActivity($pdo, 'record.create', 'dental_records', $recordId, "Clinical record #$recordId added.");
     $pdo->commit();

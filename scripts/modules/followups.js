@@ -5,6 +5,8 @@ import { createPager } from '../pagination.js?v=1';
 
 const STATUS_LABEL = { open: 'Open', done: 'Done', cancelled: 'Cancelled' };
 let statusFilter = 'open';
+let focusTaskId = 0; // follow-up task to open from a notification
+let focusVisitId = 0; // follow-up checkup to open from a notification
 const tasksPager = createPager({
   bottom: 'followups-bottom-pagination', top: 'followups-top-pagination',
   noun: 'tasks', label: 'Follow-up task pages', onChange: () => renderFollowUpTasks(),
@@ -30,6 +32,8 @@ async function renderFollowUpTasks() {
   if (q) params.set('q', q);
   if (from) params.set('date_from', from);
   if (to) params.set('date_to', to);
+  if (focusTaskId) params.set('focus_id', String(focusTaskId));
+  focusTaskId = 0;
   const filtered = Boolean(q || from || to);
   const res = await api.get('followups.php?' + params.toString());
   if (!res.success) {
@@ -84,7 +88,10 @@ function appointmentBadge(status) {
 async function renderScheduledFollowUps() {
   const tbody = document.getElementById('admin-followup-appointments-tbody');
   if (!tbody) return;
-  const res = await api.get('appointments/mine.php?' + new URLSearchParams({ followups: '1', ...checkupsPager.params() }).toString());
+  const query = new URLSearchParams({ followups: '1', ...checkupsPager.params() });
+  if (focusVisitId) query.set('focus_id', String(focusVisitId));
+  focusVisitId = 0;
+  const res = await api.get('appointments/mine.php?' + query.toString());
   if (!res.success) {
     tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">Scheduled checkups could not be loaded.</td></tr>';
     checkupsPager.update(null);
@@ -108,6 +115,27 @@ async function renderScheduledFollowUps() {
     '<td>' + appointmentBadge(appointment.status) + '</td>' +
     '<td>' + deliveryLabel(appointment.followup_email_status) + '</td>' +
     '</tr>').join('');
+}
+
+/** Load the page holding a follow-up task or checkup (notification click). */
+export async function focusFollowUp(kind, id) {
+  if (kind === 'followup') {
+    // Show every status and clear the filters so the task is always listed.
+    statusFilter = '';
+    const filter = document.getElementById('admin-followup-filter');
+    if (filter) filter.value = '';
+    ['followup-search', 'followup-date-from', 'followup-date-to'].forEach((fieldId) => {
+      const field = document.getElementById(fieldId);
+      if (field) field.value = '';
+    });
+    tasksPager.reset();
+    focusTaskId = Number(id) || 0;
+    await renderFollowUpTasks();
+  } else {
+    checkupsPager.reset();
+    focusVisitId = Number(id) || 0;
+    await renderScheduledFollowUps();
+  }
 }
 
 export async function renderFollowUps() {

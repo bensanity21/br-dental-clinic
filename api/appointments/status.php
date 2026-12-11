@@ -4,9 +4,7 @@
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
-require_once '../../includes/notifications.php';
-require_once '../../includes/activity.php';
-require_once '../../includes/appointment_email.php';
+require_once '../../includes/appointment_status_observers.php';
 
 requireRole(['patient', 'super-admin', 'secretary']);
 $user = currentUser();
@@ -25,6 +23,16 @@ if ((!is_int($appointmentId) && !(is_string($appointmentId) && ctype_digit($appo
     respondError('Valid appointment ID and status are required.', null, 400);
 }
 $appointmentId = (int)$appointmentId;
+
+// Observer Pattern: this handler only changes the status and announces it.
+// Notifications, the activity log and email react on their own
+// (see includes/appointment_status_observers.php).
+$statusEvents = new AppointmentStatusSubject();
+$statusEvents->attach(new PatientNotificationObserver($pdo), AppointmentStatusSubject::IN_TRANSACTION);
+$statusEvents->attach(new ActivityLogObserver($pdo), AppointmentStatusSubject::IN_TRANSACTION);
+$statusEvents->attach(new StaffNotificationObserver($pdo), AppointmentStatusSubject::AFTER_COMMIT);
+$emailObserver = new EmailNotificationObserver($pdo);
+$statusEvents->attach($emailObserver, AppointmentStatusSubject::AFTER_COMMIT);
 
 $snapshot = $pdo->prepare('SELECT a.status, a.patient_id, a.service_id, a.dentist_id,
         a.appointment_date, a.time_slot
@@ -232,28 +240,19 @@ if ($newStatus === 'Completed') {
         ->execute([$invoiceStatus, $invoiceId]);
 }
 
-// Keep the patient's in-app status update atomic with the appointment status
-// and audit event. Email remains a post-commit, best-effort side effect.
-$statusMessages = [
-    'Approved'    => "Your appointment on {$apt['appointment_date']} at {$apt['time_slot']} has been approved.",
-    'Completed'   => "Your appointment on {$apt['appointment_date']} at {$apt['time_slot']} has been completed. Thank you for visiting.",
-    'Cancelled'   => "Your appointment on {$apt['appointment_date']} at {$apt['time_slot']} has been cancelled.",
-    'Rescheduled' => "Your appointment on {$apt['appointment_date']} at {$apt['time_slot']} has been rescheduled.",
-    'No-show'     => $strikeNumber >= 2
-        ? "You were marked as a no-show for your appointment on {$apt['appointment_date']} at {$apt['time_slot']}. Your account is temporarily suspended after two missed appointments. Contact the clinic to request a review or appeal."
-        : "You were marked as a no-show for your appointment on {$apt['appointment_date']} at {$apt['time_slot']}. This is your first missed-appointment warning. Please contact the clinic if this is incorrect.",
-    'Pending'     => "Your appointment on {$apt['appointment_date']} at {$apt['time_slot']} is pending approval.",
-];
-createLinkedNotification($pdo, (int)$apt['patient_id'], $statusMessages[$newStatus], 'appointment', (int)$appointmentId);
-
-logActivity(
-    $pdo,
-    'appointment.status',
-    'appointments',
-    (int)$appointmentId,
-    "Appointment #$appointmentId status changed from {$from} to {$newStatus}.",
-    ['from' => $from, 'to' => $newStatus]
+// Announce the change. The patient notification and the activity log are
+// saved in this same transaction, so they succeed or fail with the status.
+$statusChange = new AppointmentStatusChange(
+    $appointmentId,
+    $from,
+    $newStatus,
+    $apt,
+    $initial,
+    (int)$user['id'],
+    $strikeNumber,
+    isset($invoiceId) ? (int)$invoiceId : null,
 );
+$statusEvents->notify($statusChange, AppointmentStatusSubject::IN_TRANSACTION);
 
 $pdo->commit();
 } catch (Throwable $e) {
@@ -262,82 +261,8 @@ $pdo->commit();
     respondError('Could not update appointment status.', null, 500);
 }
 
-$when = "{$apt['appointment_date']} at {$apt['time_slot']}";
+// After the change is saved: staff notifications and the patient's email.
+// A failure here is logged and never undoes the saved status change.
+$statusEvents->notify($statusChange, AppointmentStatusSubject::AFTER_COMMIT);
 
-// Notify clinic staff after commit; patient notification was saved atomically.
-try {
-    // Keep the clinic informed. Dentists no longer have login accounts, so
-    // notify other Super Admins; the acting admin already sees a success toast.
-    if ($newStatus === 'No-show' || in_array($newStatus, ['Approved', 'Completed'], true)) {
-        $admins = $pdo->prepare("SELECT id FROM users WHERE role = 'super-admin' AND id <> ?");
-        $admins->execute([(int)$user['id']]);
-        foreach ($admins->fetchAll() as $admin) {
-            createLinkedNotification($pdo, (int)$admin['id'], "Appointment #$appointmentId is now $newStatus ({$apt['patient_name']}, $when).", 'appointment', (int)$appointmentId);
-        }
-        notifySecretaries($pdo, "Appointment #$appointmentId is now $newStatus ({$apt['patient_name']}, $when).", 'appointment', (int)$appointmentId, (int)$user['id']);
-    }
-    // A completed visit opens a new transaction (invoice) for billing.
-    if ($newStatus === 'Completed' && !empty($invoiceId)) {
-        notifySecretaries($pdo, "New transaction for {$apt['patient_name']} ($when) is ready for payment.", 'transaction', (int)$invoiceId, (int)$user['id']);
-    }
-} catch (Throwable $e) {
-    error_log('Appointment status notification failed: ' . $e->getMessage());
-}
-
-// Gmail / SMTP alerts for the patient (post-commit, non-blocking for the API).
-$emailEventMap = [
-    'Approved'    => 'approved',
-    'Cancelled'   => 'cancelled',
-    'No-show'     => 'no_show',
-    'Rescheduled' => 'rescheduled',
-    'Completed'   => 'completed',
-    'Pending'     => 'rescheduled_pending',
-];
-// Delivery runs after the response: expose only whether notification was
-// queued/configured, never claim Gmail delivered it before SMTP completes.
-$emailStatus = 'not-applicable';
-if (isset($emailEventMap[$newStatus])) {
-    $oldDate = (string)($initial['appointment_date'] ?? '');
-    $oldTime = (string)($initial['time_slot'] ?? '');
-    $moved = ($oldDate !== '' && $oldDate !== (string)$apt['appointment_date'])
-        || ($oldTime !== '' && $oldTime !== (string)$apt['time_slot']);
-    $emailContext = [
-        'event' => $emailEventMap[$newStatus],
-        'patient_name' => (string)($apt['patient_name'] ?? ''),
-        'appointment_id' => $appointmentId,
-        'date' => (string)$apt['appointment_date'],
-        'time' => (string)$apt['time_slot'],
-        'service' => (string)($apt['service_name'] ?? ''),
-        'dentist' => (string)($apt['dentist_name'] ?? ''),
-        'visit_type' => (string)($apt['visit_type'] ?? ''),
-        'old_date' => $moved ? $oldDate : '',
-        'old_time' => $moved ? $oldTime : '',
-    ];
-    $followupMail = $pdo->prepare('SELECT id FROM appointment_followup_notifications WHERE appointment_id = ?');
-    $followupMail->execute([$appointmentId]);
-    if ($newStatus === 'Approved') {
-        $emailStatus = empty($apt['patient_email']) ? 'no-address' : (mailerConfigured() ? 'queued' : 'not-configured');
-    }
-    if ($followupMail->fetchColumn()) {
-        if (!empty($apt['patient_email'])) {
-            sendAppointmentEmailsAfterResponse([[
-                'to' => (string)$apt['patient_email'],
-                'context' => $emailContext,
-                'label' => "status:{$newStatus}",
-                'after_result' => static function (string $delivery) use ($pdo, $appointmentId): void {
-                    $stmt = $pdo->prepare('UPDATE appointment_followup_notifications
-                        SET email_status = ?, attempted_at = NOW(), delivered_at = IF(? = \'sent\', NOW(), NULL)
-                        WHERE appointment_id = ?');
-                    $stmt->execute([$delivery, $delivery, $appointmentId]);
-                },
-            ]]);
-        } else {
-            $pdo->prepare("UPDATE appointment_followup_notifications SET email_status = 'skipped', attempted_at = NOW(), delivered_at = NULL WHERE appointment_id = ?")
-                ->execute([$appointmentId]);
-        }
-    } elseif (!empty($apt['patient_email'])) {
-        sendAppointmentEmailsAfterResponse([['to' => (string)$apt['patient_email'], 'context' => $emailContext, 'label' => "status:{$newStatus}"]]);
-    }
-}
-
-respondSuccess("Appointment status updated to $newStatus", ['email_status' => $emailStatus]);
+respondSuccess("Appointment status updated to $newStatus", ['email_status' => $emailObserver->emailStatus()]);

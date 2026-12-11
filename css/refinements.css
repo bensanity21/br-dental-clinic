@@ -155,6 +155,23 @@
 #view-admin-patients .text-link-button:hover { color: #111827; opacity: 0.72; text-decoration: none; }
 #view-admin-patients .text-link-button:focus-visible { outline-color: #6b7280; }
 
+/* All Accounts: patient names open their profile and retain the table's black text. */
+#view-admin-users .all-accounts-patient-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #111827;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+#view-admin-users .all-accounts-patient-link:hover { color: #111827; opacity: 0.72; text-decoration: none; }
+#view-admin-users .all-accounts-patient-link:focus-visible { outline: 2px solid #6b7280; outline-offset: 2px; border-radius: 2px; }
+html[data-theme="dark"] #view-admin-users .all-accounts-patient-link,
+html[data-theme="dark"] #view-admin-users .all-accounts-patient-link:hover { color: var(--text-main); }
+
 /* Dental Record: patient name looks like normal table text (black), still clickable */
 #view-admin-records .text-link-button {
   color: #111827;

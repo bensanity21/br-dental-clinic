@@ -60,7 +60,9 @@ export async function renderAdminUsers() {
   const rowBase = usersPager.offset();
   tbody.innerHTML = users.map((u, index) => '<tr>' +
     '<td class="row-num">' + (rowBase + index + 1) + '</td>' +
-    '<td>' + escapeHtml(u.full_name) + '</td>' +
+    '<td>' + (u.role === 'patient'
+      ? '<button type="button" class="text-link-button all-accounts-patient-link" data-patient-profile="' + Number(u.id) + '">' + escapeHtml(u.full_name) + '</button>'
+      : escapeHtml(u.full_name)) + '</td>' +
     '<td>' + escapeHtml(u.email) + '</td>' +
     '<td>' + escapeHtml(ROLE_LABELS[u.role] || u.role) + '</td>' +
     '<td>' + escapeHtml(u.phone_number || 'Not provided') + '</td>' +

@@ -24,6 +24,10 @@ const paymentMobile = document.getElementById('guest-payment-mobile');
 let loadingSlots = false;
 let submitting = false;
 let requestSequence = 0;
+// Step the user is on, saved with the draft so a refresh reopens it.
+let currentStep = 0;
+// No saving until the saved draft has been read back on page load.
+let draftReady = false;
 
 function readFormDraft() {
   try {
@@ -33,12 +37,17 @@ function readFormDraft() {
 }
 
 function saveFormDraft() {
-  if (!form) return;
+  if (!form || !draftReady) return;
   const draft = {};
   form.querySelectorAll('input[id], select[id], textarea[id]').forEach((field) => {
     if (field.type === 'checkbox') draft[field.id] = field.checked;
     else draft[field.id] = field.value;
   });
+  const hasValues = Object.entries(draft).some(([id, value]) => value === true
+    || (typeof value === 'string' && value !== '' && !(id === 'guest-payment-method' && value === 'Cash') && id !== 'guest-payment-country'));
+  // Nothing entered yet (or the booking was discarded): keep no draft.
+  if (!hasValues && currentStep === 0) { clearGuestBookingDraft(); return; }
+  draft.__step = currentStep;
   try { sessionStorage.setItem(GUEST_BOOKING_DRAFT_KEY, JSON.stringify(draft)); } catch { /* storage may be disabled */ }
 }
 
@@ -142,6 +151,7 @@ async function loadChoices() {
 
   const pending = await readPendingBookingForFlow();
   const draft = readFormDraft();
+  draftReady = true;
   if (draft) {
     setFieldValue(serviceSelect, draft['guest-book-service']);
     setFieldValue(dentistSelect, draft['guest-book-dentist']);
@@ -159,9 +169,16 @@ async function loadChoices() {
     setFieldValue(paymentMobile, pending.payment_mobile_number);
     setFieldValue(document.getElementById('guest-payment-ack'), pending.payment_acknowledged);
   }
+  let timeGone = false;
+  if (draft && dateInput.value && dateInput.value < localDateToday()) {
+    // The saved date has passed since the draft was saved.
+    timeGone = Boolean(draft['guest-book-time']);
+    setFieldValue(dateInput, '');
+  }
   if ((draft || pending) && serviceSelect.value && dentistSelect.value && dateInput.value) {
     await refreshSlots();
     const desiredTime = draft?.['guest-book-time'] || pending?.time_slot || '';
+    if (draft && desiredTime && !Array.from(timeSelect.options).some((option) => option.value === desiredTime)) timeGone = true;
     if (Array.from(timeSelect.options).some((option) => option.value === desiredTime)) {
       timeSelect.value = desiredTime;
       timeSelect.dispatchEvent(new Event('change', { bubbles: true }));
@@ -171,6 +188,15 @@ async function loadChoices() {
         authPanel?.classList.remove('hidden');
       }
     }
+    saveFormDraft();
+  }
+  // Reopen the step the user was on before the refresh. If the saved date or
+  // time is no longer available, go back to Step 2 and say why.
+  if (draft && steps) {
+    const savedStep = Math.max(0, Math.min(3, Number(draft.__step) || 0));
+    const target = timeGone ? Math.min(savedStep, 1) : savedStep;
+    if (target > 0 || timeGone) steps.showStep(target, { focus: false });
+    if (timeGone) setStatus('Your saved date and time are no longer available. Please choose another date or time.', true);
     saveFormDraft();
   }
 
@@ -268,6 +294,7 @@ const steps = createBookingSteps({
   paymentId: 'guest-payment-method',
   summary: document.getElementById('guest-booking-summary'),
   prefill,
+  onStepChange: (step) => { currentStep = step; saveFormDraft(); },
   onClose: () => {
     const cameFromSite = document.referrer && new URL(document.referrer).origin === window.location.origin
       && !/\/book(\.html)?(\?|$)/.test(new URL(document.referrer).pathname);

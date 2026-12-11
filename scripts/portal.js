@@ -11,7 +11,7 @@ import { setLanguage, t } from './i18n.js?v=6';
 import { escapeHtml } from './escape.js';
 import { renderReport, initReports } from './modules/reports.js?v=3';
 import { renderActivityLog, initActivityLog } from './modules/activity.js?v=3';
-import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=12';
+import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=13';
 import { renderAdminRecords, initRecords, focusAdminRecord } from './modules/records.js?v=17';
 import { focusRow, focusKey } from './focus-record.js?v=3';
 import { renderAdminDentists, initAvailability } from './modules/availability.js?v=4';
@@ -25,7 +25,7 @@ import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?
 import { createAppointments } from './modules/appointments.js?v=17';
 import { createBooking } from './modules/booking.js?v=12';
 import { createBookingSteps } from './booking-steps.js?v=5';
-import { patientBookingFormDraftKey, clearPatientBookingFormDraftForUser } from './booking-intent.js?v=6';
+import { patientBookingFormDraftKey, clearPatientBookingFormDraftForUser, clearGuestBookingDraft } from './booking-intent.js?v=6';
 import { createServices } from './modules/services.js?v=12';
 import { createDentists } from './modules/dentists.js?v=4';
 import { createDashboard } from './modules/dashboard.js?v=8';
@@ -81,6 +81,14 @@ async function restorePatientBookingDraft() {
   const form = document.getElementById('booking-form');
   if (!form) return;
   patientBookingDraftStep = Math.max(0, Math.min(3, Number(draft.step) || 0));
+  // A saved date that has already passed can no longer be booked.
+  const today = new Date();
+  const todayKey = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
+  let timeGone = false;
+  if (draft.fields['book-date'] && String(draft.fields['book-date']) < todayKey) {
+    timeGone = Boolean(draft.fields['book-time']);
+    draft.fields['book-date'] = '';
+  }
   Object.entries(draft.fields).forEach(([id, value]) => {
     const field = document.getElementById(id);
     if (!field || value === undefined || value === null) return;
@@ -90,13 +98,18 @@ async function restorePatientBookingDraft() {
   });
   await bookingApi.refreshBookingSlots();
   const time = document.getElementById('book-time');
-  const requestedTime = draft.fields['book-time'];
+  const requestedTime = timeGone ? '' : draft.fields['book-time'];
   if (time && requestedTime && [...time.options].some((option) => option.value === String(requestedTime) && !option.disabled)) {
     time.value = String(requestedTime);
     time.dispatchEvent(new Event('change', { bubbles: true }));
+  } else if (requestedTime) {
+    timeGone = true;
   }
+  // Saved date or time taken or passed: back to Step 2, keeping everything else.
+  if (timeGone) patientBookingDraftStep = Math.min(patientBookingDraftStep, 1);
   bookingSteps?.refresh();
   bookingSteps?.showStep(patientBookingDraftStep, { focus: false });
+  if (timeGone) showToast('Your saved date and time are no longer available. Please choose another date or time.', 'error');
   bookingApi.updateBookingSummary();
 }
 
@@ -1019,6 +1032,9 @@ function bindEvents() {
       const confirmed = await confirmModal({ title: 'Log Out', message: 'Are you sure you want to log out?', danger: true });
       if (!confirmed) return;
       await api.post('auth/logout.php');
+      // Forget any unfinished booking in this tab.
+      clearPatientBookingFormDraftForUser(currentUser?.id);
+      clearGuestBookingDraft();
       window.location.replace(new URL('./login', document.baseURI).href);
     });
   });

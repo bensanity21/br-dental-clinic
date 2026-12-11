@@ -82,7 +82,13 @@ $stmt = $pdo->prepare("SELECT t.id, t.appointment_id, t.dental_record_id, t.pati
     LEFT JOIN appointments a ON a.id = t.appointment_id
     LEFT JOIN services s ON s.id = t.service_id
     $whereSql
-    ORDER BY t.created_at DESC, t.id DESC LIMIT $limit OFFSET $offset");
+    ORDER BY CASE t.status
+        WHEN 'Open' THEN 1
+        WHEN 'Partially paid' THEN 2
+        WHEN 'Paid' THEN 3
+        WHEN 'Cancelled' THEN 4
+        ELSE 5
+    END ASC, t.created_at DESC, t.id DESC LIMIT $limit OFFSET $offset");
 $stmt->execute($params);
 $rows = $stmt->fetchAll();
 foreach ($rows as &$row) {

@@ -32,7 +32,7 @@ function reportExportContext(PDO $pdo): array
         respondError('Enter the date range as YYYY-MM-DD.', null, 400);
     }
     if ($from > $to) respondError('The start date must be on or before the end date.', null, 400);
-    if (!array_key_exists($type, REPORT_TYPES)) respondError('Invalid report type.', null, 400);
+    if (!reportRegistry()->has($type)) respondError('Invalid report type.', null, 400);
 
     try {
         $report = buildReport($pdo, $type, $from, $to);

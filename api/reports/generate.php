@@ -23,7 +23,7 @@ if ($from > $to) {
     respondError('The start date must be on or before the end date.', null, 400);
 }
 
-if (!array_key_exists($type, REPORT_TYPES)) {
+if (!reportRegistry()->has($type)) {
     respondError('Invalid report type.', null, 400);
 }
 

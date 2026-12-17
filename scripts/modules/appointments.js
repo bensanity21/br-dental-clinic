@@ -36,6 +36,66 @@ export function createAppointments({ el, getRole, getPatientId, refreshNotificat
   });
   let patientAppointmentsRefreshInFlight = false;
 
+  // Coming back from PayMongo: /patient?view=appointments&online_payment=ID.
+  // Read it now, before the portal tidies the address bar.
+  let onlinePaymentReturn = (() => {
+    const query = new URLSearchParams(location.search);
+    const id = Number(query.get('online_payment'));
+    return Number.isInteger(id) && id > 0 ? { id, cancelled: query.get('cancelled') === '1' } : null;
+  })();
+  const peso = (value) => '₱' + Number(value).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  async function confirmOnlinePaymentReturn() {
+    if (!onlinePaymentReturn) return;
+    const { id, cancelled } = onlinePaymentReturn;
+    onlinePaymentReturn = null;
+    if (cancelled) { showToast('Online payment was cancelled. You can try again or pay at the clinic.', 'info'); return; }
+    const result = await api.post('payments/online-verify.php', { online_payment_id: id });
+    if (result.success && result.data?.status === 'Paid') showToast('Payment received. Thank you!', 'success');
+    else if (result.success) showToast('The payment was not completed. You can try again or pay at the clinic.', 'info');
+    else showToast(result.message || 'Could not confirm the payment yet. Please refresh in a moment.', 'error');
+  }
+
+  /** The patient's own view of what the visit costs and what is left to pay. */
+  function patientPaymentSummary(appointment) {
+    const parts = [];
+    if (appointment.invoice_status) {
+      const total = Number(appointment.invoice_total) || 0;
+      const paid = Number(appointment.invoice_paid) || 0;
+      const label = { Open: 'Unpaid', 'Partially paid': 'Partially paid', Paid: 'Paid', Cancelled: 'Cancelled' }[appointment.invoice_status] || appointment.invoice_status;
+      parts.push('<strong>' + peso(total) + '</strong><div>' + escapeHtml(label) + (paid > 0 && paid < total ? ' · paid ' + peso(paid) : '') + '</div>');
+      if (total - paid > 0.004 && appointment.invoice_status !== 'Cancelled') parts.push('<div class="text-sub">Balance ' + peso(total - paid) + '</div>');
+    } else if (appointment.payment_method) {
+      const status = appointment.payment_status || 'Pending';
+      const state = status === 'Paid' ? 'Paid' : status === 'Cancelled' ? 'Cancelled' : appointment.can_pay_online ? 'Unpaid' : 'Pay at the clinic';
+      parts.push('<strong>' + peso(appointment.payment_amount) + '</strong><div>' + escapeHtml(state) + '</div>');
+      if (status === 'Paid' && appointment.payment_paid_at) parts.push('<div class="text-sub">Paid ' + escapeHtml(appointment.payment_paid_at) + '</div>');
+    } else {
+      return 'Not recorded';
+    }
+    if (appointment.can_pay_online && Number(appointment.amount_due) > 0) {
+      parts.push('<button type="button" class="btn btn-sm btn-primary pay-online-btn" data-pay-online="' + Number(appointment.id) + '">Pay ' + peso(appointment.amount_due) + ' online</button>');
+    }
+    return parts.join('');
+  }
+
+  document.addEventListener('click', async (event) => {
+    const button = event.target.closest?.('[data-pay-online]');
+    if (!button) return;
+    const ok = await confirmModal({
+      title: 'Pay online',
+      message: 'You will go to PayMongo\'s secure page to pay by GCash, Maya or card. Continue?',
+      confirmLabel: 'Continue to payment',
+    });
+    if (!ok) return;
+    const restore = setButtonLoading(button, 'Opening…');
+    const result = await api.post('payments/online-start.php', { appointment_id: Number(button.dataset.payOnline) });
+    if (result.success && result.data?.checkout_url) { window.location.assign(result.data.checkout_url); return; }
+    restore();
+    showToast(result.message || 'Could not start the online payment.', 'error');
+    if (result.data?.online_payment_id) { onlinePaymentReturn = { id: result.data.online_payment_id, cancelled: false }; renderPatientAppointments(); }
+  });
+
   function paymentSummary(appointment, allowUpdate = false) {
     if (!appointment.payment_method) return 'Not recorded';
     const amount = Number(appointment.payment_amount);
@@ -137,6 +197,7 @@ export function createAppointments({ el, getRole, getPatientId, refreshNotificat
   }
 
   async function renderPatientAppointments(seedAppointment = null) {
+    await confirmOnlinePaymentReturn();
     const res = await api.get('appointments/mine.php');
     if (!res.success) { showToast('Failed to load appointments.', 'error'); return; }
     const appts = (res.data || []).slice();
@@ -184,7 +245,7 @@ export function createAppointments({ el, getRole, getPatientId, refreshNotificat
           '<td>' + escapeHtml(a.service_name || '') + (a.visit_type ? '<div class="text-sub">' + escapeHtml(a.visit_type) + '</div>' : '') + '</td>' +
           '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
           '<td>' + statusBadge(a.status || 'Pending') + '</td>' +
-          '<td>' + paymentSummary(a) + '</td>' +
+          '<td>' + patientPaymentSummary(a) + '</td>' +
           '<td>' + (a.status === 'Pending' || a.status === 'Approved'
             ? '<div class="action-links"><button type="button" class="action-link action-link--gray" data-patient-appointment-action="reschedule" data-appointment-id="' + Number(a.id) + '" data-appointment-date="' + escapeHtml(a.appointment_date) + '">Reschedule</button>' +
               '<button type="button" class="action-link action-link--red" data-patient-appointment-action="cancel" data-appointment-id="' + Number(a.id) + '">Cancel</button></div>'

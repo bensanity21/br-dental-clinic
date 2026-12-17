@@ -22,7 +22,7 @@ import {
 import { createNotifications } from './modules/notifications.js?v=3';
 import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=2';
 import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=3';
-import { createAppointments } from './modules/appointments.js?v=17';
+import { createAppointments } from './modules/appointments.js?v=18';
 import { createBooking } from './modules/booking.js?v=12';
 import { createBookingSteps } from './booking-steps.js?v=5';
 import { patientBookingFormDraftKey, clearPatientBookingFormDraftForUser, clearGuestBookingDraft } from './booking-intent.js?v=6';

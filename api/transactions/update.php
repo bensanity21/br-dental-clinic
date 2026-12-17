@@ -5,6 +5,7 @@ require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 require_once '../../includes/encrypt.php';
 require_once '../../includes/activity.php';
+require_once '../../includes/online_payment.php';
 
 requireRole(['super-admin', 'secretary']);
 $user = currentUser();
@@ -62,6 +63,7 @@ try {
         $total = round($subtotal - $discount, 2);
         $status = $paid <= 0 ? 'Open' : ($paid + 0.0001 >= $total ? 'Paid' : 'Partially paid');
         $pdo->prepare('UPDATE clinic_transactions SET status = ?, updated_by = ? WHERE id = ?')->execute([$status, (int)$user['id'], $transactionId]);
+        syncBookingPaymentWithInvoice($pdo, (int)$transaction['appointment_id'], (int)$user['id']);
         logActivity($pdo, 'transaction.update', 'clinic_transactions', (int)$transactionId, 'Transaction charges updated.', [
             'addon_count' => count($addons), 'discount_amount' => $discount, 'discount_reason' => $discount > 0 ? $reason : null,
         ]);
@@ -101,6 +103,9 @@ try {
     $newPaid = round($paid + $amount, 2);
     $status = $newPaid + 0.0001 >= $total ? 'Paid' : 'Partially paid';
     $pdo->prepare('UPDATE clinic_transactions SET status = ?, updated_by = ? WHERE id = ?')->execute([$status, (int)$user['id'], $transactionId]);
+    // A fully paid invoice also marks the appointment's payment Paid, so the
+    // patient sees it as paid and staff can print the receipt.
+    syncBookingPaymentWithInvoice($pdo, (int)$transaction['appointment_id'], (int)$user['id']);
     logActivity($pdo, 'transaction.payment', 'clinic_transactions', (int)$transactionId, 'Payment recorded.', ['amount' => $amount, 'method' => $method]);
     $pdo->commit();
     respondSuccess('Payment recorded.', ['id' => (int)$transactionId, 'status' => $status, 'amount_paid' => $newPaid, 'balance_due' => max(0, round($total - $newPaid, 2))]);

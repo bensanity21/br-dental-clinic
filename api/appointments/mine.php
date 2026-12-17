@@ -7,6 +7,7 @@ require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 require_once '../../includes/encrypt.php';
+require_once '../../includes/online_payment.php';
 
 requireLogin();
 requireRole(['patient', 'super-admin', 'secretary']);
@@ -103,6 +104,18 @@ $appointments = $stmt->fetchAll();
 foreach ($appointments as &$appointment) {
     if ($appointment['notes'] !== null) {
         $appointment['notes'] = decryptData((string)$appointment['notes']);
+    }
+    if ($user['role'] === 'patient') {
+        // The visit's bill as the clinic sees it, so patients see real balances.
+        $invoice = $pdo->prepare('SELECT id, base_amount, discount_amount, status FROM clinic_transactions WHERE appointment_id = ?');
+        $invoice->execute([(int)$appointment['id']]);
+        $tx = $invoice->fetch();
+        $appointment['invoice_status'] = $tx ? $tx['status'] : null;
+        $appointment['invoice_total'] = $tx ? invoiceTotal($pdo, (int)$tx['id'], (float)$tx['base_amount'], (float)$tx['discount_amount']) : null;
+        $appointment['invoice_paid'] = $tx ? invoicePaid($pdo, (int)$tx['id']) : null;
+        $due = onlinePaymentDue($pdo, (int)$appointment['id'], (int)$user['id']);
+        $appointment['amount_due'] = $due['amount'] ?? null;
+        $appointment['can_pay_online'] = $due !== null && paymentGateway() !== null;
     }
 }
 unset($appointment);

@@ -33,7 +33,7 @@ import { renderFollowUps, initFollowUps, focusFollowUp } from './modules/followu
 import { renderTransactions, initTransactions, focusTransaction } from './modules/transactions.js?v=8';
 import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=6';
 import { applyAppearance } from './appearance.js?v=1';
-import { createPatientHome } from './modules/patient-home.js?v=5';
+import { createPatientHome } from './modules/patient-home.js?v=6';
 
 let currentUser = null;
 let role = '';
@@ -482,6 +482,13 @@ ${navItem('admin-activity', 'Activity Log', ICONS.activity)}
 
   // ---------- Patient: website-style top navigation (no sidebar) ----------
   if (!isStaffShell) {
+    // Soft shadow under the sticky top bar once the page has scrolled.
+    if (!window.__brTopbarScrollWatch) {
+      window.__brTopbarScrollWatch = true;
+      const markScrolled = () => document.getElementById('top-navbar')?.classList.toggle('is-scrolled', window.scrollY > 4);
+      window.addEventListener('scroll', markScrolled, { passive: true });
+      requestAnimationFrame(markScrolled);
+    }
     sidebarSlot.innerHTML = '';
     document.getElementById('app-shell')?.classList.add('app-shell--patient');
     const topLink = (view, label, { active = false, extra = '' } = {}) =>

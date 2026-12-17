@@ -32,14 +32,20 @@ function paintServices() {
   const visible = activeServices.slice((servicePage - 1) * PAGE_SIZE, servicePage * PAGE_SIZE);
   list.innerHTML = visible.map((service) => {
     const name = esc(service.service_name);
-    return '<article class="site-card site-service-card">' +
-      '<img src="' + esc(service.image_url || service.image_path || serviceImage(service.service_name)) + '" alt="" loading="lazy">' +
+    const id = Number(service.id);
+    // Same card as the landing page; Book opens the form with this treatment chosen.
+    const bookHref = Number.isInteger(id) && id > 0 ? 'book?service=' + id : 'book';
+    return '<article class="site-card site-service-card home-service-card">' +
+      '<div class="home-service-media">' +
+        '<img src="' + esc(service.image_url || service.image_path || serviceImage(service.service_name)) + '" alt="" loading="lazy">' +
+        (service.duration_minutes ? '<span class="home-service-time">' + esc(duration(service.duration_minutes)) + '</span>' : '') +
+      '</div>' +
       '<div class="site-service-body">' +
         '<h3>' + name + '</h3>' +
         '<p>' + esc(service.description || 'Ask the clinic for more information about this treatment.') + '</p>' +
-        '<div class="site-service-meta">' +
+        '<div class="site-service-meta home-service-foot">' +
           '<span class="site-service-price">' + peso(service.price) + '</span>' +
-          (service.duration_minutes ? '<span class="site-service-duration">' + esc(duration(service.duration_minutes)) + '</span>' : '') +
+          '<a class="home-service-book" href="' + bookHref + '" aria-label="Book ' + name + '">Book<span aria-hidden="true"> &rarr;</span></a>' +
         '</div>' +
       '</div>' +
       '</article>';

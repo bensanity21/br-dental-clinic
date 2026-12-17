@@ -95,14 +95,18 @@ export function createPatientHome({ getUser, getCatalog, loadServices, onBookSer
       ? '₱' + price.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
       : 'Ask the clinic';
     const minutes = Number(service.duration_minutes);
-    const duration = Number.isFinite(minutes) && minutes > 0 ? '<span>' + minutes + ' min</span>' : '';
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    const durationText = hours ? hours + ' hr' + (rest ? ' ' + rest + ' min' : '') : minutes + ' min';
+    // Duration sits on the photo, as on the public site's service cards.
+    const duration = Number.isFinite(minutes) && minutes > 0 ? '<span class="ph-service__time">' + durationText + '</span>' : '';
     return '<article class="ph-service">' +
-      serviceMediaHtml(service) +
+      '<div class="ph-service__media">' + serviceMediaHtml(service) + duration + '</div>' +
       '<div class="ph-service__body">' +
       '<h3>' + escapeHtml(service.service_name || 'Service') + '</h3>' +
       '<p>' + escapeHtml(service.description || '') + '</p>' +
-      '<div class="ph-service__foot"><span class="ph-service__price"><strong>' + priceText + '</strong>' + duration + '</span>' +
-      '<button type="button" class="btn btn-soft btn-sm" data-ph-book-service="' + Number(service.id) + '" aria-label="Book ' + escapeHtml(service.service_name || 'this service') + '">Book</button></div>' +
+      '<div class="ph-service__foot"><span class="ph-service__price"><strong>' + priceText + '</strong></span>' +
+      '<button type="button" class="btn btn-soft btn-sm ph-service__book" data-ph-book-service="' + Number(service.id) + '" aria-label="Book ' + escapeHtml(service.service_name || 'this service') + '">Book<span aria-hidden="true"> &rarr;</span></button></div>' +
     '</div></article>';
   }
 

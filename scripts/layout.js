@@ -19,8 +19,9 @@ const FOOTER_ITEMS = [
 ];
 
 function currentPage() {
-  const path = window.location.pathname.replace(/\/+$/, '').split('/').pop() || '';
-  return path ? './' + path : './';
+  let path = window.location.pathname.replace(/\/+$/, '').split('/').pop() || '';
+  path = path.replace(/\.html$/, '');
+  return path && path !== 'index' ? './' + path : './';
 }
 
 function navLinksHtml() {
@@ -77,5 +78,15 @@ export function mountSiteChrome() {
   }
 }
 
+/** Give the sticky header a soft shadow once the page has scrolled. */
+function watchHeaderScroll() {
+  const header = document.getElementById('site-header');
+  if (!header) return;
+  const update = () => header.classList.toggle('is-scrolled', window.scrollY > 4);
+  update();
+  window.addEventListener('scroll', update, { passive: true });
+}
+
 // Auto-mount when imported (modules run after the body slots exist).
 mountSiteChrome();
+watchHeaderScroll();

@@ -192,7 +192,7 @@ function sendAppointmentEmail(string $toEmail, array $ctx): string
         error_log('Appointment email template failed: ' . $e->getMessage());
         return 'failed';
     }
-    return sendMail($toEmail, $tpl['subject'], $tpl['text'], $tpl['html']);
+    return emailService()->send($toEmail, $tpl['subject'], $tpl['text'], $tpl['html']);
 }
 
 /**

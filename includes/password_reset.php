@@ -264,7 +264,7 @@ function sendResetLink(string $email, string $link): bool
         . "<p style=\"color:#6B7280;font-size:14px\">$safeClinic</p>"
         . "</body></html>";
 
-    $result = sendMail($email, $subject, $text, $html);
+    $result = emailService()->send($email, $subject, $text, $html);
 
     if ($result === 'sent') {
         return true;

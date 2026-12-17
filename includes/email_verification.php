@@ -76,7 +76,7 @@ function sendEmailVerification(string $email, string $rawToken, ?string $fullNam
 {
     $link = emailVerificationLink($rawToken);
     $tpl = brVerificationEmail(emailFirstName($fullName), $link);
-    return sendMail($email, $tpl['subject'], $tpl['text'], $tpl['html']);
+    return emailService()->send($email, $tpl['subject'], $tpl['text'], $tpl['html']);
 }
 
 /** Send the optional post-verification welcome email. */
@@ -84,7 +84,7 @@ function sendWelcomeEmail(string $email, ?string $fullName = null): string
 {
     $portal = emailVerificationPortalUrl();
     $tpl = brWelcomeEmail(emailFirstName($fullName), $portal);
-    return sendMail($email, $tpl['subject'], $tpl['text'], $tpl['html']);
+    return emailService()->send($email, $tpl['subject'], $tpl['text'], $tpl['html']);
 }
 
 /** Token state for a private verification URL; never expose the stored hash. */

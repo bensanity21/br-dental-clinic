@@ -786,17 +786,20 @@ html[data-theme="dark"] .notice-warning { background: #332a18; border-color: #84
 .transaction-addon-option.is-retained { border-style: dashed; background: var(--bg-main); }
 .transaction-addon-option.is-retained small { display: block; color: var(--text-muted); font-size: 0.74rem; font-weight: 400; }
 .auth-form--signup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; row-gap: 0; max-width: 700px; }
-.auth-form--signup > .form-group:has(#signup-fullname) { grid-area: 1 / 1; }
-.auth-form--signup > .form-group:has(#signup-email) { grid-area: 1 / 2; }
-.auth-form--signup > .form-group:has(#signup-phone) { grid-area: 2 / 1; }
-.auth-form--signup > .form-group:has(#signup-emergency-person) { grid-area: 2 / 2; }
-.auth-form--signup > .form-group:has(#signup-emergency-phone) { grid-area: 3 / 1; }
-.auth-form--signup > .form-group:has(#signup-dob) { grid-area: 3 / 2; }
-.auth-form--signup > .form-group:has(#signup-address) { grid-area: 4 / 1 / 5 / 3; }
-.auth-form--signup > .form-group:has(#signup-password) { grid-area: 5 / 1; }
-.auth-form--signup > .form-group:has(#signup-confirm-password) { grid-area: 5 / 2; }
-.auth-form--signup > .form-group:has(#signup-privacy-consent) { grid-area: 6 / 1 / 7 / 3; }
-.auth-form--signup > button[type="submit"] { grid-area: 7 / 1 / 8 / 3; }
+/* Two-column placement only where the form has two columns (above 1100px). */
+@media (min-width: 1101px) {
+  .auth-form--signup > .form-group:has(#signup-fullname) { grid-area: 1 / 1; }
+  .auth-form--signup > .form-group:has(#signup-email) { grid-area: 1 / 2; }
+  .auth-form--signup > .form-group:has(#signup-phone) { grid-area: 2 / 1; }
+  .auth-form--signup > .form-group:has(#signup-emergency-person) { grid-area: 2 / 2; }
+  .auth-form--signup > .form-group:has(#signup-emergency-phone) { grid-area: 3 / 1; }
+  .auth-form--signup > .form-group:has(#signup-dob) { grid-area: 3 / 2; }
+  .auth-form--signup > .form-group:has(#signup-address) { grid-area: 4 / 1 / 5 / 3; }
+  .auth-form--signup > .form-group:has(#signup-password) { grid-area: 5 / 1; }
+  .auth-form--signup > .form-group:has(#signup-confirm-password) { grid-area: 5 / 2; }
+  .auth-form--signup > .form-group:has(#signup-privacy-consent) { grid-area: 6 / 1 / 7 / 3; }
+  .auth-form--signup > button[type="submit"] { grid-area: 7 / 1 / 8 / 3; }
+}
 .auth-form--signup > .auth-switch-text { grid-area: 8 / 1 / 9 / 3; }
 .auth-form--signup > button[type="submit"] { align-self: end; margin-top: 0.15rem; }
 .auth-form--signup > .form-group { min-width: 0; margin-bottom: 0.65rem; }
@@ -810,8 +813,11 @@ html[data-theme="dark"] .notice-warning { background: #332a18; border-color: #84
 .auth-form--signup .auth-switch-text { margin-top: 0.75rem; }
 .auth-card:has(.auth-form--signup) { box-sizing: border-box; max-width: 900px; padding: clamp(1.25rem, 2.4vw, 2.5rem); }
 .auth-card:has(.auth-form--signup) .auth-header { margin-bottom: 1.1rem; }
-.auth-wrapper:has(.auth-form--signup) .auth-visual-inner { min-height: min(500px, calc(100vh - 80px)); }
-.auth-wrapper:has(.auth-form--signup) .auth-visual-copy { padding-block: 1.5rem; }
+/* Keep the green panel the same on sign-in and sign-up: on desktop it fills the
+   window and stays put while a long form scrolls beside it. */
+@media (min-width: 769px) {
+  .auth-visual { position: sticky; top: 0; align-self: start; height: 100vh; height: 100dvh; box-sizing: border-box; }
+}
 .transaction-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 0.8rem; margin-bottom: 1rem; }
 .transaction-toolbar label { display: grid; gap: 0.35rem; min-width: min(100%, 15rem); color: var(--text-muted); font-size: 0.8rem; font-weight: 600; }
 .transaction-toolbar label:first-child { flex: 1 1 17rem; }

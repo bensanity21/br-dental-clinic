@@ -19,7 +19,7 @@
   <meta property="og:image" content="https://YOUR-DOMAIN.example/icon-512.png">
   <meta property="og:locale" content="en_PH">
   <meta name="twitter:card" content="summary">
-  <link rel="stylesheet" href="style.css?v=86">
+  <link rel="stylesheet" href="style.css?v=94">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -54,7 +54,8 @@
     <section class="site-hero home-hero" aria-labelledby="home-hero-title">
       <div class="home-hero-inner">
         <div class="home-hero-copy">
-          <h1 id="home-hero-title">Dasmari&ntilde;as, Cavite &ndash; Gentle Dental Care for the Whole Family</h1>
+          <p class="home-hero-badge"><span class="home-hero-badge-dot" aria-hidden="true"></span>Dasmari&ntilde;as, Cavite &middot; Online booking open</p>
+          <h1 id="home-hero-title">Gentle dental care for the <span class="home-hero-accent">whole family</span></h1>
           <p class="site-hero-lead">
             <span data-clinic="name">BR Dental Clinic</span> offers cleaning, fillings,
             extractions, dentures, crowns and orthodontic treatment in
@@ -66,8 +67,13 @@
               <svg class="btn-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"></rect><path d="M8 2.5v4M16 2.5v4M3 10h18"></path></svg>
               Book an Appointment
             </a>
-            <a class="btn btn-outline btn-lg" href="services">View Services</a>
+            <a class="btn btn-outline btn-lg" href="services">See Services &amp; Prices</a>
           </div>
+          <ul class="home-hero-points">
+            <li>Prices shown upfront</li>
+            <li>Choose your dentist and time</li>
+            <li>Open <span data-clinic="hours-days">Monday to Saturday</span></li>
+          </ul>
           <p class="site-hero-note">
             Already a patient? <a href="login">Sign in to your account</a>
           </p>
@@ -99,8 +105,9 @@
     <section class="home-band home-band--services" aria-labelledby="services-title">
       <div class="home-container">
         <div class="home-section-head">
+          <p class="site-eyebrow">Treatments</p>
           <h2 id="services-title">Our treatments</h2>
-          <p>Nine treatments available at the clinic, with prices shown upfront.</p>
+          <p>Treatments available at the clinic, with prices shown upfront. Pick one to book it directly.</p>
         </div>
         <div class="home-services-grid" id="home-services">
           <p class="text-sub">Loading services&hellip;</p>
@@ -111,10 +118,45 @@
       </div>
     </section>
 
+    <!-- HOW BOOKING WORKS -->
+    <section class="home-band home-band--tint" aria-labelledby="steps-title">
+      <div class="home-container">
+        <div class="home-section-head">
+          <p class="site-eyebrow">How it works</p>
+          <h2 id="steps-title">Book your visit in three steps</h2>
+          <p>No phone call needed. Pick what you need and when you can come.</p>
+        </div>
+        <ol class="home-steps">
+          <li class="home-step">
+            <span class="home-step-num" aria-hidden="true">1</span>
+            <h3>Choose a treatment</h3>
+            <p>Browse the clinic's treatments and prices, then pick the one you need.</p>
+          </li>
+          <li class="home-step">
+            <span class="home-step-num" aria-hidden="true">2</span>
+            <h3>Pick a dentist and time</h3>
+            <p>See the open time slots and choose the dentist and time that suit you.</p>
+          </li>
+          <li class="home-step">
+            <span class="home-step-num" aria-hidden="true">3</span>
+            <h3>Get your confirmation</h3>
+            <p>The clinic reviews your request, and you get an email update once it is approved.</p>
+          </li>
+        </ol>
+        <p class="home-section-more">
+          <a class="btn btn-primary btn-book btn-lg" href="book" data-booking-link>
+            <svg class="btn-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"></rect><path d="M8 2.5v4M16 2.5v4M3 10h18"></path></svg>
+            Start Booking
+          </a>
+        </p>
+      </div>
+    </section>
+
     <!-- VISIT THE CLINIC -->
     <section class="home-band" aria-labelledby="visit-title">
       <div class="home-container">
         <div class="home-section-head">
+          <p class="site-eyebrow">Visit us</p>
           <h2 id="visit-title">Visit the clinic</h2>
           <p>Walk-ins are welcome, but booking ahead saves you a wait.</p>
         </div>
@@ -144,6 +186,10 @@
                 </span>
               </li>
             </ul>
+            <div class="home-visit-actions">
+              <a class="btn btn-primary btn-book" href="book" data-booking-link>Book an Appointment</a>
+              <a class="btn btn-outline" data-clinic="map-link" href="https://www.google.com/maps?q=73+Nyugan+Road,+Paliparan+1,+Dasmarinas+City,+Cavite" target="_blank" rel="noopener">Get Directions</a>
+            </div>
           </article>
           <div class="site-map home-visit-map">
             <iframe
@@ -161,20 +207,29 @@
     <!-- READY TO BOOK -->
     <section class="cta-band" aria-labelledby="cta-title">
       <div class="home-container cta-band-inner">
-        <div>
+        <div class="cta-band-copy">
           <h2 id="cta-title">Ready to book your visit?</h2>
-          <p>Create a free patient account and pick a time that works for you.</p>
+          <p>Pick a treatment, a dentist and a time that suits you. Booking online takes just a few steps.</p>
+          <ul class="cta-band-points">
+            <li>Free patient account</li>
+            <li>Choose your dentist and time</li>
+            <li>Email updates on your visit</li>
+          </ul>
         </div>
-        <a class="btn btn-book btn-book--light btn-lg" href="book" data-booking-link>
-          <svg class="btn-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"></rect><path d="M8 2.5v4M16 2.5v4M3 10h18"></path></svg>
-          Book Now
-        </a>
+        <div class="cta-band-actions">
+          <a class="btn btn-book btn-book--light btn-lg" href="book" data-booking-link>
+            <svg class="btn-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"></rect><path d="M8 2.5v4M16 2.5v4M3 10h18"></path></svg>
+            Book an Appointment
+          </a>
+          <a class="btn btn-ghost-light btn-lg" href="dentists">Meet the Dentists</a>
+          <p class="cta-band-call">Prefer to call? <a data-clinic="phone-link" href="tel:09066636112">09066636112</a></p>
+        </div>
       </div>
     </section>
   </main>
   <footer class="site-footer" id="site-footer-slot"></footer>
 
-  <script type="module" src="scripts/layout.js?v=3"></script>
-  <script type="module" src="scripts/site-home.js?v=5"></script>
+  <script type="module" src="scripts/layout.js?v=4"></script>
+  <script type="module" src="scripts/site-home.js?v=6"></script>
 </body>
 </html>

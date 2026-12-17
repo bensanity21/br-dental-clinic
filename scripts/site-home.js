@@ -25,14 +25,20 @@ async function renderPreview() {
 
   grid.innerHTML = services.slice(0, PREVIEW_COUNT).map((service) => {
     const name = esc(service.service_name);
+    const id = Number(service.id);
+    // The booking form reads ?service= and starts with this treatment chosen.
+    const bookHref = Number.isInteger(id) && id > 0 ? 'book?service=' + id : 'book';
     return '<article class="site-card site-service-card home-service-card">' +
-      '<img src="' + esc(service.image_url || service.image_path || serviceImage(service.service_name)) + '" alt="" loading="lazy">' +
+      '<div class="home-service-media">' +
+        '<img src="' + esc(service.image_url || service.image_path || serviceImage(service.service_name)) + '" alt="" loading="lazy">' +
+        (service.duration_minutes ? '<span class="home-service-time">' + esc(duration(service.duration_minutes)) + '</span>' : '') +
+      '</div>' +
       '<div class="site-service-body">' +
         '<h3>' + name + '</h3>' +
         '<p>' + esc(service.description || '') + '</p>' +
-        '<div class="site-service-meta">' +
+        '<div class="site-service-meta home-service-foot">' +
           '<span class="site-service-price">' + peso(service.price) + '</span>' +
-          (service.duration_minutes ? '<span class="site-service-duration">' + esc(duration(service.duration_minutes)) + '</span>' : '') +
+          '<a class="home-service-book" href="' + bookHref + '" aria-label="Book ' + name + '">Book<span aria-hidden="true"> &rarr;</span></a>' +
         '</div>' +
       '</div>' +
       '</article>';

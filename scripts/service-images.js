@@ -3,8 +3,8 @@ export function serviceImage(name) {
   const n = String(name || '').toLowerCase();
   // Order matters: partial/complete before generic "denture"; impacted molar before "extract".
   if (n.includes('partial') && n.includes('denture')) return 'assets/services/partial-dentures.jpg';
-  if (n.includes('complete') && n.includes('denture')) return 'assets/services/complete-dentures.jpg';
-  if (n.includes('denture')) return 'assets/services/complete-dentures.jpg';
+  if (n.includes('complete') && n.includes('denture')) return 'assets/services/complete-dentures-optimized.jpg';
+  if (n.includes('denture')) return 'assets/services/complete-dentures-optimized.jpg';
   if (n.includes('impacted') || n.includes('molar')) return 'assets/services/removal-of-impacted-molar.webp';
   if (n.includes('extract')) return 'assets/services/tooth-extraction.jpg';
   if (n.includes('clean') || n.includes('prophy')) return 'assets/services/dental-cleaning.jpg';

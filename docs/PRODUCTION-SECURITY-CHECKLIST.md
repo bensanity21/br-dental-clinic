@@ -73,6 +73,7 @@ DB_NAME=clinic
 DB_USER=br_dental_app
 DB_PASSWORD=<generated database password>
 BR_DENTAL_ENCRYPTION_KEY=<64 hexadecimal characters>
+BR_DENTAL_PRIVATE_STORAGE_PATH=<absolute path outside the public document root>
 SMTP_HOST=<provider SMTP host>
 SMTP_PORT=587
 SMTP_SECURE=starttls
@@ -103,6 +104,14 @@ Configure all required variables before setting `APP_ENV=production`; the app
 refuses startup if the database credentials, canonical HTTPS URL, or encryption
 key are missing. Restart PHP/Apache after changing service-level variables.
 
+Clinical and service images use the configured private storage directory in
+production. Create it outside the public document root, grant read/write access
+only to the web-service account, and place it on encrypted storage. For an
+existing installation, copy the contents of both private-storage/clinical-images
+and private-storage/service-images to the matching subdirectories under the new
+path, preserving each 64-character file name. Keep the source copy until file
+counts and image access have been checked after deployment.
+
 ## 4. Require HTTPS
 
 Install and verify the TLS certificate first. On Apache, configure the port 80
@@ -127,6 +136,7 @@ is stable and valid.
 - [ ] Application connects as the dedicated database user, never `root`.
 - [ ] `SHOW GRANTS` shows only the four required privileges on `clinic`.
 - [ ] Production variables are set in the host's secret manager; no secret is in Git.
+- [ ] BR_DENTAL_PRIVATE_STORAGE_PATH points outside the web root; folder ACLs and encrypted storage are verified.
 - [ ] `APP_BASE_URL` is the canonical HTTPS URL and has no query or fragment.
 - [ ] HTTP redirects to HTTPS; session cookies have `Secure`, `HttpOnly`, and `SameSite=Lax`.
 - [ ] SMTP test succeeds and a reset message arrives at a real inbox.

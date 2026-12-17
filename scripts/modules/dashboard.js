@@ -2,6 +2,7 @@
 import { api, showToast, openModal, confirmModal, escapeHtml } from '../portal-context.js?v=7';
 import { createPager } from '../pagination.js?v=1';
 import { statusBadge } from '../status-badge.js?v=1';
+import { formatClinicDate, formatClinicDateTime } from '../date-format.js?v=1';
 
 /**
  * @param {{
@@ -84,8 +85,8 @@ export function createDashboard({ el, getRole }) {
     const latest = profile.latest_record;
     const summary = [
       ['Completed appointments', Number(profile.completed_appointments) || 0],
-      ['Next appointment', next ? [next.appointment_date, next.time_slot, next.service_name, next.status].filter(Boolean).join(' · ') : 'No upcoming appointment'],
-      ['Most recent treatment', latest ? [latest.record_date, latest.treatment_procedure].filter(Boolean).join(' · ') : 'No dental record yet'],
+      ['Next appointment', next ? [formatClinicDateTime(next.appointment_date, next.time_slot), next.service_name, next.status].filter(Boolean).join(' · ') : 'No upcoming appointment'],
+      ['Most recent treatment', latest ? [formatClinicDate(latest.record_date), latest.treatment_procedure].filter(Boolean).join(' · ') : 'No dental record yet'],
       ['Active no-show strikes', Number(profile.active_no_show_strikes) || 0],
       ['Account access', profile.suspended_at ? 'Suspended pending clinic review' : 'Active'],
       ...(profile.suspension_reason ? [['Suspension reason', profile.suspension_reason]] : []),

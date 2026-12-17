@@ -65,7 +65,7 @@ export function createDentists({ el, updateBookingSummary }) {
         list.innerHTML = '<p class="text-sub">Dentist information is unavailable right now. Please call the clinic.</p>';
         return;
       }
-      const weekdayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+      const weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
       list.innerHTML = dentists.map((dentist) => {
         const name = escapeHtml(dentist.full_name || '');
         const initialsText = (dentist.full_name || 'DR')
@@ -79,7 +79,12 @@ export function createDentists({ el, updateBookingSummary }) {
         const workingDays = Array.isArray(dentist.working_weekdays)
           ? dentist.working_weekdays.map((day) => weekdayNames[Number(day) - 1]).filter(Boolean)
           : [];
-        const schedule = unavailable ? 'Currently unavailable' : (workingDays.length ? workingDays.join(', ') : 'Clinic operating days');
+        const consecutiveDays = workingDays.length > 1 && workingDays.every((day, index) =>
+          weekdayNames.indexOf(day) === weekdayNames.indexOf(workingDays[0]) + index
+        );
+        const schedule = unavailable ? 'Currently unavailable' : (workingDays.length
+          ? (consecutiveDays ? workingDays[0] + ' – ' + workingDays[workingDays.length - 1] : workingDays.join(', '))
+          : 'Clinic operating days');
         return '<article class="card dentist-card">' +
           '<div class="dentist-avatar" aria-hidden="true">' + escapeHtml(initialsText) + '</div>' +
           '<div class="dentist-info dentist-card__content">' +
@@ -90,7 +95,7 @@ export function createDentists({ el, updateBookingSummary }) {
             '<p class="dentist-card__detail"><strong>Available days</strong><span>' + escapeHtml(schedule) + '</span></p>' +
             (unavailable
               ? '<button type="button" class="btn btn-outline btn-sm dentist-card__action" disabled aria-disabled="true">Currently Unavailable</button>'
-              : '<a class="btn btn-outline btn-sm dentist-card__action" href="?view=book" data-portal-route="patient-book" data-book-dentist-id="' + Number(dentist.id) + '">Book Appointment</a>') +
+              : '<a class="btn btn-primary btn-sm dentist-card__action" href="?view=book" data-portal-route="patient-book" data-book-dentist-id="' + Number(dentist.id) + '">Book Appointment</a>') +
           '</div>' +
           '</article>';
       }).join('');

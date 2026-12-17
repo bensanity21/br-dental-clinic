@@ -6,7 +6,10 @@
 // loads: appointments/mine.php and the active service catalog.
 import { api } from '../api.js?v=15';
 import { escapeHtml } from '../escape.js';
-import { serviceMediaHtml, bindServiceMediaFallback } from '../service-media.js?v=3';
+import { bindServiceMediaFallback } from '../service-media.js?v=3';
+import { renderPatientServiceCard } from '../service-card.js?v=1';
+import { isPatientVisibleService } from '../service-visibility.js';
+import { formatClinicDate } from '../date-format.js?v=1';
 
 const ACTIVE_STATUSES = ['Pending', 'Approved'];
 const HOME_SERVICE_COUNT = 6;
@@ -29,13 +32,13 @@ function slotMinutes(slot) {
 }
 
 function friendlyDate(isoDate) {
-  const date = new Date(String(isoDate) + 'T00:00:00');
+  const raw = String(isoDate || '').slice(0, 10);
+  const date = new Date(raw + 'T00:00:00Z');
   if (Number.isNaN(date.getTime())) return { weekday: '', day: '', month: '', full: String(isoDate || '') };
   return {
-    weekday: date.toLocaleDateString('en-US', { weekday: 'long' }),
-    day: String(date.getDate()),
-    month: date.toLocaleDateString('en-US', { month: 'short' }),
-    full: date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
+    day: String(date.getUTCDate()),
+    month: new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short' }).format(date),
+    full: formatClinicDate(raw),
   };
 }
 
@@ -74,9 +77,9 @@ export function createPatientHome({ getUser, getCatalog, loadServices, onBookSer
     const when = friendlyDate(next.appointment_date);
     const more = upcoming.length > 1 ? '<p class="ph-next__more">You have ' + (upcoming.length - 1) + ' more upcoming ' + (upcoming.length === 2 ? 'visit' : 'visits') + '.</p>' : '';
     box.innerHTML = '<article class="ph-next__card" aria-label="Next appointment on ' + escapeHtml(when.full) + '">' +
-      '<div class="ph-next__date" aria-hidden="true"><span>' + escapeHtml(when.month) + '</span><strong>' + escapeHtml(when.day) + '</strong><span>' + escapeHtml(when.weekday.slice(0, 3)) + '</span></div>' +
+      '<div class="ph-next__date" aria-hidden="true"><span>' + escapeHtml(when.month) + '</span><strong>' + escapeHtml(when.day) + '</strong><span>' + escapeHtml(String(next.appointment_date || '').slice(0, 4)) + '</span></div>' +
       '<div class="ph-next__body">' +
-        '<p class="ph-next__when">' + escapeHtml(when.full) + ' · ' + escapeHtml(next.time_slot || '') + '</p>' +
+        '<p class="ph-next__when">' + escapeHtml(when.full) + ' · ' + escapeHtml(String(next.time_slot || '').replace(/\s+/g, ' ').trim().replace(/^0(?=\d:)/, '')) + '</p>' +
         '<h3>' + escapeHtml(next.service_name || 'Dental visit') + '</h3>' +
         '<p class="ph-next__meta">' + (next.dentist_name ? 'with ' + escapeHtml(next.dentist_name) : '') + (next.visit_type ? ' · ' + escapeHtml(next.visit_type) : '') + '</p>' +
         '<span class="' + statusClass(next.status) + '">' + escapeHtml(next.status === 'Pending' ? 'Pending approval' : next.status) + '</span>' +
@@ -89,27 +92,6 @@ export function createPatientHome({ getUser, getCatalog, loadServices, onBookSer
     '</article>';
   }
 
-  function serviceCardHtml(service) {
-    const price = Number(service.price);
-    const priceText = Number.isFinite(price) && price > 0
-      ? '₱' + price.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
-      : 'Ask the clinic';
-    const minutes = Number(service.duration_minutes);
-    const hours = Math.floor(minutes / 60);
-    const rest = minutes % 60;
-    const durationText = hours ? hours + ' hr' + (rest ? ' ' + rest + ' min' : '') : minutes + ' min';
-    // Duration sits on the photo, as on the public site's service cards.
-    const duration = Number.isFinite(minutes) && minutes > 0 ? '<span class="ph-service__time">' + durationText + '</span>' : '';
-    return '<article class="ph-service">' +
-      '<div class="ph-service__media">' + serviceMediaHtml(service) + duration + '</div>' +
-      '<div class="ph-service__body">' +
-      '<h3>' + escapeHtml(service.service_name || 'Service') + '</h3>' +
-      '<p>' + escapeHtml(service.description || '') + '</p>' +
-      '<div class="ph-service__foot"><span class="ph-service__price"><strong>' + priceText + '</strong></span>' +
-      '<button type="button" class="btn btn-soft btn-sm ph-service__book" data-ph-book-service="' + Number(service.id) + '" aria-label="Book ' + escapeHtml(service.service_name || 'this service') + '">Book<span aria-hidden="true"> &rarr;</span></button></div>' +
-    '</div></article>';
-  }
-
   async function renderHomeServices() {
     const box = document.getElementById('patient-home-services');
     if (!box) return;
@@ -118,12 +100,13 @@ export function createPatientHome({ getUser, getCatalog, loadServices, onBookSer
       await loadServices();
       catalog = getCatalog() || [];
     }
+    catalog = catalog.filter(isPatientVisibleService);
     if (!catalog.length) {
       box.innerHTML = '<p class="ph-next__loading">Services will appear here once the clinic lists them.</p>';
       return;
     }
     bindServiceMediaFallback(box);
-    box.innerHTML = catalog.slice(0, HOME_SERVICE_COUNT).map(serviceCardHtml).join('');
+    box.innerHTML = catalog.slice(0, HOME_SERVICE_COUNT).map((service) => renderPatientServiceCard(service, 'data-ph-book-service')).join('');
   }
 
   /** Open My visits and scroll to one of its sections. */
@@ -141,9 +124,36 @@ export function createPatientHome({ getUser, getCatalog, loadServices, onBookSer
   function bind() {
     if (bound) return;
     bound = true;
+    const jumpLinks = [...document.querySelectorAll('.ph-jump__link')];
+    const setActiveJumpLink = (targetId) => {
+      const activeLink = jumpLinks.find((link) => link.dataset.phSection === targetId);
+      if (!activeLink) return;
+      jumpLinks.forEach((link) => {
+        const active = link === activeLink;
+        link.classList.toggle('is-active', active);
+        if (active) link.setAttribute('aria-current', 'location'); else link.removeAttribute('aria-current');
+      });
+    };
+    if ('IntersectionObserver' in window && jumpLinks.length) {
+      const sectionObserver = new IntersectionObserver((entries) => {
+        const visible = entries.filter((entry) => entry.isIntersecting)
+          .sort((a, b) => Math.abs(a.boundingClientRect.top) - Math.abs(b.boundingClientRect.top));
+        if (visible[0]) setActiveJumpLink(visible[0].target.querySelector('h2')?.id || visible[0].target.id);
+      }, { rootMargin: '-18% 0px -68% 0px', threshold: 0 });
+      jumpLinks.forEach((link) => {
+        const heading = document.getElementById(link.dataset.phSection);
+        const section = heading?.closest('section, .page-header');
+        if (section) sectionObserver.observe(section);
+      });
+    }
     document.addEventListener('click', async (event) => {
       const section = event.target.closest('[data-ph-section]');
-      if (section) { await openVisitsSection(section.getAttribute('data-ph-section')); return; }
+      if (section) {
+        const sectionTarget = section.getAttribute('data-ph-section');
+        setActiveJumpLink(sectionTarget);
+        await openVisitsSection(section.getAttribute('data-ph-section'));
+        return;
+      }
       const book = event.target.closest('[data-ph-book]');
       if (book) { await navigate('patient-book'); return; }
       const bookService = event.target.closest('[data-ph-book-service]');

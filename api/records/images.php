@@ -5,6 +5,7 @@ require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 require_once '../../includes/encrypt.php';
 require_once '../../includes/activity.php';
+require_once '../../includes/private_storage.php';
 
 requireLogin();
 $user = currentUser();
@@ -25,6 +26,12 @@ if ($method === 'DELETE') {
         respondError('Image not found.', null, 404);
     }
     try {
+        $path = brPrivateStorageFile('clinical-images', (string)$image['storage_name']);
+    } catch (Throwable $e) {
+        error_log('Clinical image storage unavailable: ' . $e->getMessage());
+        respondError('Private image storage is unavailable.', null, 503);
+    }
+    try {
         $pdo->beginTransaction();
         $delete = $pdo->prepare('DELETE FROM clinical_record_images WHERE id = ?');
         $delete->execute([$imageId]);
@@ -35,7 +42,6 @@ if ($method === 'DELETE') {
         logActivity($pdo, 'clinical_image.delete', 'clinical_record_images', (int)$imageId,
             'A clinical image was removed from clinical record #' . (int)$image['record_id'] . '.');
         $pdo->commit();
-        $path = __DIR__ . '/../../private-storage/clinical-images/' . $image['storage_name'];
         if (is_file($path) && !@unlink($path)) error_log('Clinical image storage cleanup failed after deleting image #' . (int)$imageId . '.');
         respondSuccess('Clinical image removed.');
     } catch (Throwable $e) {
@@ -96,9 +102,11 @@ $count = $pdo->prepare('SELECT COUNT(*) FROM clinical_record_images WHERE record
 $count->execute([$recordId]);
 if ((int)$count->fetchColumn() >= 50) respondError('This clinical record already has the maximum of 50 images.', null, 409);
 
-$directory = __DIR__ . '/../../private-storage/clinical-images';
-if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) {
-    respondError('Private image storage is unavailable.', null, 500);
+try {
+    $directory = brPrivateStorageDirectory('clinical-images');
+} catch (Throwable $e) {
+    error_log('Clinical image storage unavailable: ' . $e->getMessage());
+    respondError('Private image storage is unavailable.', null, 503);
 }
 $storageName = bin2hex(random_bytes(32));
 $destination = $directory . DIRECTORY_SEPARATOR . $storageName;

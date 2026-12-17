@@ -12,28 +12,28 @@ import { escapeHtml } from './escape.js';
 import { renderReport, initReports } from './modules/reports.js?v=4';
 import { renderActivityLog, initActivityLog } from './modules/activity.js?v=4';
 import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=14';
-import { renderAdminRecords, initRecords, focusAdminRecord } from './modules/records.js?v=18';
+import { renderAdminRecords, initRecords, focusAdminRecord } from './modules/records.js?v=19';
 import { focusRow, focusKey } from './focus-record.js?v=3';
 import { renderAdminDentists, initAvailability } from './modules/availability.js?v=5';
 import {
   renderPatientProfile, renderPatientSettings, initProfile,
   profileFormIsDirty, resetProfileEdit,
-} from './modules/profile.js?v=7';
-import { createNotifications } from './modules/notifications.js?v=4';
+} from './modules/profile.js?v=9';
+import { createNotifications } from './modules/notifications.js?v=5';
 import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=3';
 import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=4';
-import { createAppointments } from './modules/appointments.js?v=20';
+import { createAppointments } from './modules/appointments.js?v=23';
 import { createBooking } from './modules/booking.js?v=14';
 import { createBookingSteps } from './booking-steps.js?v=6';
 import { patientBookingFormDraftKey, clearPatientBookingFormDraftForUser, clearGuestBookingDraft } from './booking-intent.js?v=7';
-import { createServices } from './modules/services.js?v=13';
-import { createDentists } from './modules/dentists.js?v=5';
+import { createServices } from './modules/services.js?v=16';
+import { createDentists } from './modules/dentists.js?v=7';
 import { createDashboard } from './modules/dashboard.js?v=9';
 import { renderFollowUps, initFollowUps, focusFollowUp } from './modules/followups.js?v=11';
 import { renderTransactions, initTransactions, focusTransaction } from './modules/transactions.js?v=9';
 import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=6';
 import { applyAppearance } from './appearance.js?v=1';
-import { createPatientHome } from './modules/patient-home.js?v=7';
+import { createPatientHome } from './modules/patient-home.js?v=10';
 
 let currentUser = null;
 let role = '';

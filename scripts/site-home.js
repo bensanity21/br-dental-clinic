@@ -3,7 +3,7 @@
 import {
   esc, peso, duration, loadClinicInfo, loadServices, serviceImage,
   initSiteNav, initBookingLinks, stampYear,
-} from './site.js?v=15';
+} from './site.js?v=16';
 import { renderAllClinicHours } from './clinic-hours.js?v=1';
 
 initSiteNav();
@@ -30,7 +30,7 @@ async function renderPreview() {
     const bookHref = Number.isInteger(id) && id > 0 ? 'book?service=' + id : 'book';
     return '<article class="site-card site-service-card home-service-card">' +
       '<div class="home-service-media">' +
-        '<img src="' + esc(service.image_url || service.image_path || serviceImage(service.service_name)) + '" alt="" loading="lazy">' +
+        '<img src="' + esc(service.image_url || service.image_path || serviceImage(service.service_name)) + '" alt="" loading="lazy" decoding="async">' +
         (service.duration_minutes ? '<span class="home-service-time">' + esc(duration(service.duration_minutes)) + '</span>' : '') +
       '</div>' +
       '<div class="site-service-body">' +
@@ -38,7 +38,7 @@ async function renderPreview() {
         '<p>' + esc(service.description || '') + '</p>' +
         '<div class="site-service-meta home-service-foot">' +
           '<span class="site-service-price">' + peso(service.price) + '</span>' +
-          '<a class="home-service-book" href="' + bookHref + '" aria-label="Book ' + name + '">Book<span aria-hidden="true"> &rarr;</span></a>' +
+          '<a class="home-service-book" href="' + bookHref + '" aria-label="Book an appointment for ' + name + '">Book Appointment</a>' +
         '</div>' +
       '</div>' +
       '</article>';

@@ -54,13 +54,22 @@ No page or API response exposes `v2:` ciphertext; all read paths decrypt first.
 
 Fix on the live host: `expose_php = Off`. On XAMPP it is harmless.
 
-### 2. `Strict-Transport-Security` is not sent (LOW, by design)
+### 2. HSTS source configuration is present; live delivery remains unverified
 
-Deliberately absent. Sending HSTS over plain HTTP would pin the browser to HTTPS
-for the whole domain and break local development. Add it on the live host only
-after HTTPS is confirmed working.
+The current root `.htaccess` sends `Strict-Transport-Security` only when Apache
+detects HTTPS. This is the intended local/production split. Verify the response
+on the deployed HTTPS host; when TLS terminates at a proxy or the host uses
+nginx, configure HSTS there instead.
 
-### 3. Blind indexes are key-dependent (INFO — operational, not a flaw)
+### 3. Clinical image storage must be outside the production document root
+
+The application now requires `BR_DENTAL_PRIVATE_STORAGE_PATH` in production and
+rejects a location inside the document root. Local XAMPP continues to use the
+Apache-protected `private-storage/` directory. Existing images must be copied
+to the configured production path before cutover; keep encrypted off-device
+backups of that storage.
+
+### 4. Blind indexes are key-dependent (INFO — operational, not a flaw)
 
 `phone_number_hash` is derived from `ENCRYPTION_KEY`. Rotating the key without
 keeping the old one as `previous_key` stops existing indexes matching. This is

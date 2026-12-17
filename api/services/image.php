@@ -5,6 +5,7 @@ require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 require_once '../../includes/activity.php';
 require_once '../../includes/service_images.php';
+require_once '../../includes/private_storage.php';
 
 if (!serviceImageColumnAvailable($pdo)) {
     respondError('Service image storage is not initialized. Apply database/migrate-service-images.sql, then retry.', null, 503);
@@ -22,8 +23,12 @@ if ($method === 'POST') {
     if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) respondError('Upload a JPEG, PNG, or WebP image.', null, 415);
     $info = @getimagesize($file['tmp_name']);
     if (!$info || ($info['mime'] ?? '') !== $mime || (int)$info[0] * (int)$info[1] > 20000000) respondError('The image file is invalid or too large.', null, 422);
-    $directory = __DIR__ . '/../../private-storage/service-images';
-    if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) respondError('Private image storage is unavailable.', null, 500);
+    try {
+        $directory = brPrivateStorageDirectory('service-images');
+    } catch (Throwable $e) {
+        error_log('Service image storage unavailable: ' . $e->getMessage());
+        respondError('Private image storage is unavailable.', null, 503);
+    }
     $name = bin2hex(random_bytes(32));
     $target = $directory . DIRECTORY_SEPARATOR . $name;
     if (!move_uploaded_file($file['tmp_name'], $target)) respondError('The image could not be stored. Please retry.', null, 500);
@@ -67,7 +72,12 @@ if (!(int)$service['is_active']) {
 }
 $name = (string)$service['image_name'];
 if (!preg_match('/^[a-f0-9]{64}$/', $name)) respondError('Image not found.', null, 404);
-$path = __DIR__ . '/../../private-storage/service-images/' . $name;
+try {
+    $path = brPrivateStorageFile('service-images', $name);
+} catch (Throwable $e) {
+    error_log('Service image storage unavailable: ' . $e->getMessage());
+    respondError('Private image storage is unavailable.', null, 503);
+}
 if (!is_file($path)) respondError('Image not found.', null, 404);
 $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);
 if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) respondError('Image not found.', null, 404);

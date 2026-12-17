@@ -1,4 +1,5 @@
 import { api, openModal, escapeHtml, showToast } from '../portal-context.js?v=7';
+import { formatClinicDate } from '../date-format.js?v=1';
 
 const DETAIL_FIELDS = [
   ['Date', 'record_date'], ['Time', 'record_time'], ['Treatment / service', 'treatment_procedure'],
@@ -14,14 +15,18 @@ const DETAIL_FIELDS = [
   ['Record status', 'status'],
 ];
 
-export async function showClinicalRecordDetails(recordId) {
+export async function showClinicalRecordDetails(recordId, options = {}) {
   const result = await api.get('records/detail.php?id=' + encodeURIComponent(recordId));
   if (!result.success) { showToast(result.message || 'Could not load this clinical record.', 'error'); return false; }
   const record = result.data || {};
   const values = DETAIL_FIELDS.filter(([, key]) => record[key] !== null && record[key] !== undefined && String(record[key]).trim() !== '');
-  const body = '<dl class="clinical-record-details">' + values.map(([label, key]) =>
-    '<div><dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(String(record[key])) + '</dd></div>'
-  ).join('') + '</dl>' + (Number(record.image_count) > 0
+  const body = '<dl class="clinical-record-details">' + values.map(([label, key]) => {
+    const isDate = ['record_date', 'follow_up_date'].includes(key);
+    const value = isDate
+      ? (options.formatDate ? options.formatDate(record[key]) : formatClinicDate(record[key]))
+      : String(record[key]);
+    return '<div><dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(value) + '</dd></div>';
+  }).join('') + '</dl>' + (Number(record.image_count) > 0
     ? '<p class="field-hint">' + Number(record.image_count) + ' X-ray/photo attachment(s) are available from the record list.</p>' : '');
   await openModal('Dental Record Details', body, [{ text: 'Close', class: 'btn-primary', value: false }]);
   return true;

@@ -3,6 +3,7 @@
 require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
+require_once '../../includes/private_storage.php';
 
 requireLogin();
 requireRole(['patient', 'super-admin', 'secretary']);
@@ -21,7 +22,12 @@ if (!preg_match('/^[a-f0-9]{64}$/', (string)$image['storage_name'])
     || !in_array($image['mime_type'], ['image/jpeg', 'image/png', 'image/webp'], true)) {
     respondError('Image not found.', null, 404);
 }
-$path = __DIR__ . '/../../private-storage/clinical-images/' . $image['storage_name'];
+try {
+    $path = brPrivateStorageFile('clinical-images', (string)$image['storage_name']);
+} catch (Throwable $e) {
+    error_log('Clinical image storage unavailable: ' . $e->getMessage());
+    respondError('Private image storage is unavailable.', null, 503);
+}
 // On Windows/XAMPP, PHP's is_readable() can report false for files chmod'd
 // to Unix-style 0640 even though readfile() can read them under the Apache user.
 if (!is_file($path)) respondError('Image not found.', null, 404);

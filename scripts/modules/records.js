@@ -6,9 +6,10 @@
 
 import { api, showToast, openModal, closeModal, confirmModal, escapeHtml } from '../portal-context.js?v=7';
 import { setButtonLoading, setRegionLoading } from '../loading.js?v=1';
-import { showClinicalRecordDetails } from './record-view.js?v=3';
+import { showClinicalRecordDetails } from './record-view.js?v=4';
 import { statusBadge } from '../status-badge.js?v=1';
 import { createPager } from '../pagination.js?v=1';
+import { formatClinicDate } from '../date-format.js?v=1';
 
 let recordsHost = { role: '', showPatientProfile: null };
 const recordsPager = createPager({
@@ -163,7 +164,7 @@ export async function renderAdminRecords() {
           : '<strong>' + escapeHtml(r.patient_name || '') + '</strong>';
         return '<tr data-focus-key="record-' + Number(r.id) + '">' +
         '<td class="row-num">' + (rowBase + index + 1) + '</td>' +
-        '<td>' + escapeHtml(r.record_date || '') + '</td>' +
+        '<td>' + escapeHtml(formatClinicDate(r.record_date)) + '</td>' +
         '<td>' + patientCell + '</td>' +
         '<td class="record-time-cell">' + escapeHtml(formatRecordTime(r.record_time)) + '</td>' +
         '<td><button type="button" class="text-link-button treatment-service-link" data-record-action="details" data-record-id="' + Number(r.id) + '" aria-label="View treatment details for ' + escapeHtml(r.treatment_procedure || 'dental visit') + '">' + escapeHtml(r.treatment_procedure || 'Dental visit') + '</button></td>' +
@@ -486,7 +487,7 @@ async function openRecordImages(recordId) {
   const today = new Date();
   const todayString = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
   const body = '<p class="field-hint"><strong>' + escapeHtml(record.patient_name || 'Patient') + '</strong> · ' +
-    escapeHtml(record.record_date || '') + ' · ' + escapeHtml(record.treatment_procedure || record.visit_type || 'Dental visit') + '</p>' +
+    escapeHtml(formatClinicDate(record.record_date)) + ' · ' + escapeHtml(record.treatment_procedure || record.visit_type || 'Dental visit') + '</p>' +
     '<p class="field-hint">JPEG, PNG, or WebP; up to 10 MB per image. Images are stored privately and only shown to authorized users.</p>' +
     '<div id="record-images-list" class="clinical-images-grid" aria-live="polite">Loading images…</div>' +
     '<div class="form-group"><label for="record-image-files">X-rays or photos</label><input id="record-image-files" type="file" accept="image/jpeg,image/png,image/webp" multiple></div>' +

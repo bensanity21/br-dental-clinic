@@ -12,6 +12,7 @@
 import { api, showToast, confirmModal, escapeHtml, setLanguage } from '../portal-context.js?v=7';
 import { applyAppearance, clampFontScale } from '../appearance.js?v=1';
 import { statusBadge } from '../status-badge.js?v=1';
+import { formatClinicDate } from '../date-format.js?v=1';
 
 let profileData = null;
 let profileBaseline = null;
@@ -23,9 +24,8 @@ const byId = (id) => document.getElementById(id);
 /** Format a YYYY-MM-DD string for display, never for input value. */
 export function formatPatientDate(value) {
   if (!value) return 'Not available';
-  const date = new Date(String(value).slice(0, 10) + 'T00:00:00');
-  return Number.isNaN(date.getTime()) ? 'Not available'
-    : new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' }).format(date);
+  const formatted = formatClinicDate(value);
+  return formatted === '—' ? 'Not available' : formatted;
 }
 
 export function setProfileError(message) {
@@ -103,7 +103,7 @@ export function displayPatientProfile(profile) {
   byId('profile-completed-count').textContent = String(Number(profile.completed_appointments) || 0);
   const next = profile.next_appointment;
   byId('profile-next-appointment').textContent = next
-    ? formatPatientDate(next.appointment_date) + ' · ' + (next.time_slot || '')
+    ? formatPatientDate(next.appointment_date) + (next.time_slot ? ' · ' + String(next.time_slot).trim().replace(/^0(?=\d:)/, '') : '')
     : 'No upcoming appointment';
   byId('profile-next-service').textContent = next ? (next.service_name + ' · ' + next.status) : '';
   byId('profile-fullname').value = name;

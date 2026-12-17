@@ -5,6 +5,8 @@ import { serviceMediaHtml, bindServiceMediaFallback } from '../service-media.js?
 import { serviceImage } from '../service-images.js?v=1';
 import { statusBadge } from '../status-badge.js?v=1';
 import { createPager } from '../pagination.js?v=1';
+import { renderPatientServiceCard } from '../service-card.js?v=1';
+import { isPatientVisibleService } from '../service-visibility.js';
 
 // Cards: 9 per page (a 3-column grid), with 9 / 18 / 36 to choose from.
 const CARD_PAGE_SIZES = [9, 18, 36];
@@ -91,6 +93,24 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
       });
     }
 
+    if (!admin) {
+      const query = state.query.trim().toLocaleLowerCase();
+      const matching = catalog
+        .filter(isPatientVisibleService)
+        .filter((service) => !query || (String(service.service_name || '') + ' ' + String(service.description || '')).toLocaleLowerCase().includes(query));
+      const rows = pager.slice(matching);
+      if (!rows.length) {
+        container.innerHTML = '<p class="service-cards-empty">' +
+          (query ? 'No services match “' + escapeHtml(state.query.trim()) + '”.' : 'No services are currently available.') +
+          '</p>';
+        return;
+      }
+      bindServiceMediaFallback(container);
+      container.innerHTML = rows.map((service) => renderPatientServiceCard(service, 'data-service-book')).join('');
+      refreshServiceDescriptionToggles();
+      return;
+    }
+
     const params = new URLSearchParams(pager.params());
     if (state.query.trim()) params.set('q', state.query.trim());
     const requestId = ++state.requestId;
@@ -117,6 +137,11 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
     };
 
       if (!admin) bindServiceMediaFallback(container);
+      if (!admin) {
+        container.innerHTML = rows.map((service) => renderPatientServiceCard(service, 'data-service-book')).join('');
+        refreshServiceDescriptionToggles();
+        return;
+      }
       container.innerHTML = rows.map((service) => {
         const name = escapeHtml(service.service_name || 'Dental service');
         // Patients see only the image saved with the service; admin keeps its preview.
@@ -131,7 +156,7 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
         const actions = admin
           ? '<div class="service-card-actions"><button type="button" class="btn btn-soft" data-service-edit="' + Number(service.id) + '">Edit</button>' +
             '<button type="button" class="icon-action-button icon-action-danger" data-service-delete="' + Number(service.id) + '" aria-label="Delete ' + name + '" title="Delete service"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-.9 14H5.9L5 6m4 4v6m6-6v6"></path></svg></button></div>'
-          : '<button type="button" class="btn btn-primary service-book-button" data-service-book="' + Number(service.id) + '" aria-label="Book an appointment for ' + name + '">Book an Appointment</button>';
+          : '<button type="button" class="btn btn-primary service-book-button" data-service-book="' + Number(service.id) + '" aria-label="Book an appointment for ' + name + '">Book Appointment</button>';
         return '<article class="service-card' + (inactive ? ' service-card-inactive' : '') + '">' +
           (admin
             ? '<img class="service-card-image" src="' + escapeHtml(image) + '" alt="Illustration for ' + name + '" loading="lazy">'
@@ -160,6 +185,7 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
     const res = await api.get(endpoint);
     if (!res.success) { showToast('Failed to load services.', 'error'); return; }
     catalog = res.data || [];
+    if (!isAdminView) catalog = catalog.filter(isPatientVisibleService);
     await renderServiceCards();
     if (el.bookServiceSelect) {
       el.bookServiceSelect.innerHTML = '<option value="">-- Choose a Service --</option>' +

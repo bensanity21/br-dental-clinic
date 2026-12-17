@@ -351,6 +351,7 @@ Stated plainly, because these matter more than a checklist:
 | `APP_BASE_URL` | Yes | Canonical **HTTPS** origin only (no trailing path/query) |
 | `DB_HOST` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | Yes | Least-privilege app user, not root |
 | `BR_DENTAL_ENCRYPTION_KEY` | Yes | 64 hex chars; generate: `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"` |
+| `BR_DENTAL_PRIVATE_STORAGE_PATH` | Yes | Absolute path outside the public document root; only the web-service account may access it |
 | `BR_DENTAL_ENCRYPTION_KEY_PREVIOUS` | Only during rotation | Former key while re-encrypting |
 | `SMTP_*` | Only if password-reset email is used | App password, never the mailbox login password |
 | `TRUST_PROXY_HEADERS` | Only behind a trusted TLS-terminating proxy | Default off |

@@ -5,6 +5,7 @@ require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/db.php';
 require_once '../../includes/activity.php';
+require_once '../../includes/private_storage.php';
 
 requireLogin();
 requireRole(['super-admin']);
@@ -58,6 +59,15 @@ if ($archive['original_table'] === 'dental_records') {
     $images->execute([(int)$archive['record_id']]);
     $imageNames = $images->fetchAll(PDO::FETCH_COLUMN);
 }
+$imagePaths = [];
+foreach ($imageNames as $storageName) {
+    if (is_string($storageName) && preg_match('/^[a-f0-9]{64}$/', $storageName)) {
+        $imagePaths[] = brPrivateStorageFile('clinical-images', $storageName);
+    }
+}
+$serviceImagePath = is_string($serviceImageName) && preg_match('/^[a-f0-9]{64}$/', $serviceImageName)
+    ? brPrivateStorageFile('service-images', $serviceImageName)
+    : null;
 $pdo->beginTransaction();
 if ($archive['original_table'] === 'services' && $liveServiceExists) {
     $pdo->prepare('DELETE FROM services WHERE id = ?')->execute([(int)$archive['record_id']]);
@@ -69,16 +79,10 @@ if ($archive['original_table'] === 'dental_records') {
 logActivity($pdo, 'archive.purge', 'archives', (int)$archiveId,
     "Archived record #$archiveId permanently deleted.", ['permanent' => true]);
 $pdo->commit();
-foreach ($imageNames as $storageName) {
-    if (is_string($storageName) && preg_match('/^[a-f0-9]{64}$/', $storageName)) {
-        $path = __DIR__ . '/../../private-storage/clinical-images/' . $storageName;
-        if (is_file($path)) @unlink($path);
-    }
-}
-if ($archive['original_table'] === 'services' && is_string($serviceImageName) && preg_match('/^[a-f0-9]{64}$/', $serviceImageName)) {
-    $path = __DIR__ . '/../../private-storage/service-images/' . $serviceImageName;
+foreach ($imagePaths as $path) {
     if (is_file($path)) @unlink($path);
 }
+if ($serviceImagePath && is_file($serviceImagePath)) @unlink($serviceImagePath);
 respondSuccess('Record permanently deleted');
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();

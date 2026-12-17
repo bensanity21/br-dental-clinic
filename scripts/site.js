@@ -6,6 +6,7 @@ import { api } from './api.js?v=15';
 import { escapeHtml } from './escape.js';
 import { readPendingBookingForFlow } from './booking-intent.js?v=7';
 import { serviceImage } from './service-images.js?v=1';
+import { isPatientVisibleService } from './service-visibility.js';
 
 /** Escape a value before putting it in HTML (shared helper; public-site alias). */
 export const esc = escapeHtml;
@@ -90,7 +91,7 @@ export { serviceImage };
 /** Fetch the active services. */
 export async function loadServices() {
   const res = await api.get('services/list.php?_=' + Date.now());
-  return res.success ? (res.data || []) : [];
+  return res.success ? (res.data || []).filter(isPatientVisibleService) : [];
 }
 
 /** Fetch the dentist list. */

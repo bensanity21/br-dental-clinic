@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
-  <link rel="stylesheet" href="style.css?v=96">
+  <link rel="stylesheet" href="style.css?v=100">
 </head>
 <body>
   <a class="skip-link" href="#views-viewport">Skip to main content</a>
@@ -96,9 +96,6 @@
               <li><span class="ph-steps__num">3</span><h3>Your details</h3><p>Check your contact details and choose how you'll pay.</p></li>
               <li><span class="ph-steps__num">4</span><h3>Review and confirm</h3><p>Confirm your request. It shows as Pending until the clinic approves it.</p></li>
             </ol>
-            <div class="ph-steps__cta">
-              <button type="button" class="btn btn-primary" data-navigate="patient-book">Start booking</button>
-            </div>
           </section>
 
           <section class="ph-section" aria-labelledby="ph-care-title">
@@ -459,7 +456,7 @@
                 <span class="settings-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"></path><path d="m9 12 2 2 4-4"></path></svg></span>
                 <div><h2 id="settings-privacy-heading">Privacy &amp; Security</h2><p class="text-sub">Your profile and settings are limited to your signed-in account. Password changes require your current password. Sign out when using a shared device.</p></div>
               </div>
-              <p class="field-hint">Read the <a href="privacy" target="_blank" rel="noopener">privacy policy</a>. Active-session management is not available in this website yet.</p>
+              <p class="field-hint">Read the <a href="privacy" target="_blank" rel="noopener">privacy policy</a>. This portal does not show a device-by-device session list. If you think someone else can access your account, change your password; older sessions are rejected the next time they contact the clinic. Always sign out on a shared device.</p>
               <div class="settings-card-actions"><button type="button" class="btn btn-outline btn-logout-action" data-settings-logout>Log Out</button></div>
             </section>
 
@@ -524,15 +521,24 @@
             <p>Track your scheduled, pending and past clinic visits, payments, follow-ups and clinical history.</p>
           </div>
           <nav class="ph-jump" aria-label="Sections on this page">
-            <button type="button" class="ph-jump__link" data-ph-section="patient-visits-heading">Appointments &amp; payments</button>
+            <button type="button" class="ph-jump__link is-active" aria-current="location" data-ph-section="patient-visits-heading">Appointments &amp; payments</button>
             <button type="button" class="ph-jump__link" data-ph-section="patient-followups-heading">Follow-up checkups</button>
             <button type="button" class="ph-jump__link" data-ph-section="patient-history-heading">Clinical history</button>
           </nav>
           <section class="card ph-visits-card" aria-labelledby="patient-visits-heading">
             <h2 id="patient-visits-heading">Appointments &amp; payments</h2>
             <p class="text-sub">Pending and approved visits can be rescheduled or cancelled here.</p>
-            <div class="table-scroll">
-              <table class="data-table">
+            <div class="patient-appointment-filters" role="group" aria-label="Filter appointments">
+              <button type="button" class="patient-appointment-filter is-active" data-patient-status-filter="All" aria-pressed="true">All</button>
+              <button type="button" class="patient-appointment-filter" data-patient-status-filter="Upcoming" aria-pressed="false">Upcoming</button>
+              <button type="button" class="patient-appointment-filter" data-patient-status-filter="Pending" aria-pressed="false">Pending</button>
+              <button type="button" class="patient-appointment-filter" data-patient-status-filter="Completed" aria-pressed="false">Completed</button>
+              <button type="button" class="patient-appointment-filter" data-patient-status-filter="Cancelled" aria-pressed="false">Cancelled</button>
+            </div>
+            <p class="sr-only" id="patient-appointments-filter-status" role="status" aria-live="polite"></p>
+            <p class="patient-appointments-scroll-hint" aria-hidden="true">Swipe horizontally to view all appointment details.</p>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Appointments table. Scroll horizontally to see all columns.">
+              <table class="data-table" id="patient-appointments-table">
                 <thead>
                   <tr>
                     <th>Date & Time</th>
@@ -576,7 +582,7 @@
           <div class="card">
             <div class="table-scroll">
               <table class="data-table">
-                <thead><tr><th>Date</th><th>Visit</th><th>Clinical summary</th><th>Follow-up</th><th>Images</th></tr></thead>
+                <thead><tr><th>Date</th><th>Visit</th><th>Clinical summary</th><th>Follow-up</th><th>Actions</th></tr></thead>
                 <tbody id="patient-records-tbody"><tr><td colspan="5" class="empty-cell">Loading clinical history…</td></tr></tbody>
               </table>
             </div>
@@ -604,10 +610,16 @@
             <h3 class="portal-footer__heading">Contact</h3>
             <dl class="portal-footer__info">
               <div><dt>Address</dt><dd data-clinic="address">73 Nyugan Road, Paliparan 1, Dasmariñas City, Cavite</dd></div>
-              <div><dt>Phone</dt><dd><a data-clinic="phone-link" href="tel:09066636112">09066636112</a></dd></div>
-              <div><dt>Hours</dt><dd><span data-clinic="hours-days">Monday to Saturday</span>, <span data-clinic="hours">8:00 AM - 5:00 PM</span></dd></div>
             </dl>
             <a class="btn btn-soft btn-sm portal-footer__map" data-clinic="map-link" href="https://www.google.com/maps?q=73+Nyugan+Road,+Paliparan+1,+Dasmarinas+City,+Cavite" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
+          </div>
+          <div class="portal-footer__col">
+            <h3 class="portal-footer__heading">Phone</h3>
+            <p class="portal-footer__value"><a data-clinic="phone-link" href="tel:09066636112">09066636112</a></p>
+          </div>
+          <div class="portal-footer__col">
+            <h3 class="portal-footer__heading">Hours</h3>
+            <p class="portal-footer__value"><span data-clinic="hours-days">Monday to Saturday</span>, <span data-clinic="hours">8:00 AM - 5:00 PM</span></p>
           </div>
         </div>
         <div class="portal-footer__bottom">
@@ -633,6 +645,6 @@
   <script type="module" src="scripts/modal.js?v=13"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
   <script type="module" src="scripts/form-drafts.js?v=1"></script>
-  <script type="module" src="scripts/portal.js?v=132"></script>
+  <script type="module" src="scripts/portal.js?v=134"></script>
 </body>
 </html>

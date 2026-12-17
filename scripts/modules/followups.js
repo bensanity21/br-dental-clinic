@@ -2,6 +2,7 @@
 import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=7';
 import { statusBadge as sharedStatusBadge } from '../status-badge.js?v=1';
 import { createPager } from '../pagination.js?v=1';
+import { formatClinicDate, formatClinicDateTime } from '../date-format.js?v=1';
 
 const STATUS_LABEL = { open: 'Open', done: 'Done', cancelled: 'Cancelled' };
 let statusFilter = 'open';
@@ -53,12 +54,12 @@ async function renderFollowUpTasks() {
   }
   const rowBase = tasksPager.offset();
   tbody.innerHTML = rows.map((row, index) => {
-    const due = row.due_date ? escapeHtml(row.due_date) : '—';
+    const due = row.due_date ? escapeHtml(formatClinicDate(row.due_date)) : '—';
     const patient = row.patient_id
       ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(row.patient_id) + '">' + escapeHtml(row.patient_name || '—') + '</button>'
       : escapeHtml(row.patient_name || '—');
     const appt = row.appointment_date
-      ? escapeHtml(row.appointment_date + (row.time_slot ? ' · ' + row.time_slot : ''))
+      ? escapeHtml(formatClinicDateTime(row.appointment_date, row.time_slot || ''))
       : '—';
     const actions = '<div class="action-links">' + (row.status === 'open'
       ? '<button type="button" class="action-link action-link--green" data-followup-done="' + Number(row.id) + '">Mark done</button>'
@@ -109,7 +110,7 @@ async function renderScheduledFollowUps() {
     '<td>' + (appointment.patient_id
       ? '<button type="button" class="text-link-button" data-patient-profile="' + Number(appointment.patient_id) + '">' + escapeHtml(appointment.patient_name || '—') + '</button>'
       : escapeHtml(appointment.patient_name || '—')) + '</td>' +
-    '<td>' + escapeHtml(appointment.appointment_date || '—') + ' · ' + escapeHtml(appointment.time_slot || '—') + '</td>' +
+    '<td>' + escapeHtml(formatClinicDateTime(appointment.appointment_date, appointment.time_slot)) + '</td>' +
     '<td>' + escapeHtml(appointment.service_name || '—') + (appointment.visit_type ? '<div class="text-sub">' + escapeHtml(appointment.visit_type) + '</div>' : '') + '</td>' +
     '<td>' + escapeHtml(appointment.dentist_name || '—') + '</td>' +
     '<td>' + appointmentBadge(appointment.status) + '</td>' +
@@ -312,10 +313,10 @@ export async function openCreateFollowUpModal() {
     const previousRecord = sourceRecord?.value || '';
     if (sourceAppointment) sourceAppointment.innerHTML = '<option value="">No linked appointment</option>' + appointments
       .filter((a) => Number(a.patient_id) === patientId && a.status !== 'Cancelled')
-      .map((a) => option(a.id, a.appointment_date + ' · ' + a.service_name + ' · #' + a.id)).join('');
+      .map((a) => option(a.id, formatClinicDateTime(a.appointment_date) + ' · ' + a.service_name + ' · #' + a.id)).join('');
     if (sourceRecord) sourceRecord.innerHTML = '<option value="">No linked record</option>' + records
       .filter((r) => Number(r.patient_id) === patientId)
-      .map((r) => option(r.id, r.record_date + ' · ' + (r.treatment_procedure || 'Clinical visit') + ' · #' + r.id)).join('');
+      .map((r) => option(r.id, formatClinicDate(r.record_date) + ' · ' + (r.treatment_procedure || 'Clinical visit') + ' · #' + r.id)).join('');
     if (sourceAppointment?.querySelector('option[value="' + CSS.escape(previousAppointment) + '"]')) sourceAppointment.value = previousAppointment;
     if (sourceRecord?.querySelector('option[value="' + CSS.escape(previousRecord) + '"]')) sourceRecord.value = previousRecord;
   }

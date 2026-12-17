@@ -1,4 +1,4 @@
-import { api, openModal, confirmModal, escapeHtml, showToast } from '../portal-context.js?v=6';
+import { api, openModal, confirmModal, escapeHtml, showToast } from '../portal-context.js?v=7';
 import { statusBadge } from '../status-badge.js?v=1';
 import { createPager } from '../pagination.js?v=1';
 

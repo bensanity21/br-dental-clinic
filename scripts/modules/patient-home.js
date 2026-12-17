@@ -4,7 +4,7 @@
 // actions as My visits), a few service cards that lead into booking, and the
 // jump links into the visits page sections. Uses only data the portal already
 // loads: appointments/mine.php and the active service catalog.
-import { api } from '../api.js?v=14';
+import { api } from '../api.js?v=15';
 import { escapeHtml } from '../escape.js';
 import { serviceMediaHtml, bindServiceMediaFallback } from '../service-media.js?v=3';
 

@@ -2,38 +2,38 @@
 // Replaces localStorage demo state with real backend database calls.
 // All mutations require confirmModal + go through API endpoints (PDO, prepared statements).
 
-import { api, setCsrfToken } from './api.js?v=14';
+import { api, setCsrfToken } from './api.js?v=15';
 import { confirmModal, openModal, closeModal } from './modal.js?v=13';
 import { bindPatientAppointmentActions } from './patient-appointment-actions.js?v=1';
 import { setButtonLoading } from './loading.js?v=1';
 import { showToast } from './toast.js';
-import { setLanguage, t } from './i18n.js?v=6';
+import { setLanguage, t } from './i18n.js?v=7';
 import { escapeHtml } from './escape.js';
-import { renderReport, initReports } from './modules/reports.js?v=3';
-import { renderActivityLog, initActivityLog } from './modules/activity.js?v=3';
-import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=13';
-import { renderAdminRecords, initRecords, focusAdminRecord } from './modules/records.js?v=17';
+import { renderReport, initReports } from './modules/reports.js?v=4';
+import { renderActivityLog, initActivityLog } from './modules/activity.js?v=4';
+import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=14';
+import { renderAdminRecords, initRecords, focusAdminRecord } from './modules/records.js?v=18';
 import { focusRow, focusKey } from './focus-record.js?v=3';
-import { renderAdminDentists, initAvailability } from './modules/availability.js?v=4';
+import { renderAdminDentists, initAvailability } from './modules/availability.js?v=5';
 import {
   renderPatientProfile, renderPatientSettings, initProfile,
   profileFormIsDirty, resetProfileEdit,
-} from './modules/profile.js?v=6';
-import { createNotifications } from './modules/notifications.js?v=3';
-import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=2';
-import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=3';
-import { createAppointments } from './modules/appointments.js?v=18';
-import { createBooking } from './modules/booking.js?v=12';
-import { createBookingSteps } from './booking-steps.js?v=5';
-import { patientBookingFormDraftKey, clearPatientBookingFormDraftForUser, clearGuestBookingDraft } from './booking-intent.js?v=6';
-import { createServices } from './modules/services.js?v=12';
-import { createDentists } from './modules/dentists.js?v=4';
-import { createDashboard } from './modules/dashboard.js?v=8';
-import { renderFollowUps, initFollowUps, focusFollowUp } from './modules/followups.js?v=10';
-import { renderTransactions, initTransactions, focusTransaction } from './modules/transactions.js?v=8';
+} from './modules/profile.js?v=7';
+import { createNotifications } from './modules/notifications.js?v=4';
+import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=3';
+import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=4';
+import { createAppointments } from './modules/appointments.js?v=20';
+import { createBooking } from './modules/booking.js?v=14';
+import { createBookingSteps } from './booking-steps.js?v=6';
+import { patientBookingFormDraftKey, clearPatientBookingFormDraftForUser, clearGuestBookingDraft } from './booking-intent.js?v=7';
+import { createServices } from './modules/services.js?v=13';
+import { createDentists } from './modules/dentists.js?v=5';
+import { createDashboard } from './modules/dashboard.js?v=9';
+import { renderFollowUps, initFollowUps, focusFollowUp } from './modules/followups.js?v=11';
+import { renderTransactions, initTransactions, focusTransaction } from './modules/transactions.js?v=9';
 import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=6';
 import { applyAppearance } from './appearance.js?v=1';
-import { createPatientHome } from './modules/patient-home.js?v=6';
+import { createPatientHome } from './modules/patient-home.js?v=7';
 
 let currentUser = null;
 let role = '';
@@ -73,7 +73,12 @@ function savePatientBookingDraft(step = patientBookingDraftStep) {
   catch { /* session storage may be disabled */ }
 }
 
+// The saved draft is read back once per page load, whichever page the patient
+// opens first; otherwise opening Book later would start empty and overwrite it.
+let patientBookingDraftRestored = false;
 async function restorePatientBookingDraft() {
+  if (patientBookingDraftRestored) return;
+  patientBookingDraftRestored = true;
   let draft;
   try { draft = JSON.parse(sessionStorage.getItem(patientBookingFormDraftKey(currentUser?.id)) || 'null'); }
   catch { return; }
@@ -688,6 +693,7 @@ function portalViewUrl(viewId) {
 async function switchView(targetViewId, { push = true, appointmentSeed = null } = {}) {
   // Coming back to Book after a finished booking starts a fresh request.
   if (targetViewId === 'patient-book' && document.querySelector('#view-patient-book [data-bk-root].is-success')) bookingSteps?.startOver();
+  if (targetViewId === 'patient-book' && role === 'patient' && patientBookingDraftEnabled) await restorePatientBookingDraft();
   const targetView = document.getElementById('view-' + targetViewId);
   if (!targetView) { showToast('This page is not available yet.', 'error'); return; }
   const secretaryAllowed = ['admin-appointments', 'admin-patients', 'admin-records', 'admin-followups', 'admin-activity', 'admin-transactions', 'admin-reports', 'admin-profile', 'admin-settings'];
@@ -1447,7 +1453,7 @@ window.addEventListener('pageshow', async (event) => {
 });
 
 // Load clinic details for the public-facing blocks on the patient pages.
-import { loadClinicInfo } from './clinic-info.js?v=3';
+import { loadClinicInfo } from './clinic-info.js?v=4';
 loadClinicInfo();
 // Footer copyright year.
 document.querySelectorAll('[data-year]').forEach((node) => { node.textContent = String(new Date().getFullYear()); });

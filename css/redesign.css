@@ -1431,3 +1431,57 @@ html[data-theme="dark"] .home-service-time { background: rgba(17, 24, 39, 0.9); 
   .ph-steps li:hover, .ph-care__card:hover, .ph-care__card:hover::after, .ph-service:hover { transform: none; }
 }
 html[data-theme="dark"] .ph-service__time { background: rgba(17, 24, 39, 0.9); }
+
+/* ------------------------------------------------------------ Payment */
+/* Payment method cards (booking) */
+.pay-choice__native { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; opacity: 0; pointer-events: none; }
+.pay-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
+.pay-choice__card { position: relative; display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 14px 44px 14px 14px; border: 1.5px solid var(--border-color); border-radius: 14px; background: var(--white); cursor: pointer; transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease; }
+.pay-choice__card:hover { border-color: var(--teal-primary); }
+.pay-choice__input { position: absolute; opacity: 0; pointer-events: none; }
+.pay-choice__card:has(.pay-choice__input:focus-visible) { outline: 3px solid var(--teal-dark); outline-offset: 2px; }
+.pay-choice__card.is-selected { border-color: var(--teal-primary); background: var(--teal-light); box-shadow: 0 0 0 1px var(--teal-primary); }
+.pay-choice__icon { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 12px; background: var(--teal-light); color: var(--teal-dark); }
+.pay-choice__card.is-selected .pay-choice__icon { background: var(--teal-primary); color: #fff; }
+.pay-choice__copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.3; }
+.pay-choice__copy strong { color: var(--text-main); font-size: 0.97rem; }
+.pay-choice__copy span { color: var(--text-muted); font-size: 0.85rem; }
+.pay-choice__check { position: absolute; top: 50%; right: 14px; width: 20px; height: 20px; margin-top: -10px; border: 2px solid var(--border-dark); border-radius: 50%; background: var(--white); }
+.pay-choice__card.is-selected .pay-choice__check { border-color: var(--teal-primary); background: var(--teal-primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 12px no-repeat; }
+.pay-note { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding: 12px 14px; border: 1px solid #cfe5dc; border-radius: 12px; background: #f3faf7; color: var(--teal-dark); }
+.pay-note svg { flex: none; margin-top: 1px; }
+.pay-note p { margin: 0; color: var(--text-main); font-size: 0.9rem; line-height: 1.5; }
+@media (max-width: 560px) { .pay-choice { grid-template-columns: minmax(0, 1fr); } }
+
+/* Payment column (My Visits) */
+.pay-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 150px; }
+.pay-cell__top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.pay-cell__amount { color: var(--text-main); font-size: 1rem; font-variant-numeric: tabular-nums; }
+.pay-cell__meta { color: var(--text-muted); font-size: 0.82rem; line-height: 1.45; }
+.pay-cell__meta strong { color: var(--text-main); }
+.pay-cell__btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding-inline: 0.9rem; white-space: nowrap; }
+.pay-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; }
+.pay-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pay-badge--paid { background: var(--success-bg); color: var(--success); }
+.pay-badge--partial { background: var(--warning-bg); color: var(--warning); }
+.pay-badge--due { background: #fdecec; color: #b42318; }
+.pay-badge--muted { background: var(--bg-main); color: var(--text-muted); }
+
+/* Review your payment (before going to PayMongo) */
+.pay-sheet { display: flex; flex-direction: column; gap: 14px; min-width: min(420px, 100%); }
+.pay-sheet__rows { display: grid; gap: 8px; margin: 0; }
+.pay-sheet__rows div { display: flex; justify-content: space-between; gap: 16px; }
+.pay-sheet__rows dt { color: var(--text-muted); font-size: 0.9rem; }
+.pay-sheet__rows dd { margin: 0; color: var(--text-main); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.pay-sheet__total { display: flex; align-items: baseline; justify-content: space-between; padding: 14px 16px; border-radius: 12px; background: var(--teal-light); }
+.pay-sheet__total span { color: var(--teal-dark); font-weight: 600; }
+.pay-sheet__total strong { color: var(--teal-dark); font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.pay-sheet__methods-label { margin: 0; color: var(--text-muted); font-size: 0.82rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.pay-sheet__methods { display: flex; flex-wrap: wrap; gap: 8px; margin: -6px 0 0; padding: 0; list-style: none; }
+.pay-sheet__methods li { padding: 5px 12px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--white); color: var(--text-main); font-size: 0.85rem; font-weight: 600; }
+.pay-sheet__secure { display: flex; gap: 8px; align-items: flex-start; margin: 0; color: var(--text-muted); font-size: 0.84rem; line-height: 1.5; }
+.pay-sheet__secure svg { flex: none; margin-top: 2px; color: var(--teal-dark); }
+html[data-theme="dark"] .pay-badge--due { background: rgba(180, 35, 24, 0.18); color: #f97066; }
+html[data-theme="dark"] .pay-note { background: var(--teal-light); border-color: var(--border-color); }
+.pay-sheet__refund { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--bg-main); color: var(--text-muted); font-size: 0.84rem; line-height: 1.5; }
+.pay-sheet__refund strong { color: var(--text-main); }

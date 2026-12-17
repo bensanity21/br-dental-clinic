@@ -1,6 +1,6 @@
 // scripts/modules/appointments.js - patient/admin appointment tables, cancel/reschedule.
-import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=6';
-import { showClinicalRecordDetails } from './record-view.js?v=1';
+import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=7';
+import { showClinicalRecordDetails } from './record-view.js?v=3';
 import { setButtonLoading } from '../loading.js?v=1';
 import { statusBadge } from '../status-badge.js?v=1';
 import { createPager } from '../pagination.js?v=1';
@@ -57,37 +57,71 @@ export function createAppointments({ el, getRole, getPatientId, refreshNotificat
   }
 
   /** The patient's own view of what the visit costs and what is left to pay. */
+  const patientAppointmentsById = new Map();
+  function payBadge(label, tone) {
+    return '<span class="pay-badge pay-badge--' + tone + '">' + escapeHtml(label) + '</span>';
+  }
   function patientPaymentSummary(appointment) {
-    const parts = [];
+    let amount = null;
+    let badge = '';
+    const meta = [];
     if (appointment.invoice_status) {
       const total = Number(appointment.invoice_total) || 0;
       const paid = Number(appointment.invoice_paid) || 0;
-      const label = { Open: 'Unpaid', 'Partially paid': 'Partially paid', Paid: 'Paid', Cancelled: 'Cancelled' }[appointment.invoice_status] || appointment.invoice_status;
-      parts.push('<strong>' + peso(total) + '</strong><div>' + escapeHtml(label) + (paid > 0 && paid < total ? ' · paid ' + peso(paid) : '') + '</div>');
-      if (total - paid > 0.004 && appointment.invoice_status !== 'Cancelled') parts.push('<div class="text-sub">Balance ' + peso(total - paid) + '</div>');
+      amount = total;
+      const state = appointment.invoice_status;
+      badge = state === 'Paid' ? payBadge('Paid', 'paid')
+        : state === 'Partially paid' ? payBadge('Partially paid', 'partial')
+          : state === 'Cancelled' ? payBadge('Cancelled', 'muted') : total <= 0 ? payBadge('No charge', 'muted') : payBadge('Unpaid', 'due');
+      if (paid > 0 && total - paid > 0.004) meta.push('Paid ' + peso(paid) + ' · Balance <strong>' + peso(total - paid) + '</strong>');
     } else if (appointment.payment_method) {
       const status = appointment.payment_status || 'Pending';
-      const state = status === 'Paid' ? 'Paid' : status === 'Cancelled' ? 'Cancelled' : appointment.can_pay_online ? 'Unpaid' : 'Pay at the clinic';
-      parts.push('<strong>' + peso(appointment.payment_amount) + '</strong><div>' + escapeHtml(state) + '</div>');
-      if (status === 'Paid' && appointment.payment_paid_at) parts.push('<div class="text-sub">Paid ' + escapeHtml(appointment.payment_paid_at) + '</div>');
+      amount = Number(appointment.payment_amount) || 0;
+      badge = status === 'Paid' ? payBadge('Paid', 'paid') : status === 'Cancelled' ? payBadge('Cancelled', 'muted')
+        : amount <= 0 ? payBadge('No charge', 'muted') : payBadge('Unpaid', 'due');
+      if (amount <= 0 && status === 'Pending') { /* nothing to pay */ } else if (status === 'Paid' && appointment.payment_paid_at) meta.push('Paid on ' + escapeHtml(String(appointment.payment_paid_at).slice(0, 10)));
+      else if (status === 'Pending' && !appointment.can_pay_online) meta.push('Pay at the clinic · ' + escapeHtml(appointment.payment_method));
     } else {
-      return 'Not recorded';
+      return '<span class="text-sub">Not recorded</span>';
     }
-    if (appointment.can_pay_online && Number(appointment.amount_due) > 0) {
-      parts.push('<button type="button" class="btn btn-sm btn-primary pay-online-btn" data-pay-online="' + Number(appointment.id) + '">Pay ' + peso(appointment.amount_due) + ' online</button>');
+    const button = appointment.can_pay_online && Number(appointment.amount_due) > 0
+      ? '<button type="button" class="btn btn-sm btn-primary pay-cell__btn" data-pay-online="' + Number(appointment.id) + '">' +
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>' +
+        'Pay ' + peso(appointment.amount_due) + '</button>'
+      : '';
+    return '<div class="pay-cell"><div class="pay-cell__top"><strong class="pay-cell__amount">' + peso(amount) + '</strong>' + badge + '</div>' +
+      (meta.length ? '<div class="pay-cell__meta">' + meta.join('<br>') + '</div>' : '') + button + '</div>';
+  }
+
+  function onlinePaymentSummaryHtml(appointment) {
+    const due = Number(appointment.amount_due) || 0;
+    const rows = [['Treatment', escapeHtml(appointment.service_name || 'Dental visit')],
+      ['Visit', escapeHtml((appointment.appointment_date || '') + ' · ' + (appointment.time_slot || ''))],
+      ['Dentist', escapeHtml(appointment.dentist_name || '—')]];
+    if (appointment.invoice_status && Number(appointment.invoice_paid) > 0) {
+      rows.push(['Bill total', peso(appointment.invoice_total)], ['Already paid', '− ' + peso(appointment.invoice_paid)]);
     }
-    return parts.join('');
+    return '<div class="pay-sheet">' +
+      '<dl class="pay-sheet__rows">' + rows.map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('') + '</dl>' +
+      '<div class="pay-sheet__total"><span>Amount to pay</span><strong>' + peso(due) + '</strong></div>' +
+      '<p class="pay-sheet__methods-label">You can pay with</p>' +
+      '<ul class="pay-sheet__methods"><li>GCash</li><li>Maya</li><li>Visa / Mastercard</li></ul>' +
+      '<p class="pay-sheet__secure"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>' +
+      'You\'ll finish paying on PayMongo\'s secure page, then come back here automatically. The clinic never sees your card or wallet details.</p>' +
+      '<p class="pay-sheet__refund"><strong>Refunds:</strong> if your visit is cancelled after you pay, contact the clinic. The clinic refunds the amount to the same card or e-wallet you paid with.</p>' +
+      '</div>';
   }
 
   document.addEventListener('click', async (event) => {
     const button = event.target.closest?.('[data-pay-online]');
     if (!button) return;
-    const ok = await confirmModal({
-      title: 'Pay online',
-      message: 'You will go to PayMongo\'s secure page to pay by GCash, Maya or card. Continue?',
-      confirmLabel: 'Continue to payment',
-    });
-    if (!ok) return;
+    const appointment = patientAppointmentsById.get(Number(button.dataset.payOnline));
+    if (!appointment) return;
+    const ok = await openModal('Review your payment', onlinePaymentSummaryHtml(appointment), [
+      { text: 'Cancel', class: 'btn-outline', value: false },
+      { text: 'Continue to pay ' + peso(appointment.amount_due), class: 'btn-primary', value: true },
+    ]);
+    if (ok !== true) return;
     const restore = setButtonLoading(button, 'Opening…');
     const result = await api.post('payments/online-start.php', { appointment_id: Number(button.dataset.payOnline) });
     if (result.success && result.data?.checkout_url) { window.location.assign(result.data.checkout_url); return; }
@@ -201,6 +235,8 @@ export function createAppointments({ el, getRole, getPatientId, refreshNotificat
     const res = await api.get('appointments/mine.php');
     if (!res.success) { showToast('Failed to load appointments.', 'error'); return; }
     const appts = (res.data || []).slice();
+    patientAppointmentsById.clear();
+    appts.forEach((appointment) => patientAppointmentsById.set(Number(appointment.id), appointment));
     if (seedAppointment?.id && !appts.some((appointment) => Number(appointment.id) === Number(seedAppointment.id))) {
       appts.unshift(seedAppointment);
     }

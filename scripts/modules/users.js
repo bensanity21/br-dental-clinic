@@ -3,8 +3,8 @@
 // Extracted from portal.js. Covers listing accounts, the create-account modal
 // and the archive page, which also deals in records rather than only users.
 
-import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=6';
-import { confirmModal } from '../portal-context.js?v=6';
+import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=7';
+import { confirmModal } from '../portal-context.js?v=7';
 import { createPager } from '../pagination.js?v=1';
 import { nameError, phoneError, emailError, dobCheck, isoToMdy, bindDigitsOnly, bindDobMask } from '../account-validation.js?v=2';
 

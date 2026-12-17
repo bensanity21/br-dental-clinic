@@ -1,5 +1,5 @@
 // scripts/modules/followups.js - Super Admin CRM follow-up / recall tasks.
-import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=6';
+import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=7';
 import { statusBadge as sharedStatusBadge } from '../status-badge.js?v=1';
 import { createPager } from '../pagination.js?v=1';
 

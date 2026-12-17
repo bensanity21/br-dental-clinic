@@ -2,9 +2,9 @@
 // Loads clinic details, services and dentists from the public API so the
 // marketing pages never hardcode information that lives in the database.
 
-import { api } from './api.js?v=14';
+import { api } from './api.js?v=15';
 import { escapeHtml } from './escape.js';
-import { readPendingBookingForFlow } from './booking-intent.js?v=4';
+import { readPendingBookingForFlow } from './booking-intent.js?v=7';
 import { serviceImage } from './service-images.js?v=1';
 
 /** Escape a value before putting it in HTML (shared helper; public-site alias). */
@@ -141,7 +141,7 @@ export function initBookingLinks() {
       });
       const chosenQuery = chosen.toString();
       try {
-        const response = await fetch(new URL('./api/auth/me.php', document.baseURI).href, { credentials: 'include', cache: 'no-store' });
+        const response = await fetch(new URL('./api/auth/me.php?optional=1', document.baseURI).href, { credentials: 'include', cache: 'no-store' });
         const body = response.ok ? await response.json() : null;
         const role = body?.data?.user?.role;
         if (role === 'patient') {
@@ -163,7 +163,7 @@ export function initBookingLinks() {
 /** Redirect signed-in visitors straight to their portal. */
 export async function redirectIfSignedIn() {
   try {
-    const res = await fetch(new URL('./api/auth/me.php', document.baseURI).href, {
+    const res = await fetch(new URL('./api/auth/me.php?optional=1', document.baseURI).href, {
       credentials: 'include',
       cache: 'no-store',
     });

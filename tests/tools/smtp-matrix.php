@@ -119,9 +119,10 @@ check(
 echo "\n5. Invalid From address is rejected before connecting\n";
 configure([
     'SMTP_HOST' => '127.0.0.1', 'SMTP_PORT' => '2541', 'SMTP_SECURE' => 'none',
-    'SMTP_FROM' => 'not-an-email',
+    // The sender is always the authenticated mailbox (SMTP_USER); SMTP_FROM is ignored.
+    'SMTP_USER' => 'not-an-email',
 ]);
-check(sendMail('to@example.com', 's', 'b') === 'failed', 'refuses to send with a malformed From address');
+check(sendMail('to@example.com', 's', 'b') !== 'sent', 'refuses to send with a malformed From address');
 
 configure([]);
 

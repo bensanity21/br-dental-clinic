@@ -1,8 +1,9 @@
 // scripts/modules/booking.js - patient booking form: summary, steps, slots, submit.
-import { showToast, confirmModal, escapeHtml, t } from '../portal-context.js?v=6';
-import { api } from '../api.js?v=14';
-import { readPendingBookingForFlow, clearPendingBooking, clearPendingBookingOnServer, clearGuestBookingDraft, clearPatientBookingFormDraftForUser } from '../booking-intent.js?v=6';
+import { showToast, confirmModal, escapeHtml, t } from '../portal-context.js?v=7';
+import { api } from '../api.js?v=15';
+import { readPendingBookingForFlow, clearPendingBooking, clearPendingBookingOnServer, clearGuestBookingDraft, clearPatientBookingFormDraftForUser } from '../booking-intent.js?v=7';
 import { setButtonLoading } from '../loading.js?v=1';
+import { enhancePaymentChoice } from '../payment-choice.js?v=1';
 
 const SLOT_REASONS = { booked: 'Booked', passed: 'Unavailable', closed: 'Closed', off: 'Outside hours' };
 const WEEKDAY_JS = { 0: 7, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 }; // Date.getDay() → ISO 1-7
@@ -18,6 +19,7 @@ const WEEKDAY_JS = { 0: 7, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 }; // Date.getDay(
 export function createBooking({ getServiceCatalog, onBooked, getSelectedDentistWeekdays, getPatientId }) {
   const bookTimeSelect = document.getElementById('book-time');
   const paymentMethodSelect = document.getElementById('book-payment-method');
+  enhancePaymentChoice('book-payment-method');
   const paymentCountrySelect = document.getElementById('book-payment-country');
   const paymentMobileInput = document.getElementById('book-payment-mobile');
   let bookingSlotsRequestId = 0;
@@ -147,6 +149,12 @@ export function createBooking({ getServiceCatalog, onBooked, getSelectedDentistW
 
   async function completePendingGuestBooking() {
     if (completingPendingBooking || bookingSubmitting) return;
+    // Submit at most once: a refresh of this page must never send it again.
+    const url = new URL(location.href);
+    if (url.searchParams.has('complete_booking')) {
+      url.searchParams.delete('complete_booking');
+      history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    }
     const pending = await readPendingBookingForFlow();
     if (!pending) {
       showToast('Your saved booking choice has expired. Please choose a time again.', 'error');
@@ -218,8 +226,17 @@ export function createBooking({ getServiceCatalog, onBooked, getSelectedDentistW
         showToast('Your appointment request was submitted successfully.');
         await onBooked(result.data);
       } else {
+        // The choices stay filled in the form; the saved choice is dropped so
+        // nothing retries by itself. The patient can press Submit again.
+        clearPendingBooking();
+        await clearPendingBookingOnServer();
         showToast(result.message || 'The appointment could not be completed. Review the saved choices and try again.', 'error');
       }
+    } catch (error) {
+      clearPendingBooking();
+      await clearPendingBookingOnServer();
+      console.error('Completing the saved booking failed:', error);
+      showToast('The appointment could not be completed. Review the saved choices and try again.', 'error');
     } finally {
       bookingSubmitting = false;
       completingPendingBooking = false;

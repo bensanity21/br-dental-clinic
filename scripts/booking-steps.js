@@ -15,8 +15,8 @@
 //   [data-bk-times]                   chip list for the time select
 //   [data-bk-review]                  review list (last step)
 
-import { api } from './api.js?v=14';
-import { createBookingCalendar, formatLongDate } from './booking-calendar.js?v=1';
+import { api } from './api.js?v=15';
+import { createBookingCalendar, formatLongDate } from './booking-calendar.js?v=2';
 
 const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 

@@ -1,9 +1,10 @@
 // Guest booking capture; the server only creates an appointment after patient sign-in.
-import { api } from './api.js?v=14';
-import { initSiteNav, initBookingLinks, loadClinicInfo, stampYear } from './site.js?v=13';
-import { GUEST_BOOKING_DRAFT_KEY, readPendingBookingForFlow, persistPendingBooking, clearPendingBookingOnServer, clearGuestBookingDraft } from './booking-intent.js?v=4';
+import { api } from './api.js?v=15';
+import { initSiteNav, initBookingLinks, loadClinicInfo, stampYear } from './site.js?v=15';
+import { GUEST_BOOKING_DRAFT_KEY, readPendingBookingForFlow, persistPendingBooking, clearPendingBookingOnServer, clearGuestBookingDraft } from './booking-intent.js?v=7';
 import { setButtonLoading } from './loading.js?v=1';
-import { createBookingSteps } from './booking-steps.js?v=5';
+import { createBookingSteps } from './booking-steps.js?v=6';
+import { enhancePaymentChoice } from './payment-choice.js?v=1';
 
 initSiteNav();
 initBookingLinks();
@@ -18,6 +19,7 @@ const timeSelect = document.getElementById('guest-book-time');
 const status = document.getElementById('guest-book-status');
 const authPanel = document.getElementById('guest-book-auth');
 const paymentMethod = document.getElementById('guest-payment-method');
+enhancePaymentChoice('guest-payment-method');
 const ecashFields = document.getElementById('guest-ecash-fields');
 const paymentCountry = document.getElementById('guest-payment-country');
 const paymentMobile = document.getElementById('guest-payment-mobile');
@@ -83,7 +85,7 @@ function localDateToday() {
 
 async function signedInRole() {
   try {
-    const response = await fetch(new URL('./api/auth/me.php', document.baseURI), { credentials: 'include', cache: 'no-store' });
+    const response = await fetch(new URL('./api/auth/me.php?optional=1', document.baseURI), { credentials: 'include', cache: 'no-store' });
     if (!response.ok) return '';
     const body = await response.json();
     return body?.success ? String(body?.data?.user?.role || '') : '';

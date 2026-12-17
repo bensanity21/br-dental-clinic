@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
-  <link rel="stylesheet" href="style.css?v=94">
+  <link rel="stylesheet" href="style.css?v=96">
 </head>
 <body>
   <a class="skip-link" href="#views-viewport">Skip to main content</a>
@@ -286,16 +286,19 @@
               </div>
 
               <div class="form-group">
-                <label for="book-payment-method">Preferred payment method <span class="req">*</span></label>
+                <label for="book-payment-method">How would you like to pay? <span class="req">*</span></label>
                 <select id="book-payment-method" required>
                   <option value="Cash">Cash at the clinic</option>
                   <option value="Card">Card at the clinic</option>
                   <option value="E-Wallet">E-wallet</option>
                   <option value="Bank Transfer">Bank transfer</option>
                 </select>
-                <span class="field-hint">Online checkout is not configured. This records your preference only; no charge is taken or marked paid. The clinic confirms payment after it is received.</span>
+                <div class="pay-note" role="note">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg>
+                  <p><strong>You won't be charged now.</strong> Pay at the clinic on the day of your visit. If online payment is available, a <em>Pay online</em> button appears in My Visits once the clinic approves your visit.</p>
+                </div>
               </div>
-              <div class="form-group"><label class="signup-consent-label"><input id="book-payment-ack" type="checkbox" required> I understand this is only a payment preference. No online payment has been collected or confirmed.</label></div>
+              <div class="form-group"><label class="signup-consent-label"><input id="book-payment-ack" type="checkbox" required> I understand this only saves how I plan to pay. Nothing is charged until I pay.</label></div>
               <div id="book-ecash-fields" class="grid-2col hidden">
                 <div class="form-group">
                   <label for="book-payment-country">Country code</label>
@@ -626,10 +629,10 @@
       </div>
     </div>
   </div>
-  <script type="module" src="scripts/api.js?v=13"></script>
+  <script type="module" src="scripts/api.js?v=15"></script>
   <script type="module" src="scripts/modal.js?v=13"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
   <script type="module" src="scripts/form-drafts.js?v=1"></script>
-  <script type="module" src="scripts/portal.js?v=130"></script>
+  <script type="module" src="scripts/portal.js?v=132"></script>
 </body>
 </html>

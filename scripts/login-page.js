@@ -1,8 +1,8 @@
 // scripts/login-page.js - Sign-in + structured unverified-email warning UX
 import { bindPasswordToggles, clearFieldErrors, setAuthAlert, showFieldError, validateEmail } from "./helpers.js";
-import { api, redirectIfSignedIn, setCsrfToken } from "./api.js?v=14";
+import { api, redirectIfSignedIn, setCsrfToken } from "./api.js?v=15";
 import { showToast } from "./toast.js";
-import { readPendingBooking } from './booking-intent.js?v=4';
+import { readPendingBooking } from './booking-intent.js?v=7';
 
 bindPasswordToggles();
 
@@ -216,5 +216,5 @@ if (form) {
   });
 }
 
-import { loadClinicInfo } from './clinic-info.js?v=3';
+import { loadClinicInfo } from './clinic-info.js?v=4';
 loadClinicInfo();

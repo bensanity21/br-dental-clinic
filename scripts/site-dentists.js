@@ -2,9 +2,9 @@
 // appointment date picker.
 import {
   esc, initials, loadClinicInfo, loadDentists, initSiteNav, initBookingLinks, stampYear,
-} from './site.js?v=13';
+} from './site.js?v=15';
 import { renderAllClinicHours } from './clinic-hours.js?v=1';
-import { createBookingCalendar, formatLongDate } from './booking-calendar.js?v=1';
+import { createBookingCalendar, formatLongDate } from './booking-calendar.js?v=2';
 
 const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 

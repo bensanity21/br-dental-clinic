@@ -2,7 +2,7 @@
 // Resolve endpoints relative to the current page so the app works from any folder name.
 // Consistent JSON: { success, message, data }
 // Auto-redirects to login on session expiry (401)
-import { readPendingBooking } from './booking-intent.js?v=4';
+import { readPendingBooking } from './booking-intent.js?v=7';
 
 const API_BASE = new URL('./api/', document.baseURI).href.replace(/\/$/, '');
 let csrfToken = '';
@@ -140,7 +140,7 @@ export const api = {
 
 export async function getSessionUser() {
   try {
-    const res = await fetch(`${API_BASE}/auth/me.php`, { credentials: 'include', cache: 'no-store' });
+    const res = await fetch(`${API_BASE}/auth/me.php?optional=1`, { credentials: 'include', cache: 'no-store' });
     if (!res.ok) return null;
     const body = await res.json();
     return body && body.success ? body.data : null;

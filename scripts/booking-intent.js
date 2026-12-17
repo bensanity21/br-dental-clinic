@@ -64,7 +64,7 @@ export async function persistPendingBooking(selection) {
   const savedLocally = savePendingBooking(normalized);
   try {
     let csrfToken = '';
-    const sessionResponse = await fetch(new URL('./api/auth/me.php', document.baseURI), {
+    const sessionResponse = await fetch(new URL('./api/auth/me.php?optional=1', document.baseURI), {
       credentials: 'include', cache: 'no-store', headers: { Accept: 'application/json' },
     });
     if (sessionResponse.ok) {
@@ -113,7 +113,7 @@ export async function readPendingBookingForFlow() {
 export async function clearPendingBookingOnServer() {
   removePending();
   try {
-    const sessionResponse = await fetch(new URL('./api/auth/me.php', document.baseURI), {
+    const sessionResponse = await fetch(new URL('./api/auth/me.php?optional=1', document.baseURI), {
       credentials: 'include', cache: 'no-store', headers: { Accept: 'application/json' },
     });
     const sessionBody = sessionResponse.ok ? await sessionResponse.json() : null;

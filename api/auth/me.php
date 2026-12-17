@@ -5,6 +5,14 @@ require_once '../../includes/auth.php';
 require_once '../../includes/response.php';
 require_once '../../includes/phone.php';
 
+// Public pages only want to know whether someone is signed in. With
+// ?optional=1 a signed-out visitor gets 200 and user: null instead of a 401,
+// so browsers do not log an error on every public page. The portal keeps
+// calling without it and still gets 401, which sends it to the sign-in page.
+if (($_GET['optional'] ?? '') === '1' && empty($_SESSION['user_id'])) {
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    respondSuccess('Not signed in', ['user' => null, 'dentist' => null]);
+}
 requireLogin();
 try {
 $user = currentUser();

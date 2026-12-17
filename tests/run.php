@@ -821,11 +821,24 @@ try {
             'role'     => 'super-admin', // ignored: the server hard-codes patient
         ]));
         $t->eq(true, $r['success'] ?? null, 'public signup succeeds (accents, ñ, upper-case Gmail domain)');
+        // A new sign-up waits in pending_patient_signups until its email is
+        // verified. Verify it the way the emailed link does: swap the stored
+        // token hash for one whose raw token the test knows, then post it.
+        $signupPdo = testPdoFor(TEST_DB);
+        $pendingLookup = $signupPdo->prepare('SELECT id FROM pending_patient_signups WHERE email = ?');
+        $pendingLookup->execute([$signupEmail]);
+        $pendingSignupId = (int)$pendingLookup->fetchColumn();
+        $t->ok($pendingSignupId > 0, 'signup waits for email verification before creating the account');
+        $verifyToken = bin2hex(random_bytes(32));
+        $signupPdo->prepare('UPDATE email_verifications SET token_hash = ? WHERE pending_signup_id = ? AND used_at IS NULL')
+            ->execute([hash('sha256', $verifyToken), $pendingSignupId]);
+        [$s, $r] = (new TestClient('signup-verify'))->post('api/auth/verify-email.php', ['token' => $verifyToken]);
+        $t->eq(true, $r['success'] ?? null, 'verifying the email creates the patient account');
         $check = testPdoFor(TEST_DB)->prepare("SELECT id, role, privacy_policy_version, privacy_consent_at, patient_code FROM users WHERE email = ?");
         $check->execute([$signupEmail]);
         $created = $check->fetch(PDO::FETCH_ASSOC);
         $t->eq('patient', $created['role'] ?? null, 'public signup forces role=patient even when admin is requested');
-        $t->eq('2026-12-01', $created['privacy_policy_version'] ?? null, 'signup records the accepted policy version');
+        $t->eq('2026-12-17', $created['privacy_policy_version'] ?? null, 'signup records the accepted policy version');
         $t->ok(!empty($created['privacy_consent_at']), 'signup records a database consent timestamp');
         $t->ok(!empty($created['patient_code']), 'signup assigns a patient ID');
         [$s, $r] = $admin->get('api/users/patient-profile.php?id=' . (int)($created['id'] ?? 0));
@@ -1940,5 +1953,14 @@ try {
 }
 
 printf("\nCompleted in %.1fs\n", microtime(true) - $started);
-echo "Test server left running on " . TEST_BASE . " (stop with: php tests/stop-server.php)\n";
+// In a terminal the server stays up so the next run starts faster. When the
+// output is piped or redirected (| tail, > file), stop it: on Windows the
+// server inherits that pipe, so a running server would keep the pipe open
+// and the command would never finish.
+if (function_exists('stream_isatty') && !stream_isatty(STDOUT)) {
+    testStopServer();
+    echo "Test server stopped.\n";
+} else {
+    echo "Test server left running on " . TEST_BASE . " (stop with: php tests/stop-server.php)\n";
+}
 exit($t->summary());

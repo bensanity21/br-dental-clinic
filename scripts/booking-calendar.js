@@ -5,7 +5,7 @@
 // dates are shown but cannot be chosen. Keyboard: arrow keys move by day/week,
 // Home/End jump within the week, PageUp/PageDown change month, Enter/Space pick.
 
-import { api } from './api.js?v=14';
+import { api } from './api.js?v=15';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WEEKDAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

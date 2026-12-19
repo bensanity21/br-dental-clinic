@@ -90,7 +90,7 @@ if (!is_string($password) || strlen($password) < SIGNUP_MIN_PASSWORD) {
     $addError('password', 'Password must not exceed 72 characters.');
 }
 if (!$privacyPolicyAccepted) {
-    $addError('privacy_policy_accepted', 'Please agree to the Privacy Policy before creating your account.');
+    $addError('privacy_policy_accepted', 'Please agree to the Terms of Service and Privacy Policy before creating your account.');
 }
 if ($fieldErrors) {
     $status = isset($fieldErrors['password']) && count($fieldErrors) === 1 ? 400 : 422;

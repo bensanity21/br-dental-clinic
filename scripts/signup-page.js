@@ -157,7 +157,7 @@ if (form) {
       showFieldError("signup-address", "Enter a complete address (5 to 255 characters)."); valid = false;
     }
     if (!privacyConsent?.checked) {
-      showFieldError('signup-privacy-consent', 'You must agree to the Privacy Policy to create an account.');
+      showFieldError('signup-privacy-consent', 'You must agree to the Terms of Service and Privacy Policy to create an account.');
       valid = false;
     }
     const passwordBytes = new TextEncoder().encode(password).length;

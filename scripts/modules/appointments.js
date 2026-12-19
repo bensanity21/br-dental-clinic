@@ -60,6 +60,11 @@ export function createAppointments({ el, getRole, getPatientId, refreshNotificat
     if (!match) return 0;
     return ((Number(match[1]) % 12) + (match[3].toUpperCase() === 'PM' ? 12 : 0)) * 60 + Number(match[2]);
   };
+  // Date on the first line and time on a muted second line, so long dates never wrap mid-way.
+  function patientDateCell(date, time) {
+    const [day, clock] = String(patientDateTime(date, time)).split(' · ');
+    return '<span class="cell-primary cell-nowrap">' + escapeHtml(day || '') + '</span>' + (clock ? '<span class="cell-sub">' + escapeHtml(clock) + '</span>' : '');
+  }
   let patientStatusFilter = 'All';
   let patientAppointmentsForFilter = [];
 
@@ -86,19 +91,16 @@ export function createAppointments({ el, getRole, getPatientId, refreshNotificat
       return;
     }
     el.patientAppointmentsTbody.innerHTML = visible.map((a) => {
-      const remaining = Math.max(0, Number(a.invoice_total) - Number(a.invoice_paid));
-      const paymentDetail = a.invoice_status === 'Partially paid' && remaining > 0.004
-        ? '<button type="button" class="patient-payment-details" data-patient-payment-details="' + Number(a.id) + '">View Details</button>' : '';
       return '<tr data-focus-key="appointment-' + Number(a.id) + '">' +
-        '<td>' + escapeHtml(patientDateTime(a.appointment_date, a.time_slot)) + '</td>' +
-        '<td>' + escapeHtml(a.service_name || '') + (a.visit_type ? '<div class="text-sub">' + escapeHtml(a.visit_type) + '</div>' : '') + '</td>' +
+        '<td>' + patientDateCell(a.appointment_date, a.time_slot) + '</td>' +
+        '<td><span class="cell-primary">' + escapeHtml(a.service_name || '') + '</span>' + (a.visit_type ? '<span class="cell-sub">' + escapeHtml(a.visit_type) + '</span>' : '') + '</td>' +
         '<td>' + escapeHtml(a.dentist_name || '') + '</td>' +
-        '<td>' + statusBadge(a.status || 'Pending') + paymentDetail + '</td>' +
+        '<td>' + statusBadge(a.status || 'Pending') + '</td>' +
         '<td>' + patientPaymentSummary(a) + '</td>' +
         '<td>' + (a.status === 'Pending' || a.status === 'Approved'
-          ? '<div class="action-links"><button type="button" class="action-link action-link--gray" data-patient-appointment-action="reschedule" data-appointment-id="' + Number(a.id) + '" data-appointment-date="' + escapeHtml(a.appointment_date) + '">Reschedule</button>' +
-            '<button type="button" class="action-link action-link--red" data-patient-appointment-action="cancel" data-appointment-id="' + Number(a.id) + '">Cancel</button></div>'
-          : '-') + '</td>' +
+          ? '<div class="row-actions"><button type="button" class="row-btn" data-patient-appointment-action="reschedule" data-appointment-id="' + Number(a.id) + '" data-appointment-date="' + escapeHtml(a.appointment_date) + '">Reschedule</button>' +
+            '<button type="button" class="row-btn row-btn--danger" data-patient-appointment-action="cancel" data-appointment-id="' + Number(a.id) + '">Cancel</button></div>'
+          : '<span class="cell-empty" aria-label="No actions">—</span>') + '</td>' +
         '</tr>';
     }).join('');
   }
@@ -159,7 +161,10 @@ export function createAppointments({ el, getRole, getPatientId, refreshNotificat
       badge = state === 'Paid' ? payBadge('Paid', 'paid')
         : state === 'Partially paid' ? payBadge('Partially paid', 'partial')
           : state === 'Cancelled' ? payBadge('Cancelled', 'muted') : total <= 0 ? payBadge('No charge', 'muted') : payBadge('Unpaid', 'due');
-      if (paid > 0 && total - paid > 0.004) meta.push('Paid ' + peso(paid) + ' · Balance <strong>' + peso(total - paid) + '</strong>');
+      if (paid > 0 && total - paid > 0.004) {
+        meta.push('Paid ' + peso(paid) + ' · Balance <strong>' + peso(total - paid) + '</strong>');
+        meta.push('<button type="button" class="pay-cell__link" data-patient-payment-details="' + Number(appointment.id) + '">View breakdown</button>');
+      }
     } else if (appointment.payment_method) {
       const status = appointment.payment_status || 'Pending';
       amount = Number(appointment.payment_amount) || 0;
@@ -271,12 +276,12 @@ export function createAppointments({ el, getRole, getPatientId, refreshNotificat
         record.prescribed_medication && ('Medication: ' + record.prescribed_medication),
         record.clinical_notes,
       ].filter(Boolean).join(' · ');
-      return '<tr data-focus-key="record-' + Number(record.id) + '"><td>' + escapeHtml(patientDateTime(record.record_date)) + '</td>' +
-        '<td>' + escapeHtml(record.treatment_procedure || 'Dental visit') + (record.visit_type ? '<div class="text-sub">' + escapeHtml(record.visit_type) + '</div>' : '') + '</td>' +
-        '<td>' + escapeHtml(summary || 'Visit details recorded by the clinic.') + '</td>' +
-        '<td>' + escapeHtml(record.follow_up_date ? patientDateTime(record.follow_up_date) : '—') + '</td>' +
-        '<td><button type="button" class="btn btn-sm btn-outline" data-patient-record-details="' + Number(record.id) + '">Details</button> ' +
-          (Number(record.image_count) > 0 ? '<button type="button" class="btn btn-sm btn-outline" data-patient-record-images="' + Number(record.id) + '">Images (' + Number(record.image_count) + ')</button>' : '') + '</td></tr>';
+      return '<tr data-focus-key="record-' + Number(record.id) + '"><td><span class="cell-primary cell-nowrap">' + escapeHtml(patientDateTime(record.record_date)) + '</span></td>' +
+        '<td><span class="cell-primary">' + escapeHtml(record.treatment_procedure || 'Dental visit') + '</span>' + (record.visit_type ? '<span class="cell-sub">' + escapeHtml(record.visit_type) + '</span>' : '') + '</td>' +
+        '<td>' + (summary ? '<span class="cell-clamp" title="' + escapeHtml(summary) + '">' + escapeHtml(summary) + '</span>' : '<span class="cell-empty">No notes added</span>') + '</td>' +
+        '<td>' + (record.follow_up_date ? '<span class="cell-nowrap">' + escapeHtml(patientDateTime(record.follow_up_date)) + '</span>' : '<span class="cell-empty" aria-label="No follow-up">—</span>') + '</td>' +
+        '<td><div class="row-actions"><button type="button" class="row-btn" data-patient-record-details="' + Number(record.id) + '">View details</button>' +
+          (Number(record.image_count) > 0 ? '<button type="button" class="row-btn" data-patient-record-images="' + Number(record.id) + '">Images (' + Number(record.image_count) + ')</button>' : '') + '</div></td></tr>';
     }).join('');
   }
 

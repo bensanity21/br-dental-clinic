@@ -33,7 +33,7 @@ import { renderFollowUps, initFollowUps, focusFollowUp } from './modules/followu
 import { renderTransactions, initTransactions, focusTransaction } from './modules/transactions.js?v=9';
 import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=6';
 import { applyAppearance } from './appearance.js?v=1';
-import { createPatientHome } from './modules/patient-home.js?v=11';
+import { createPatientHome } from './modules/patient-home.js?v=12';
 
 let currentUser = null;
 let role = '';

@@ -177,5 +177,9 @@ export function createPatientHome({ getUser, getCatalog, loadServices, onBookSer
     await Promise.all([renderNextAppointment(), renderHomeServices()]);
   }
 
+  // Bind right away: the section tabs on My Visits must work even when the
+  // portal opens there directly (refresh, bookmark, link) and Home never rendered.
+  // Every handler here only reacts to patient-page data-ph-* elements.
+  bind();
   return { render, renderNextAppointment, renderHomeServices, openVisitsSection };
 }

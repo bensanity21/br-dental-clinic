@@ -838,7 +838,7 @@ try {
         $check->execute([$signupEmail]);
         $created = $check->fetch(PDO::FETCH_ASSOC);
         $t->eq('patient', $created['role'] ?? null, 'public signup forces role=patient even when admin is requested');
-        $t->eq('2026-12-17', $created['privacy_policy_version'] ?? null, 'signup records the accepted policy version');
+        $t->eq('2026-12-19', $created['privacy_policy_version'] ?? null, 'signup records the accepted policy version');
         $t->ok(!empty($created['privacy_consent_at']), 'signup records a database consent timestamp');
         $t->ok(!empty($created['patient_code']), 'signup assigns a patient ID');
         [$s, $r] = $admin->get('api/users/patient-profile.php?id=' . (int)($created['id'] ?? 0));

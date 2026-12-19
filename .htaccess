@@ -89,16 +89,16 @@ Options -Indexes
     # query parameters such as the booking intent intact.
     RewriteRule ^index\.html$ ./ [R=302,L,NE]
     RewriteRule ^dentist\.html$ dentists [R=302,L,NE]
-    RewriteRule ^(login|signup|services|dentists|about|privacy|forgot-password|reset-password|verify-email)\.html$ $1 [R=302,L,NE]
+    RewriteRule ^(login|signup|services|dentists|about|privacy|terms|forgot-password|reset-password|verify-email)\.html$ $1 [R=302,L,NE]
     RewriteRule ^user\.html$ patient [R=302,L,NE]
     RewriteRule ^admin\.html$ admin [R=302,L,NE]
     RewriteRule ^dentist/?$ dentists [R=302,L,NE]
-    RewriteRule ^(login|signup|services|dentists|about|privacy|forgot-password|reset-password|verify-email|book|patient|admin)/$ $1 [R=302,L,NE]
+    RewriteRule ^(login|signup|services|dentists|about|privacy|terms|forgot-password|reset-password|verify-email|book|patient|admin)/$ $1 [R=302,L,NE]
 
     # Public pages keep their existing HTML templates. The portal entry points
     # go through PHP guards before their static shells are included.
     RewriteRule ^$ index.html [END]
-    RewriteRule ^(login|signup|services|dentists|about|privacy|forgot-password|reset-password|verify-email|book)/?$ $1.html [END]
+    RewriteRule ^(login|signup|services|dentists|about|privacy|terms|forgot-password|reset-password|verify-email|book)/?$ $1.html [END]
     RewriteRule ^patient/?$ patient.php [END]
     RewriteRule ^admin/?$ admin.php [END]
 
@@ -186,7 +186,7 @@ ErrorDocument 404 /brdentalclinic/404.html
     </FilesMatch>
     # Public marketing HTML: very short cache so content/fixes appear immediately.
     # Auth/portal shells above force no-store via a more specific FilesMatch.
-    <FilesMatch "^(index|about|services|dentists|privacy|404)\.html$">
+    <FilesMatch "^(index|about|services|dentists|privacy|terms|404)\.html$">
         Header set Cache-Control "public, max-age=60"
     </FilesMatch>
 </IfModule>

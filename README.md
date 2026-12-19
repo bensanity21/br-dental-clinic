@@ -107,6 +107,39 @@ Use your folder name in the URL if you cloned under a different folder.
 
 ---
 
+## Publishing online (shared PHP hosting)
+
+The site needs **PHP 8.1+ and MySQL/MariaDB** (for example InfinityFree or Hostinger).
+Static hosts such as Netlify or Vercel cannot run it. Full server details are in
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); this is the short version for a hosting panel.
+
+1. **Create a MySQL database** in the hosting panel and note its host, name, user and password.
+2. **Import `clinic.sql`** with the host's phpMyAdmin, then `database/migrate-online-payments.sql`
+   once PayMongo is ready. Never upload anything from `backups/` or a dump of a local database
+   (they contain patient data).
+3. **Upload the files** to the web folder (`htdocs` or `public_html`) by File Manager or FTP.
+   Leave out `backups/`, `tests/`, `.git/`, `docs/` and `private-storage/`.
+   Upload `vendor/` (email sending needs it) or run `composer install` on the host.
+4. **Create `config/secrets.local.php` on the host only** with the host's database login,
+   `app_base_url` (your `https://` address, no trailing slash), the SMTP settings and a
+   **new** encryption key (`current_key`). Keep a copy of that key somewhere safe: without it,
+   encrypted patient fields can never be read again.
+5. **Production mode:** set `APP_ENV=production` and `BR_DENTAL_PRIVATE_STORAGE_PATH`
+   (a folder **outside** the web folder) in the panel's environment settings. If the host has
+   none, ask its support how to set environment variables; some accept `SetEnv` lines in `.htaccess`.
+6. **Fix the 404 page path** in `.htaccess`: `ErrorDocument 404 /brdentalclinic/404.html`
+   becomes `ErrorDocument 404 /404.html` when the site is at the domain root.
+7. **Replace `YOUR-DOMAIN.example`** with your real domain in `sitemap.xml`, `robots.txt`
+   and the `canonical`/`og:` tags of the public pages.
+8. **Turn on HTTPS** (free SSL) in the panel. `.htaccess` then sends every `http://` visit to `https://`.
+9. **Set the admin password** with `php database/set-password.php admin@brdental.com --generate` if the host gives you a
+   terminal. Without a terminal, make a hash on your own computer with
+   `php -r "echo password_hash('NEW-PASSWORD', PASSWORD_BCRYPT);"` and paste it into the admin
+   row's `password_hash` column in phpMyAdmin. Use a new, strong password.
+10. **Test**: sign up, verify the email, book, sign in as staff, and open `/terms` and `/privacy`.
+
+---
+
 ## Optional email
 
 Password-reset mail needs SMTP settings in `config/secrets.local.php` and `composer install`. See [docs/SETUP.md](docs/SETUP.md).

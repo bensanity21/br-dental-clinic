@@ -1,6 +1,6 @@
 // Shared service card markup for the patient home and Services views.
 import { escapeHtml } from './escape.js';
-import { serviceMediaHtml } from './service-media.js?v=3';
+import { serviceMediaHtml } from './service-media.js?v=4';
 
 export function renderPatientServiceCard(service, bookingAttribute) {
   const name = escapeHtml(service.service_name || 'Dental service');

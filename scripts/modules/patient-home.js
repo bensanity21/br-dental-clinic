@@ -6,8 +6,8 @@
 // loads: appointments/mine.php and the active service catalog.
 import { api } from '../api.js?v=15';
 import { escapeHtml } from '../escape.js';
-import { bindServiceMediaFallback } from '../service-media.js?v=3';
-import { renderPatientServiceCard } from '../service-card.js?v=1';
+import { bindServiceMediaFallback } from '../service-media.js?v=4';
+import { renderPatientServiceCard } from '../service-card.js?v=2';
 import { isPatientVisibleService } from '../service-visibility.js';
 import { formatClinicDate } from '../date-format.js?v=1';
 

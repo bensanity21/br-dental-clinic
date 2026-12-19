@@ -1,11 +1,11 @@
 // scripts/modules/services.js - service catalog, cards, admin CRUD forms.
 // UX: search + page-size + top/bottom pagination, compact cards, scroll-to-top.
 import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=7';
-import { serviceMediaHtml, bindServiceMediaFallback } from '../service-media.js?v=3';
-import { serviceImage } from '../service-images.js?v=1';
+import { serviceMediaHtml, bindServiceMediaFallback } from '../service-media.js?v=4';
+import { serviceImage } from '../service-images.js?v=2';
 import { statusBadge } from '../status-badge.js?v=1';
 import { createPager } from '../pagination.js?v=1';
-import { renderPatientServiceCard } from '../service-card.js?v=1';
+import { renderPatientServiceCard } from '../service-card.js?v=2';
 import { isPatientVisibleService } from '../service-visibility.js';
 
 // Cards: 9 per page (a 3-column grid), with 9 / 18 / 36 to choose from.

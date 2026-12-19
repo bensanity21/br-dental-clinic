@@ -26,14 +26,14 @@ import { createAppointments } from './modules/appointments.js?v=23';
 import { createBooking } from './modules/booking.js?v=14';
 import { createBookingSteps } from './booking-steps.js?v=6';
 import { patientBookingFormDraftKey, clearPatientBookingFormDraftForUser, clearGuestBookingDraft } from './booking-intent.js?v=7';
-import { createServices } from './modules/services.js?v=16';
+import { createServices } from './modules/services.js?v=17';
 import { createDentists } from './modules/dentists.js?v=7';
 import { createDashboard } from './modules/dashboard.js?v=9';
 import { renderFollowUps, initFollowUps, focusFollowUp } from './modules/followups.js?v=11';
 import { renderTransactions, initTransactions, focusTransaction } from './modules/transactions.js?v=9';
 import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=6';
 import { applyAppearance } from './appearance.js?v=1';
-import { createPatientHome } from './modules/patient-home.js?v=10';
+import { createPatientHome } from './modules/patient-home.js?v=11';
 
 let currentUser = null;
 let role = '';

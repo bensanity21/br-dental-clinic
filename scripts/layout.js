@@ -15,6 +15,7 @@ const FOOTER_ITEMS = [
   { href: './dentists', label: 'Dentists' },
   { href: './about', label: 'About &amp; Contact' },
   { href: './privacy', label: 'Privacy' },
+  { href: './terms', label: 'Terms' },
   { href: './login', label: 'Sign in' },
 ];
 

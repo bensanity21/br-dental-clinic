@@ -11,7 +11,7 @@ require_once "../includes/response.php";
 require_once "../includes/encrypt.php";
 require_once "../includes/phone.php";
 
-const PRIVACY_POLICY_VERSION = '2026-12-17';
+const PRIVACY_POLICY_VERSION = '2026-12-19';
 
 requireSameOriginJsonMutation();
 

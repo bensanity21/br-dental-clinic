@@ -51,6 +51,8 @@
 .site-section--tint { background: var(--bg-main); }
 .site-section-head { max-width: 42rem; margin: 0 auto 1.5rem; text-align: center; }
 .site-section-head h2 { margin: 0 0 0.45rem; font-size: clamp(1.3rem, 2.4vw, 1.75rem); letter-spacing: -0.015em; }
+/* A page's main heading inside a section head looks the same as the h2 version. */
+.site-section-head h1 { margin: 0 0 0.45rem; font-size: clamp(1.3rem, 2.4vw, 1.75rem); letter-spacing: -0.015em; }
 .site-section-head p { margin: 0; color: var(--text-muted); line-height: 1.6; font-size: 0.96rem; }
 
 .site-grid { display: grid; gap: 1rem; }

@@ -2,7 +2,7 @@
 import {
   esc, peso, duration, loadClinicInfo, loadServices, serviceImage,
   initSiteNav, initBookingLinks, stampYear,
-} from './site.js?v=18';
+} from './site.js?v=19';
 
 initSiteNav();
 initBookingLinks();
@@ -52,9 +52,12 @@ function paintServices() {
   }).join('') + pagination(servicePage, pages);
 }
 
-async function renderServices() {
+function renderServices() {
   if (!list) return;
-  const services = await loadServices();
+  loadServices((services, { changed }) => { if (changed) showServices(services); });
+}
+
+function showServices(services) {
   list.classList.remove('list-loading');
 
   if (!services.length) {

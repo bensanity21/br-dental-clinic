@@ -3,6 +3,7 @@
 // Consistent JSON: { success, message, data }
 // Auto-redirects to login on session expiry (401)
 import { readPendingBooking } from './booking-intent.js?v=8';
+import { startWork } from './click-feedback.js?v=2';
 
 const API_BASE = new URL('./api/', document.baseURI).href.replace(/\/$/, '');
 let csrfToken = '';
@@ -35,6 +36,35 @@ async function refreshCsrfToken() {
     return await csrfRefreshInFlight;
   } finally {
     csrfRefreshInFlight = null;
+  }
+}
+
+// Several parts of a page often ask for the same list at the same moment. They
+// share one request; nothing is kept once it has been answered.
+const readsInFlight = new Map();
+
+function sharedRead(path, options) {
+  if (Object.keys(options).length) return apiRequest(path, { ...options, method: 'GET' });
+  let read = readsInFlight.get(path);
+  if (!read) {
+    read = apiRequest(path, { method: 'GET' }).finally(() => {
+      if (readsInFlight.get(path) === read) readsInFlight.delete(path);
+    });
+    readsInFlight.set(path, read);
+  }
+  // Each caller gets its own copy, so one cannot change another's data.
+  return read.then((result) => structuredClone(result));
+}
+
+/** Send a change. A list requested before it was saved must not be reused after. */
+async function sendChange(path, options) {
+  const finishWork = startWork();
+  readsInFlight.clear();
+  try {
+    return await apiRequest(path, options);
+  } finally {
+    readsInFlight.clear();
+    finishWork();
   }
 }
 
@@ -139,11 +169,11 @@ async function apiRequest(path, options = {}) {
 }
 
 export const api = {
-  get: (path, options = {}) => apiRequest(path, { ...options, method: 'GET' }),
-  post: (path, body) => apiRequest(path, { method: 'POST', body }),
-  patch: (path, body) => apiRequest(path, { method: 'PATCH', body }),
-  del: (path, body) => apiRequest(path, { method: 'DELETE', body }),
-  upload: (path, formData) => apiRequest(path, { method: 'POST', body: formData }),
+  get: (path, options = {}) => sharedRead(path, options),
+  post: (path, body) => sendChange(path, { method: 'POST', body }),
+  patch: (path, body) => sendChange(path, { method: 'PATCH', body }),
+  del: (path, body) => sendChange(path, { method: 'DELETE', body }),
+  upload: (path, formData) => sendChange(path, { method: 'POST', body: formData }),
 };
 
 export async function getSessionUser() {

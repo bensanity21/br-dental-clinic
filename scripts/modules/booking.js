@@ -1,8 +1,8 @@
 // scripts/modules/booking.js - patient booking form: summary, steps, slots, submit.
-import { showToast, confirmModal, escapeHtml, t } from '../portal-context.js?v=8';
-import { api } from '../api.js?v=16';
+import { showToast, confirmModal, escapeHtml, t } from '../portal-context.js?v=9';
+import { api } from '../api.js?v=17';
 import { readPendingBookingForFlow, clearPendingBooking, clearPendingBookingOnServer, clearGuestBookingDraft, clearPatientBookingFormDraftForUser } from '../booking-intent.js?v=8';
-import { setButtonLoading } from '../loading.js?v=1';
+import { setButtonLoading } from '../loading.js?v=3';
 import { enhancePaymentChoice } from '../payment-choice.js?v=1';
 
 const SLOT_REASONS = { booked: 'Booked', passed: 'Unavailable', closed: 'Closed', off: 'Outside hours' };
@@ -288,14 +288,15 @@ export function createBooking({ getServiceCatalog, onBooked, getSelectedDentistW
             ...payment,
           });
           if (res.success) {
-            await clearPendingBookingOnServer();
+            // Booked: show it now while the saved choice is cleared.
+            const cleared = clearPendingBookingOnServer();
             clearGuestBookingDraft();
             clearPatientBookingFormDraftForUser(getPatientId?.());
             showToast('Appointment booked successfully!');
             form.reset();
             updatePaymentFields();
             await onBooked(res.data);
-            await refreshBookingSlots();
+            await Promise.all([cleared, refreshBookingSlots()]);
           } else {
             showToast(res.message || 'Booking failed.', 'error');
             await refreshBookingSlots();

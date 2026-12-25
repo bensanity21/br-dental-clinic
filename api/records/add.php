@@ -250,21 +250,33 @@ try {
     respondError('Could not save the clinical record. Please try again.', null, 500);
 }
 
+// Emails go out after the reply, so saving a record does not wait for the mail
+// server. Each result is recorded once it is known.
 $emailStatuses = [];
+$emailDeliveries = [];
 foreach ($patientFollowupEmails as $deliveryRequest) {
-    $deliveryStatus = $deliveryRequest['to'] !== ''
-        ? sendAppointmentEmail($deliveryRequest['to'], $deliveryRequest['context'])
-        : 'skipped';
-    try {
+    $followupAppointmentId = (int)$deliveryRequest['appointment_id'];
+    $saveDelivery = static function (string $delivery) use ($pdo, $followupAppointmentId): void {
         $pdo->prepare('UPDATE appointment_followup_notifications SET email_status = ?, attempted_at = NOW(), delivered_at = ? WHERE appointment_id = ?')
-            ->execute([$deliveryStatus, $deliveryStatus === 'sent' ? date('Y-m-d H:i:s') : null, $deliveryRequest['appointment_id']]);
-    } catch (Throwable $e) {
-        $deliveryStatus = 'pending';
-        error_log('Clinical follow-up email status could not be saved for appointment #' . (int)$deliveryRequest['appointment_id'] . '.');
+            ->execute([$delivery, $delivery === 'sent' ? date('Y-m-d H:i:s') : null, $followupAppointmentId]);
+    };
+    if ($deliveryRequest['to'] !== '') {
+        // Queued only: never report an email as delivered before it is.
+        $deliveryStatus = mailerConfigured() ? 'queued' : 'not-configured';
+        $emailDeliveries[] = ['to' => $deliveryRequest['to'], 'context' => $deliveryRequest['context'],
+            'label' => 'orthodontic-follow-up', 'after_result' => $saveDelivery];
+    } else {
+        $deliveryStatus = 'skipped';
+        try {
+            $saveDelivery($deliveryStatus);
+        } catch (Throwable $e) {
+            $deliveryStatus = 'pending';
+            error_log('Clinical follow-up email status could not be saved for appointment #' . $followupAppointmentId . '.');
+        }
     }
-    $emailStatuses[] = ['appointment_id' => (int)$deliveryRequest['appointment_id'], 'status' => $deliveryStatus];
+    $emailStatuses[] = ['appointment_id' => $followupAppointmentId, 'status' => $deliveryStatus];
 }
-if ($clinicFollowupEmails) sendAppointmentEmailsAfterResponse($clinicFollowupEmails);
+sendAppointmentEmailsAfterResponse(array_merge($emailDeliveries, $clinicFollowupEmails));
 respondSuccess('Clinical record added', [
     'id' => $recordId,
     'patient_id' => $patientId,

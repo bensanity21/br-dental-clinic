@@ -9,7 +9,22 @@
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <meta name="theme-color" content="#116d5b">
-  <link rel="stylesheet" href="style.css?v=106">
+  <link rel="stylesheet" href="style.css?v=110">
+  <!-- preload:start (written by tools/update-preloads.php) -->
+  <link rel="preload" as="style" href="css/base.css?v=5">
+  <link rel="preload" as="style" href="css/auth.css?v=5">
+  <link rel="preload" as="style" href="css/portal.css?v=19">
+  <link rel="preload" as="style" href="css/public.css?v=10">
+  <link rel="preload" as="style" href="css/refinements.css?v=27">
+  <link rel="preload" as="style" href="css/redesign.css?v=38">
+  <link rel="modulepreload" href="scripts/api.js?v=17">
+  <link rel="modulepreload" href="scripts/booking-intent.js?v=8">
+  <link rel="modulepreload" href="scripts/click-feedback.js?v=2">
+  <link rel="modulepreload" href="scripts/toast.js?v=5">
+  <link rel="modulepreload" href="scripts/escape.js">
+  <link rel="modulepreload" href="scripts/form-drafts.js?v=1">
+  <link rel="modulepreload" href="scripts/verify-email.js?v=9">
+  <!-- preload:end -->
 </head>
 <body>
   <a class="skip-link" href="#auth-screen">Skip to main content</a>
@@ -32,8 +47,8 @@
     <section class="auth-card" aria-labelledby="auth-title">
       <!-- 1) Verifying -->
       <div id="verify-state-loading" class="auth-state hidden">
-        <div class="auth-state-icon auth-state-icon--teal" aria-hidden="true">
-          <span class="auth-spinner"></span>
+        <div class="auth-state-icon" aria-hidden="true">
+          <span class="tooth-loader"></span>
         </div>
         <h1 class="auth-heading" id="auth-title">Verifying your email address…</h1>
         <p class="auth-subtext">This only takes a moment. Please keep this tab open.</p>
@@ -104,9 +119,9 @@
     </section>
   </main>
   <div id="toast-container"></div>
-  <script type="module" src="scripts/api.js?v=16"></script>
+  <script type="module" src="scripts/api.js?v=17"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
   <script type="module" src="scripts/form-drafts.js?v=1"></script>
-  <script type="module" src="scripts/verify-email.js?v=8"></script>
+  <script type="module" src="scripts/verify-email.js?v=9"></script>
 </body>
 </html>

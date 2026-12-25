@@ -1536,7 +1536,7 @@ html[data-theme="dark"] .pay-note { background: var(--teal-light); border-color:
 
 /* Hold a screenful while lists load, so what follows does not jump. */
 .list-loading { min-height: 100vh; align-content: start; }
-.dentist-grid.list-loading { min-height: 218px; }
+.dentist-grid.list-loading { min-height: 228px; }
 @media (max-width: 700px) { .dentist-grid.list-loading { min-height: 100vh; } }
 /* Comfortable tap size for small text links and buttons (WCAG 2.2 target size). */
 .site-footer-links a, .privacy-print-btn { display: inline-flex; align-items: center; min-height: 28px; }
@@ -1546,3 +1546,146 @@ html[data-theme="dark"] .pay-note { background: var(--teal-light); border-color:
 html:not([data-theme="dark"]) .nav-link.active .nav-link-label { color: #0b5f58; }
 .sort-header, .text-link-button, .action-link { min-width: 28px; min-height: 28px; }
 #patient-font-scale { min-height: 28px; }
+
+/* ------------------------------------------------------------------------
+   Loading. The clinic's tooth with a slow polish gleam marks anything still
+   loading; card lists show placeholder cards in the shape of what is coming.
+   Everything here is CSS, so it shows before any script runs.
+   ------------------------------------------------------------------------ */
+:root {
+  --tooth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 5.2C10.4 4 9 3.2 7.4 3.2 4.6 3.2 3 5.5 3 8.3c0 2.3.9 3.6 1.4 5.4.5 1.8.6 3.5 1 5 .3 1.3.9 2.1 1.8 2.1 1.1 0 1.5-1 1.8-2.4.4-2 .9-3.7 3-3.7s2.6 1.7 3 3.7c.3 1.4.7 2.4 1.8 2.4.9 0 1.5-.8 1.8-2.1.4-1.5.5-3.2 1-5 .5-1.8 1.4-3.1 1.4-5.4 0-2.8-1.6-5.1-4.4-5.1-1.6 0-3 .8-4.6 2z'/%3E%3C/svg%3E");
+  --tooth-color: #147866;
+  --tooth-gleam: #c4e9de;
+  --skel-base: #e9f1ed;
+  --skel-tooth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23cfe2da'%3E%3Cpath d='M12 5.2C10.4 4 9 3.2 7.4 3.2 4.6 3.2 3 5.5 3 8.3c0 2.3.9 3.6 1.4 5.4.5 1.8.6 3.5 1 5 .3 1.3.9 2.1 1.8 2.1 1.1 0 1.5-1 1.8-2.4.4-2 .9-3.7 3-3.7s2.6 1.7 3 3.7c.3 1.4.7 2.4 1.8 2.4.9 0 1.5-.8 1.8-2.1.4-1.5.5-3.2 1-5 .5-1.8 1.4-3.1 1.4-5.4 0-2.8-1.6-5.1-4.4-5.1-1.6 0-3 .8-4.6 2z'/%3E%3C/svg%3E");
+  --skel-gleam: rgba(255, 255, 255, 0.75);
+}
+html[data-theme="dark"] {
+  --tooth-color: #4aa692;
+  --tooth-gleam: #d3f0e8;
+  --skel-base: #26322f;
+  --skel-tooth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%233b4d46'%3E%3Cpath d='M12 5.2C10.4 4 9 3.2 7.4 3.2 4.6 3.2 3 5.5 3 8.3c0 2.3.9 3.6 1.4 5.4.5 1.8.6 3.5 1 5 .3 1.3.9 2.1 1.8 2.1 1.1 0 1.5-1 1.8-2.4.4-2 .9-3.7 3-3.7s2.6 1.7 3 3.7c.3 1.4.7 2.4 1.8 2.4.9 0 1.5-.8 1.8-2.1.4-1.5.5-3.2 1-5 .5-1.8 1.4-3.1 1.4-5.4 0-2.8-1.6-5.1-4.4-5.1-1.6 0-3 .8-4.6 2z'/%3E%3C/svg%3E");
+  --skel-gleam: rgba(255, 255, 255, 0.06);
+}
+
+/* Tooth beside a loading message, and the large one inside a ring. */
+.loading-note::before,
+.tooth-loader::before,
+.bk-empty.is-loading::before,
+.bk-cal.is-loading .bk-cal-status::before {
+  content: "";
+  display: inline-block;
+  width: 1.5em;
+  height: 1.5em;
+  margin-right: 0.5em;
+  vertical-align: middle;
+  background: linear-gradient(115deg, var(--tooth-color) 42%, var(--tooth-gleam) 50%, var(--tooth-color) 58%) 100% 0 / 300% 100%;
+  -webkit-mask: var(--tooth) center / contain no-repeat;
+  mask: var(--tooth) center / contain no-repeat;
+  animation: tooth-polish 1.8s ease-in-out infinite;
+}
+.loading-note { color: var(--text-muted); }
+.loading-note--panel { padding: 2.25rem 1rem; text-align: center; }
+.loading-note--panel::before { display: block; width: 40px; height: 40px; margin: 0 auto 0.75rem; }
+
+.tooth-loader { position: relative; display: grid; place-items: center; width: 64px; height: 64px; }
+.tooth-loader::before { width: 30px; height: 30px; margin: 0; }
+.tooth-loader::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid #cfe4db;
+  border-top-color: var(--tooth-color);
+  border-radius: 50%;
+  animation: tooth-ring 1.1s linear infinite;
+}
+
+/* Placeholder cards. */
+.skel-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 386px;
+  padding: 204px 24px 24px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  background: var(--white);
+}
+.skel-card i { display: block; height: 12px; border-radius: 999px; background: var(--skel-base); }
+.skel-card i:nth-child(1) { width: 62%; height: 18px; }
+.skel-card i:nth-child(3) { width: 82%; }
+.skel-card i:nth-child(4) { width: 100%; height: 40px; margin-top: auto; }
+/* The picture area, with a pale tooth in the middle. */
+.skel-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 180px;
+  background: var(--skel-tooth) center / 52px no-repeat var(--skel-base);
+}
+/* One soft light passes over the whole card (transform only, so it is cheap). */
+.skel-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, var(--skel-gleam) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: skel-gleam 1.8s ease-in-out infinite;
+}
+.skel-card--person { min-height: 228px; padding: 28px 24px 24px 104px; }
+#about-dentists-grid .skel-card--person { min-height: 161px; }
+.skel-card--person::before { inset: 24px auto auto 24px; width: 56px; height: 56px; border-radius: 50%; background-size: 28px; }
+.skel-card--person i:nth-child(4) { height: 12px; width: 70%; margin-top: 0; }
+
+/* Loaded content eases in instead of popping. */
+.fade-list > :not(.skel-card):not(.sr-only):not(.loading-note) { animation: content-in 0.28s ease-out backwards; }
+
+.bk-cal.is-loading .bk-cal-grid { animation: cal-wait 1.4s ease-in-out infinite alternate; }
+
+@keyframes tooth-polish { 0% { background-position: 100% 0; } 65%, 100% { background-position: 0 0; } }
+@keyframes tooth-ring { to { transform: rotate(360deg); } }
+@keyframes skel-gleam { 0% { transform: translateX(-100%); } 70%, 100% { transform: translateX(100%); } }
+@keyframes content-in { from { opacity: 0; } }
+@keyframes cal-wait { from { opacity: 0.4; } to { opacity: 0.65; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-note::before,
+  .tooth-loader::before,
+  .tooth-loader::after,
+  .bk-empty.is-loading::before,
+  .bk-cal.is-loading .bk-cal-status::before,
+  .bk-cal.is-loading .bk-cal-grid,
+  .fade-list > :not(.skel-card):not(.sr-only):not(.loading-note) { animation: none; }
+  .skel-card::after { display: none; }
+}
+
+/* ---------- Instant click feedback (scripts/click-feedback.js) ---------- */
+.is-waiting { opacity: 0.65; cursor: progress; pointer-events: none; }
+.btn:active:not(:disabled) { transform: scale(0.98); transition-duration: 0s; }
+
+/* Thin bar while a change is being saved. It waits a moment so that quick
+   replies do not flash. */
+html.is-working::after {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 3px;
+  z-index: 2147483000;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, #14b8a6 40%, #5eead4 60%, transparent) 0 0 / 50% 100% no-repeat, rgba(20, 184, 166, 0.2);
+  animation: work-in 0.15s 0.12s backwards, work-slide 1s linear infinite;
+}
+
+/* Tables keep their rows while newer ones load. */
+tbody[aria-busy="true"] > tr { pointer-events: none; opacity: 0.6; transition: opacity 0.15s 0.12s; }
+
+@keyframes work-in { from { opacity: 0; } }
+@keyframes work-slide { from { background-position: -100% 0, 0 0; } to { background-position: 200% 0, 0 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  html.is-working::after { animation: work-in 0.15s 0.12s backwards; background: #14b8a6; }
+  .btn:active:not(:disabled) { transform: none; }
+}

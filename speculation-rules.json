@@ -1,0 +1,14 @@
+{
+  "prerender": [
+    {
+      "where": { "href_matches": ["./", "./services", "./dentists", "./about", "./privacy", "./terms"] },
+      "eagerness": "moderate"
+    }
+  ],
+  "prefetch": [
+    {
+      "where": { "href_matches": ["./book", "./login", "./signup"] },
+      "eagerness": "moderate"
+    }
+  ]
+}

@@ -15,8 +15,8 @@
 //   [data-bk-times]                   chip list for the time select
 //   [data-bk-review]                  review list (last step)
 
-import { api } from './api.js?v=16';
-import { createBookingCalendar, formatLongDate } from './booking-calendar.js?v=3';
+import { api } from './api.js?v=17';
+import { createBookingCalendar, formatLongDate } from './booking-calendar.js?v=4';
 
 const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -257,7 +257,7 @@ export function createBookingSteps(config) {
     const options = [...select.options].filter((o) => o.value);
     if (!options.length) {
       const text = select.options[0]?.text || 'Loading…';
-      host.innerHTML = '<p class="bk-empty">' + escapeHtml(/loading/i.test(text) ? text : 'Nothing to choose from right now. Please call the clinic.') + '</p>';
+      host.innerHTML = '<p class="bk-empty' + (/loading/i.test(text) ? ' is-loading' : '') + '">' + escapeHtml(/loading/i.test(text) ? text : 'Nothing to choose from right now. Please call the clinic.') + '</p>';
       return;
     }
     const isService = select === serviceSelect;

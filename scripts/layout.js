@@ -88,6 +88,26 @@ function watchHeaderScroll() {
   window.addEventListener('scroll', update, { passive: true });
 }
 
+/**
+ * Fetch a public page as soon as the pointer, finger or keyboard reaches its
+ * link. Chrome and Edge do this from speculation-rules.json (see .htaccess).
+ */
+function warmNextPage() {
+  if (HTMLScriptElement.supports?.('speculationrules')) return;
+  const pages = new Set([...NAV_ITEMS, ...FOOTER_ITEMS, { href: './book' }].map((item) => new URL(item.href, document.baseURI).pathname));
+  const warm = (event) => {
+    const link = event.target.closest?.('a[href]');
+    if (!link || link.origin !== window.location.origin || link.pathname === window.location.pathname) return;
+    if (!pages.delete(link.pathname)) return;
+    const hint = document.createElement('link');
+    hint.rel = 'prefetch';
+    hint.href = link.href;
+    document.head.append(hint);
+  };
+  ['pointerover', 'touchstart', 'focusin'].forEach((name) => document.addEventListener(name, warm, { passive: true }));
+}
+
 // Auto-mount when imported (modules run after the body slots exist).
 mountSiteChrome();
 watchHeaderScroll();
+warmNextPage();

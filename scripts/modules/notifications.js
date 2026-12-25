@@ -1,5 +1,5 @@
 // scripts/modules/notifications.js - notification badge, list, and polling.
-import { api, showToast, escapeHtml } from '../portal-context.js?v=8';
+import { api, showToast, escapeHtml } from '../portal-context.js?v=9';
 import { formatClinicDateTime } from '../date-format.js?v=1';
 
 function formatNotificationDateTime(value) {

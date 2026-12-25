@@ -222,17 +222,13 @@ function trySendAppointmentEmail(string $toEmail, array $ctx, string $label): st
 function sendAppointmentEmailsAfterResponse(array $deliveries): void
 {
     if (!$deliveries) return;
+    // Hold the whole reply so its exact length is known when it is sent.
+    ob_start();
     register_shutdown_function(static function () use ($deliveries): void {
-        ignore_user_abort(true);
-        if (function_exists('fastcgi_finish_request')) {
-            fastcgi_finish_request();
-        } else {
-            while (ob_get_level() > 0) @ob_end_flush();
-            @flush();
-        }
-        // Release the PHP session lock before SMTP work so the next portal
-        // API requests can render refreshed tables and notifications at once.
+        // Save the session before SMTP work so the next portal API requests
+        // can render refreshed tables and notifications at once.
         if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+        brFinishResponse();
         foreach ($deliveries as $delivery) {
             $result = trySendAppointmentEmail($delivery['to'], $delivery['context'], $delivery['label']);
             if (isset($delivery['after_result']) && is_callable($delivery['after_result'])) {
@@ -244,6 +240,33 @@ function sendAppointmentEmailsAfterResponse(array $deliveries): void
             }
         }
     });
+}
+
+/**
+ * Complete the reply to the browser while this script keeps running.
+ * Flushing alone is not enough on Apache: without a length the browser waits
+ * for the script to end, so every click would also wait for the mail server.
+ */
+function brFinishResponse(): void
+{
+    ignore_user_abort(true);
+    foreach (['fastcgi_finish_request', 'litespeed_finish_request'] as $finish) {
+        if (function_exists($finish)) {
+            $finish();
+            return;
+        }
+    }
+    if (!headers_sent() && !ini_get('zlib.output_compression')) {
+        $body = '';
+        while (ob_get_level() > 0) $body = ob_get_clean() . $body;
+        // Compression would drop the length again, so skip it for this reply.
+        if (function_exists('apache_setenv')) @apache_setenv('no-gzip', '1');
+        header('Content-Length: ' . strlen($body));
+        header('Connection: close');
+        echo $body;
+    }
+    while (ob_get_level() > 0) @ob_end_flush();
+    @flush();
 }
 
 /** Clinic inbox for operational alerts (new bookings, etc.). */

@@ -9,7 +9,61 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
-  <link rel="stylesheet" href="style.css?v=106">
+  <link rel="stylesheet" href="style.css?v=110">
+  <!-- preload:start (written by tools/update-preloads.php) -->
+  <link rel="preload" as="style" href="css/base.css?v=5">
+  <link rel="preload" as="style" href="css/auth.css?v=5">
+  <link rel="preload" as="style" href="css/portal.css?v=19">
+  <link rel="preload" as="style" href="css/public.css?v=10">
+  <link rel="preload" as="style" href="css/refinements.css?v=27">
+  <link rel="preload" as="style" href="css/redesign.css?v=38">
+  <link rel="modulepreload" href="scripts/api.js?v=17">
+  <link rel="modulepreload" href="scripts/booking-intent.js?v=8">
+  <link rel="modulepreload" href="scripts/click-feedback.js?v=2">
+  <link rel="modulepreload" href="scripts/modal.js?v=13">
+  <link rel="modulepreload" href="scripts/toast.js?v=5">
+  <link rel="modulepreload" href="scripts/escape.js">
+  <link rel="modulepreload" href="scripts/form-drafts.js?v=1">
+  <link rel="modulepreload" href="scripts/portal.js?v=141">
+  <link rel="modulepreload" href="scripts/patient-appointment-actions.js?v=1">
+  <link rel="modulepreload" href="scripts/loading.js?v=3">
+  <link rel="modulepreload" href="scripts/i18n.js?v=7">
+  <link rel="modulepreload" href="scripts/modules/reports.js?v=6">
+  <link rel="modulepreload" href="scripts/portal-context.js?v=9">
+  <link rel="modulepreload" href="scripts/modules/activity.js?v=7">
+  <link rel="modulepreload" href="scripts/modules/users.js?v=17">
+  <link rel="modulepreload" href="scripts/pagination.js?v=1">
+  <link rel="modulepreload" href="scripts/account-validation.js?v=2">
+  <link rel="modulepreload" href="scripts/modules/records.js?v=22">
+  <link rel="modulepreload" href="scripts/modules/record-view.js?v=6">
+  <link rel="modulepreload" href="scripts/date-format.js?v=1">
+  <link rel="modulepreload" href="scripts/status-badge.js?v=1">
+  <link rel="modulepreload" href="scripts/focus-record.js?v=3">
+  <link rel="modulepreload" href="scripts/modules/availability.js?v=7">
+  <link rel="modulepreload" href="scripts/modules/profile.js?v=11">
+  <link rel="modulepreload" href="scripts/appearance.js?v=1">
+  <link rel="modulepreload" href="scripts/modules/notifications.js?v=7">
+  <link rel="modulepreload" href="scripts/modules/admin-ip.js?v=5">
+  <link rel="modulepreload" href="scripts/modules/search.js?v=6">
+  <link rel="modulepreload" href="scripts/modules/appointments.js?v=27">
+  <link rel="modulepreload" href="scripts/receipt-view.js?v=1">
+  <link rel="modulepreload" href="scripts/modules/booking.js?v=17">
+  <link rel="modulepreload" href="scripts/payment-choice.js?v=1">
+  <link rel="modulepreload" href="scripts/booking-steps.js?v=9">
+  <link rel="modulepreload" href="scripts/booking-calendar.js?v=4">
+  <link rel="modulepreload" href="scripts/modules/services.js?v=19">
+  <link rel="modulepreload" href="scripts/service-media.js?v=4">
+  <link rel="modulepreload" href="scripts/service-images.js?v=2">
+  <link rel="modulepreload" href="scripts/service-card.js?v=2">
+  <link rel="modulepreload" href="scripts/service-visibility.js">
+  <link rel="modulepreload" href="scripts/modules/dentists.js?v=9">
+  <link rel="modulepreload" href="scripts/modules/dashboard.js?v=11">
+  <link rel="modulepreload" href="scripts/modules/followups.js?v=14">
+  <link rel="modulepreload" href="scripts/modules/transactions.js?v=12">
+  <link rel="modulepreload" href="scripts/modules/page-guides.js?v=6">
+  <link rel="modulepreload" href="scripts/modules/patient-home.js?v=14">
+  <link rel="modulepreload" href="scripts/clinic-info.js?v=6">
+  <!-- preload:end -->
 </head>
 <body>
   <a class="skip-link" href="#views-viewport">Skip to main content</a>
@@ -183,7 +237,7 @@
                   <tr><th class="row-num" scope="col">#</th><th>Record Type</th><th>Record</th><th>Archived At</th><th>Actions</th></tr>
                 </thead>
                 <tbody id="admin-archives-tbody">
-                  <tr><td colspan="5" class="empty-cell">Loading archive…</td></tr>
+                  <tr><td colspan="5" class="empty-cell loading-note">Loading archive…</td></tr>
                 </tbody>
               </table>
             </div>
@@ -214,7 +268,7 @@
                   <tr><th>When</th><th>Who</th><th>Action</th><th>Details</th><th>IP</th></tr>
                 </thead>
                 <tbody id="activity-tbody">
-                  <tr><td colspan="5" class="empty-cell">Loading activity…</td></tr>
+                  <tr><td colspan="5" class="empty-cell loading-note">Loading activity…</td></tr>
                 </tbody>
               </table>
             </div>
@@ -386,7 +440,7 @@
             <div class="table-scroll">
               <table class="data-table">
                 <thead><tr><th class="row-num" scope="col">#</th><th>Patient</th><th>Date &amp; Time</th><th>Treatment / Visit type</th><th>Dentist</th><th>Appointment status</th><th>Email status</th></tr></thead>
-                <tbody id="admin-followup-appointments-tbody"><tr><td colspan="7" class="empty-cell">Loading checkups…</td></tr></tbody>
+                <tbody id="admin-followup-appointments-tbody"><tr><td colspan="7" class="empty-cell loading-note">Loading checkups…</td></tr></tbody>
               </table>
             </div>
             <nav id="scheduled-followups-bottom-pagination" class="activity-pager mt-3" aria-label="Scheduled follow-up pages"></nav>
@@ -419,7 +473,7 @@
                   </tr>
                 </thead>
                 <tbody id="admin-followups-tbody">
-                  <tr><td colspan="7" class="empty-cell">Loading…</td></tr>
+                  <tr><td colspan="7" class="empty-cell loading-note">Loading…</td></tr>
                 </tbody>
               </table>
             </div>
@@ -472,8 +526,14 @@
             </div>
             <nav class="services-toolbar__meta" data-services-top-pagination></nav>
           </div>
-          <div id="admin-service-cards" class="service-card-grid admin-service-card-grid" aria-live="polite">
-            <p class="service-cards-empty">Loading services…</p>
+          <div id="admin-service-cards" class="service-card-grid admin-service-card-grid fade-list" aria-live="polite">
+            <p class="sr-only" role="status">Loading services…</p>
+            <div class="skel-card" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div class="skel-card" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div class="skel-card" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div class="skel-card" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div class="skel-card" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div class="skel-card" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
           </div>
           <nav id="admin-services-bottom-pagination" class="services-bottom-pagination" aria-label="Service pages"></nav>
         </section>
@@ -687,7 +747,7 @@
                   </tr>
                 </thead>
                 <tbody id="admin-users-body">
-                  <tr><td colspan="7" class="empty-cell">Loading accounts…</td></tr>
+                  <tr><td colspan="7" class="empty-cell loading-note">Loading accounts…</td></tr>
                 </tbody>
               </table>
             </div>
@@ -709,10 +769,10 @@
       </div>
     </div>
   </div>
-  <script type="module" src="scripts/api.js?v=16"></script>
+  <script type="module" src="scripts/api.js?v=17"></script>
   <script type="module" src="scripts/modal.js?v=13"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
   <script type="module" src="scripts/form-drafts.js?v=1"></script>
-  <script type="module" src="scripts/portal.js?v=139"></script>
+  <script type="module" src="scripts/portal.js?v=141"></script>
 </body>
 </html>

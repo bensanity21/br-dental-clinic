@@ -1,5 +1,6 @@
 // scripts/modules/followups.js - Super Admin CRM follow-up / recall tasks.
-import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=8';
+import { setRowsLoading } from '../loading.js?v=3';
+import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=9';
 import { statusBadge as sharedStatusBadge } from '../status-badge.js?v=1';
 import { createPager } from '../pagination.js?v=1';
 import { formatClinicDate, formatClinicDateTime } from '../date-format.js?v=1';
@@ -24,7 +25,7 @@ function statusBadge(status) {
 async function renderFollowUpTasks() {
   const tbody = document.getElementById('admin-followups-tbody');
   if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="7">Loading follow-ups…</td></tr>';
+  const rowsLoaded = setRowsLoading(tbody, 7, 'Loading follow-ups…');
 
   const params = new URLSearchParams({ status: statusFilter, ...tasksPager.params() });
   const q = document.getElementById('followup-search')?.value.trim() || '';
@@ -37,6 +38,7 @@ async function renderFollowUpTasks() {
   focusTaskId = 0;
   const filtered = Boolean(q || from || to);
   const res = await api.get('followups.php?' + params.toString());
+  rowsLoaded();
   if (!res.success) {
     tbody.innerHTML = '<tr><td colspan="7">' + escapeHtml(res.message || 'Could not load follow-ups.') + '</td></tr>';
     tasksPager.update(null);
@@ -183,7 +185,7 @@ function openCreateFollowUpTaskModal() {
           const res = await api.post('followups.php', payload);
           if (!res.success) { showToast(res.message || 'Could not create task.', 'error'); return false; }
           showToast('Follow-up task created.');
-          await renderFollowUps();
+          renderFollowUps();
           document.dispatchEvent(new CustomEvent('nav-badges-refresh'));
           return true;
         },
@@ -286,15 +288,15 @@ export async function openCreateFollowUpModal() {
       if (!response.success) { showToast(response.message || 'Could not schedule this checkup.', 'error'); return false; }
       try { sessionStorage.removeItem(keyName); } catch { /* session storage may be unavailable */ }
       const saved = response.data?.appointments || [];
-      const sent = saved.filter((item) => item.email_status === 'sent').length;
+      const queued = saved.filter((item) => item.email_status === 'queued').length;
       const failures = saved.filter((item) => ['failed', 'not-configured'].includes(item.email_status)).length;
       const message = !payload.send_reminder
         ? 'Follow-up checkup scheduled without email reminders.'
         : failures
-          ? 'Checkup saved. ' + sent + ' email(s) sent; ' + failures + ' email(s) need attention.'
-          : 'Follow-up checkup scheduled. Email delivery: ' + sent + ' sent.';
+          ? 'Checkup saved. ' + failures + ' email(s) could not be sent because email is not set up.'
+          : 'Follow-up checkup scheduled.' + (queued ? ' Sending ' + queued + ' email(s); the result appears in the follow-ups list.' : '');
       showToast(message, failures ? 'error' : 'success');
-      await renderFollowUps();
+      renderFollowUps();
       document.dispatchEvent(new CustomEvent('nav-badges-refresh'));
       return true;
     } },

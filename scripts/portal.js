@@ -2,38 +2,38 @@
 // Replaces localStorage demo state with real backend database calls.
 // All mutations require confirmModal + go through API endpoints (PDO, prepared statements).
 
-import { api, setCsrfToken } from './api.js?v=16';
+import { api, setCsrfToken } from './api.js?v=17';
 import { confirmModal, openModal, closeModal } from './modal.js?v=13';
 import { bindPatientAppointmentActions } from './patient-appointment-actions.js?v=1';
-import { setButtonLoading } from './loading.js?v=1';
-import { showToast } from './toast.js';
+import { setButtonLoading } from './loading.js?v=3';
+import { showToast } from './toast.js?v=5';
 import { setLanguage, t } from './i18n.js?v=7';
 import { escapeHtml } from './escape.js';
-import { renderReport, initReports } from './modules/reports.js?v=5';
-import { renderActivityLog, initActivityLog } from './modules/activity.js?v=5';
-import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=15';
-import { renderAdminRecords, initRecords, focusAdminRecord } from './modules/records.js?v=20';
+import { renderReport, initReports } from './modules/reports.js?v=6';
+import { renderActivityLog, initActivityLog } from './modules/activity.js?v=7';
+import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=17';
+import { renderAdminRecords, initRecords, focusAdminRecord } from './modules/records.js?v=22';
 import { focusRow, focusKey } from './focus-record.js?v=3';
-import { renderAdminDentists, initAvailability } from './modules/availability.js?v=6';
+import { renderAdminDentists, initAvailability } from './modules/availability.js?v=7';
 import {
   renderPatientProfile, renderPatientSettings, initProfile,
   profileFormIsDirty, resetProfileEdit,
-} from './modules/profile.js?v=10';
-import { createNotifications } from './modules/notifications.js?v=6';
-import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=4';
-import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=5';
-import { createAppointments } from './modules/appointments.js?v=25';
-import { createBooking } from './modules/booking.js?v=15';
-import { createBookingSteps } from './booking-steps.js?v=7';
+} from './modules/profile.js?v=11';
+import { createNotifications } from './modules/notifications.js?v=7';
+import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=5';
+import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=6';
+import { createAppointments } from './modules/appointments.js?v=27';
+import { createBooking } from './modules/booking.js?v=17';
+import { createBookingSteps } from './booking-steps.js?v=9';
 import { patientBookingFormDraftKey, clearPatientBookingFormDraftForUser, clearGuestBookingDraft } from './booking-intent.js?v=8';
-import { createServices } from './modules/services.js?v=18';
-import { createDentists } from './modules/dentists.js?v=8';
-import { createDashboard } from './modules/dashboard.js?v=10';
-import { renderFollowUps, initFollowUps, focusFollowUp } from './modules/followups.js?v=12';
-import { renderTransactions, initTransactions, focusTransaction } from './modules/transactions.js?v=10';
+import { createServices } from './modules/services.js?v=19';
+import { createDentists } from './modules/dentists.js?v=9';
+import { createDashboard } from './modules/dashboard.js?v=11';
+import { renderFollowUps, initFollowUps, focusFollowUp } from './modules/followups.js?v=14';
+import { renderTransactions, initTransactions, focusTransaction } from './modules/transactions.js?v=12';
 import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=6';
 import { applyAppearance } from './appearance.js?v=1';
-import { createPatientHome } from './modules/patient-home.js?v=13';
+import { createPatientHome } from './modules/patient-home.js?v=14';
 
 let currentUser = null;
 let role = '';
@@ -57,7 +57,8 @@ let patientBookingDraftStep = 0;
 let patientBookingDraftEnabled = false;
 
 function savePatientBookingDraft(step = patientBookingDraftStep) {
-  if (!patientBookingDraftEnabled || role !== 'patient') return;
+  // Until the saved draft is read back, saving would replace it with an empty form.
+  if (!patientBookingDraftEnabled || !patientBookingDraftRestored || role !== 'patient') return;
   const form = document.getElementById('booking-form');
   if (!form) return;
   patientBookingDraftStep = Number.isInteger(Number(step)) ? Number(step) : 0;
@@ -119,6 +120,10 @@ async function restorePatientBookingDraft() {
 }
 
 async function loadSession() {
+  // The patient page asks for its preferences at the same time as the session.
+  const preferences = document.getElementById('view-patient-home')
+    ? Promise.all([api.get('preferences/language.php'), api.get('preferences/appearance.php')])
+    : null;
   const res = await api.get('auth/me.php');
   if (!res.success) return false;
   setCsrfToken(res.data.csrf_token);
@@ -126,11 +131,8 @@ async function loadSession() {
   role = currentUser.role;
   paintNoShowWarning(currentUser.active_no_show_strikes);
   dentistInfo = res.data.dentist || null;
-  if (role === 'patient') {
-    const [languageRes, appearanceRes] = await Promise.all([
-      api.get('preferences/language.php'),
-      api.get('preferences/appearance.php'),
-    ]);
+  if (role === 'patient' && preferences) {
+    const [languageRes, appearanceRes] = await preferences;
     setLanguage(languageRes.success ? languageRes.data.language_preference : 'en');
     if (appearanceRes.success) applyAppearance(appearanceRes.data);
   } else {
@@ -302,9 +304,10 @@ async function initApp() {
     loadClinicInfo();
     bindEvents();
     renderRoleBasedNav();
-    await renderNotifications();
+    // These fill in on their own; the page itself does not wait for them.
+    renderNotifications().catch((error) => console.error('Notifications failed to load:', error));
     startNotificationPolling();
-    await renderDashboardIfRoleAdminOrDoctor();
+    renderDashboardIfRoleAdminOrDoctor().catch((error) => console.error('Dashboard numbers failed to load:', error));
     refreshSidebarBadges();
     const activeView = document.querySelector('.page-view.active');
     const completePendingBooking = new URLSearchParams(location.search).get('complete_booking') === '1';
@@ -693,7 +696,6 @@ function portalViewUrl(viewId) {
 async function switchView(targetViewId, { push = true, appointmentSeed = null } = {}) {
   // Coming back to Book after a finished booking starts a fresh request.
   if (targetViewId === 'patient-book' && document.querySelector('#view-patient-book [data-bk-root].is-success')) bookingSteps?.startOver();
-  if (targetViewId === 'patient-book' && role === 'patient' && patientBookingDraftEnabled) await restorePatientBookingDraft();
   const targetView = document.getElementById('view-' + targetViewId);
   if (!targetView) { showToast('This page is not available yet.', 'error'); return; }
   const secretaryAllowed = ['admin-appointments', 'admin-patients', 'admin-records', 'admin-followups', 'admin-activity', 'admin-transactions', 'admin-reports', 'admin-profile', 'admin-settings'];
@@ -727,27 +729,36 @@ async function switchView(targetViewId, { push = true, appointmentSeed = null } 
   }
   closeDropdowns();
   setSidebarOpen(false);
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: 'instant' });
   const pageHeading = targetView.querySelector('h1');
   if (pageHeading) {
     pageHeading.setAttribute('tabindex', '-1');
     pageHeading.focus({ preventScroll: true });
   }
-  switch (targetViewId) {
-    case 'patient-home':
-      await renderServices();
-      await patientHome.render();
-      break;
+  await loadView(targetViewId, appointmentSeed);
+  if (targetViewId === 'patient-book' && role === 'patient' && patientBookingDraftEnabled) await restorePatientBookingDraft();
+
+  // Contextual page guide for the active view (admin or patient).
+  if (role === 'patient') showPageGuide(targetViewId);
+}
+
+// Pages whose data has been requested since the portal opened.
+const requestedViews = new Set();
+
+/** Load a page's data. Independent requests go out together. */
+async function loadView(viewId, appointmentSeed = null) {
+  requestedViews.add(viewId);
+  switch (viewId) {
+    case 'patient-home': await patientHome.render(renderServices()); break;
     case 'patient-services': await renderServices(); break;
-    case 'patient-book': await renderServices(); await populateBookingDentist(); break;
+    case 'patient-book': await Promise.all([renderServices(), populateBookingDentist()]); break;
     case 'patient-appointments':
-      await renderPatientAppointments(appointmentSeed);
-      await renderNotifications();
+      await Promise.all([renderPatientAppointments(appointmentSeed), renderNotifications()]);
       break;
     case 'patient-profile': await renderPatientProfile(); break;
     case 'patient-settings': await renderPatientSettings(); break;
     case 'patient-dentists': await renderDentists(); break;
-    case 'admin-dashboard': await renderDashboardIfRoleAdminOrDoctor(); await renderAdminTodayAppointments(); break;
+    case 'admin-dashboard': await Promise.all([renderDashboardIfRoleAdminOrDoctor(), renderAdminTodayAppointments()]); break;
     case 'admin-appointments': await renderAdminAppointments(); break;
     case 'admin-archives': await renderArchives(); break;
     case 'admin-patients': await renderAdminPatients(); break;
@@ -761,9 +772,28 @@ async function switchView(targetViewId, { push = true, appointmentSeed = null } 
     case 'admin-activity': await renderActivityLog(); break;
     case 'admin-transactions': await renderTransactions(); break;
   }
+}
 
-  // Contextual page guide for the active view (admin or patient).
-  if (role === 'patient') showPageGuide(targetViewId);
+/**
+ * Start loading a page the first time the pointer, finger or keyboard reaches
+ * its menu link, so it is ready or nearly ready on the click. Forms are left
+ * out: they must only be filled when the page is really opened.
+ */
+const WARM_DELAY_MS = 60;
+const FORM_VIEWS = ['patient-book', 'patient-profile', 'patient-settings', 'admin-settings', 'admin-reports'];
+let warmTimer = 0;
+
+function warmView(event) {
+  const viewId = event.target.closest?.('.nav-link[data-view]')?.getAttribute('data-view');
+  clearTimeout(warmTimer);
+  if (!viewId || requestedViews.has(viewId) || FORM_VIEWS.includes(viewId)) return;
+  const load = () => {
+    if (requestedViews.has(viewId)) return;
+    loadView(viewId).catch((error) => console.error('Early load failed:', error));
+  };
+  // A pointer passing over the menu is not a choice yet; a press is.
+  if (event.type === 'pointerdown') load();
+  else warmTimer = setTimeout(load, WARM_DELAY_MS);
 }
 
 // ---------- Feature modules (services / dentists / dashboard) --------------
@@ -1024,6 +1054,7 @@ function bindEvents() {
     if (!window.matchMedia(navDrawerQuery()).matches) setSidebarOpen(false);
     updateSidebarAccessibility();
   });
+  ['pointerover', 'pointerdown', 'focusin'].forEach((name) => document.addEventListener(name, warmView, { passive: true }));
   document.querySelectorAll('.nav-link').forEach((link) => {
     link.addEventListener('click', (e) => { e.preventDefault(); switchView(link.getAttribute('data-view')); });
   });
@@ -1214,17 +1245,11 @@ function bindEvents() {
     else if (linkId && role !== 'patient' && (linkType === 'followup' || linkType === 'followup_visit')) targetView = 'admin-followups';
     else if (linkId && role !== 'patient' && linkType === 'transaction') targetView = 'admin-transactions';
 
-    notificationButton.disabled = true;
-    const markedRead = await api.post('notifications/read.php', { id: notificationId });
-    if (!markedRead.success) {
-      notificationButton.disabled = false;
-      showToast(markedRead.message || 'Could not mark this notification as read.', 'error');
-      return;
-    }
-
-    notificationButton.disabled = false;
+    // Open the page right away; marking as read is saved in the background and
+    // undone on screen if the server refuses it.
     const item = notificationButton.closest('.notification-item');
     const wasUnread = Boolean(item?.classList.contains('is-unread'));
+    const unreadContent = item?.innerHTML || '';
     item?.classList.remove('is-unread');
     item?.querySelector('.notification-unread-indicator')?.remove();
     const unreadBadge = el.notifCountBadge;
@@ -1234,8 +1259,14 @@ function bindEvents() {
       unreadBadge.classList.toggle('hidden', remaining === 0);
       btnNotifToggle?.setAttribute('aria-label', remaining ? 'Notifications, ' + remaining + ' unread' : 'Notifications');
     }
-    // Snapshot state lives in modules/notifications.js; re-fetch updates the list.
-    await renderNotifications();
+    api.post('notifications/read.php', { id: notificationId }).then((markedRead) => {
+      if (!markedRead.success) {
+        if (item && wasUnread) { item.classList.add('is-unread'); item.innerHTML = unreadContent; }
+        showToast(markedRead.message || 'Could not mark this notification as read.', 'error');
+      }
+      // Snapshot state lives in modules/notifications.js; re-fetch updates the list.
+      return renderNotifications();
+    }).catch((error) => console.error('Notification refresh failed:', error));
     await switchView(targetView);
     if (linkId && (linkType === 'appointment' || linkType === 'record')) {
       // Load the page that holds the record (filters are cleared first), then
@@ -1281,10 +1312,8 @@ function bindEvents() {
         const res = await api.del('users/delete.php', { id: Number(id), table: 'appointments' });
         if (!res.success) { showToast(res.message || 'Could not archive appointment.', 'error'); return; }
         showToast('Appointment moved to archive.');
-        await renderAdminAppointments();
-        await renderAdminTodayAppointments();
-        await renderDashboardIfRoleAdminOrDoctor();
         refreshSidebarBadges();
+        await Promise.all([renderAdminAppointments(), renderAdminTodayAppointments(), renderDashboardIfRoleAdminOrDoctor()]);
         return;
       }
       const statusMap = { approve: 'Approved', complete: 'Completed', cancel: 'Cancelled', 'no-show': 'No-show' };
@@ -1341,10 +1370,7 @@ function bindEvents() {
   // Archive buttons are wired by modules/users.js.
   initUsers({
     onRestored: async () => {
-      await renderServices();
-      await renderAdminAppointments();
-      await renderAdminTodayAppointments();
-      await renderAdminRecords();
+      await Promise.all([renderServices(), renderAdminAppointments(), renderAdminTodayAppointments(), renderAdminRecords()]);
     },
   });
 }
@@ -1453,7 +1479,7 @@ window.addEventListener('pageshow', async (event) => {
 });
 
 // Load clinic details for the public-facing blocks on the patient pages.
-import { loadClinicInfo } from './clinic-info.js?v=5';
+import { loadClinicInfo } from './clinic-info.js?v=6';
 loadClinicInfo();
 // Footer copyright year.
 document.querySelectorAll('[data-year]').forEach((node) => { node.textContent = String(new Date().getFullYear()); });

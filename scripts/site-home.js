@@ -3,21 +3,24 @@
 import {
   esc, peso, duration, loadClinicInfo, loadServices, serviceImage,
   initSiteNav, initBookingLinks, stampYear,
-} from './site.js?v=18';
+} from './site.js?v=19';
 import { renderAllClinicHours } from './clinic-hours.js?v=1';
 
 initSiteNav();
 initBookingLinks();
 stampYear();
-loadClinicInfo().then(renderAllClinicHours);
+loadClinicInfo(renderAllClinicHours);
 
 const grid = document.getElementById('home-services');
 // Enough cards for a full grid on desktop; the complete list has its own page.
 const PREVIEW_COUNT = 6;
 
-async function renderPreview() {
+function renderPreview() {
   if (!grid) return;
-  const services = await loadServices();
+  loadServices((services, { changed }) => { if (changed) paintPreview(services); });
+}
+
+function paintPreview(services) {
   if (!services.length) {
     grid.innerHTML = '<p class="text-sub">Service information is unavailable right now. Please call the clinic.</p>';
     return;

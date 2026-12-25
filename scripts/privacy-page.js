@@ -1,6 +1,6 @@
 // scripts/privacy-page.js - Privacy policy page chrome, clinic info, TOC spy, print.
-import './layout.js?v=7';
-import { initSiteNav, initBookingLinks, stampYear, loadClinicInfo } from './site.js?v=18';
+import './layout.js?v=8';
+import { initSiteNav, initBookingLinks, stampYear, loadClinicInfo } from './site.js?v=19';
 
 initSiteNav();
 initBookingLinks();

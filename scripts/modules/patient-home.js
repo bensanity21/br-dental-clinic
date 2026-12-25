@@ -4,7 +4,7 @@
 // actions as My visits), a few service cards that lead into booking, and the
 // jump links into the visits page sections. Uses only data the portal already
 // loads: appointments/mine.php and the active service catalog.
-import { api } from '../api.js?v=16';
+import { api } from '../api.js?v=17';
 import { escapeHtml } from '../escape.js';
 import { bindServiceMediaFallback } from '../service-media.js?v=4';
 import { renderPatientServiceCard } from '../service-card.js?v=2';
@@ -171,10 +171,11 @@ export function createPatientHome({ getUser, getCatalog, loadServices, onBookSer
     });
   }
 
-  async function render() {
+  /** servicesReady: the services list, when the caller is already loading it. */
+  async function render(servicesReady = null) {
     bind();
     paintGreeting();
-    await Promise.all([renderNextAppointment(), renderHomeServices()]);
+    await Promise.all([renderNextAppointment(), Promise.resolve(servicesReady).then(renderHomeServices)]);
   }
 
   // Bind right away: the section tabs on My Visits must work even when the

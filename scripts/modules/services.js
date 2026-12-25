@@ -1,6 +1,6 @@
 // scripts/modules/services.js - service catalog, cards, admin CRUD forms.
 // UX: search + page-size + top/bottom pagination, compact cards, scroll-to-top.
-import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=8';
+import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=9';
 import { serviceMediaHtml, bindServiceMediaFallback } from '../service-media.js?v=4';
 import { serviceImage } from '../service-images.js?v=2';
 import { statusBadge } from '../status-badge.js?v=1';
@@ -182,11 +182,13 @@ export function createServices({ el, updateBookingSummary, onBookService }) {
   async function renderServices() {
     const isAdminView = el.adminServiceCards !== null && el.adminServiceCards !== undefined;
     const endpoint = isAdminView ? 'services/manage.php' : 'services/list.php';
+    // The admin cards come from their own paged request, so both load together.
+    const adminCards = isAdminView ? renderServiceCards() : null;
     const res = await api.get(endpoint);
     if (!res.success) { showToast('Failed to load services.', 'error'); return; }
     catalog = res.data || [];
     if (!isAdminView) catalog = catalog.filter(isPatientVisibleService);
-    await renderServiceCards();
+    await (adminCards || renderServiceCards());
     if (el.bookServiceSelect) {
       el.bookServiceSelect.innerHTML = '<option value="">-- Choose a Service --</option>' +
         catalog

@@ -11,8 +11,8 @@
  *   3. Durability - sessions survive a web-server restart, and the same code
  *      works across multiple servers once there is more than one.
  *
- * The handler connects to the database itself instead of relying on $pdo,
- * because api/login.php loads the session before the database.
+ * The handler can connect to the database itself, because api/login.php loads
+ * the session before the database. When $pdo is already open it is reused.
  *
  * Security: PHP's own use_strict_mode, HttpOnly and SameSite cookie settings
  * still apply. Only the session *storage* changes; the session id, hashing and
@@ -33,6 +33,14 @@ final class DatabaseSessionHandler implements SessionHandlerInterface, SessionUp
     {
         if ($this->pdo instanceof PDO) {
             return $this->pdo;
+        }
+
+        // Reuse the request's own connection when it is already open: a second
+        // connection on every click is slow. Not while a transaction is running,
+        // because a rollback would undo the session write with it.
+        $shared = $GLOBALS['pdo'] ?? null;
+        if ($shared instanceof PDO && !$shared->inTransaction()) {
+            return $shared;
         }
 
         // Same rule as includes/db.php: environment first, then the gitignored

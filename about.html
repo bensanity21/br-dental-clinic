@@ -16,7 +16,24 @@
   <meta property="og:description" content="Find our address, phone number and opening hours in Dasmari&ntilde;as City, Cavite.">
   <meta property="og:image" content="https://YOUR-DOMAIN.example/icon-512.png">
   <link rel="manifest" href="site.webmanifest">
-  <link rel="stylesheet" href="style.css?v=106">
+  <link rel="stylesheet" href="style.css?v=110">
+  <!-- preload:start (written by tools/update-preloads.php) -->
+  <link rel="preload" as="style" href="css/base.css?v=5">
+  <link rel="preload" as="style" href="css/auth.css?v=5">
+  <link rel="preload" as="style" href="css/portal.css?v=19">
+  <link rel="preload" as="style" href="css/public.css?v=10">
+  <link rel="preload" as="style" href="css/refinements.css?v=27">
+  <link rel="preload" as="style" href="css/redesign.css?v=38">
+  <link rel="modulepreload" href="scripts/layout.js?v=8">
+  <link rel="modulepreload" href="scripts/site-about.js?v=10">
+  <link rel="modulepreload" href="scripts/site.js?v=19">
+  <link rel="modulepreload" href="scripts/api.js?v=17">
+  <link rel="modulepreload" href="scripts/booking-intent.js?v=8">
+  <link rel="modulepreload" href="scripts/click-feedback.js?v=2">
+  <link rel="modulepreload" href="scripts/escape.js">
+  <link rel="modulepreload" href="scripts/service-images.js?v=2">
+  <link rel="modulepreload" href="scripts/service-visibility.js">
+  <!-- preload:end -->
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -66,8 +83,10 @@
         </article>
       </div>
 
-      <div class="site-grid site-grid--2 mt-lg" id="about-dentists-grid" aria-live="polite">
-        <p class="text-sub">Loading our dental team&hellip;</p>
+      <div class="site-grid site-grid--2 mt-lg fade-list" id="about-dentists-grid" aria-live="polite">
+        <p class="sr-only" role="status">Loading our dental team&hellip;</p>
+        <div class="skel-card skel-card--person" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="skel-card skel-card--person" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       </div>
     </section>
 
@@ -161,7 +180,7 @@
   </main>
   <footer class="site-footer" id="site-footer-slot"></footer>
 
-  <script type="module" src="scripts/layout.js?v=7"></script>
-  <script type="module" src="scripts/site-about.js?v=9"></script>
+  <script type="module" src="scripts/layout.js?v=8"></script>
+  <script type="module" src="scripts/site-about.js?v=10"></script>
 </body>
 </html>

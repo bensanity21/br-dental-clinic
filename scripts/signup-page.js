@@ -1,8 +1,8 @@
 // scripts/signup-page.js - Registration + post-signup "Check Your Email" flow
 import { bindPasswordToggles, clearFieldErrors, setAuthAlert, showFieldError } from "./helpers.js";
 import { nameError, phoneError, emailError, dobCheck, bindDigitsOnly, bindDobMask } from "./account-validation.js?v=2";
-import { api, redirectIfSignedIn } from "./api.js?v=16";
-import { showToast } from "./toast.js";
+import { api, redirectIfSignedIn } from "./api.js?v=17";
+import { showToast } from "./toast.js?v=5";
 
 bindPasswordToggles();
 
@@ -204,5 +204,5 @@ if (form) {
   });
 }
 
-import { loadClinicInfo } from './clinic-info.js?v=5';
+import { loadClinicInfo } from './clinic-info.js?v=6';
 loadClinicInfo();

@@ -1,6 +1,7 @@
-import { api, openModal, confirmModal, escapeHtml, showToast } from '../portal-context.js?v=8';
+import { api, openModal, confirmModal, escapeHtml, showToast } from '../portal-context.js?v=9';
 import { statusBadge } from '../status-badge.js?v=1';
 import { createPager } from '../pagination.js?v=1';
+import { setRowsLoading } from '../loading.js?v=3';
 
 const pager = createPager({
   bottom: 'transactions-bottom-pagination', top: 'transactions-top-pagination',
@@ -26,7 +27,7 @@ export async function renderTransactions() {
   if (loading) { renderQueued = true; return; }
   loading = true;
   renderQueued = false;
-  tbody.innerHTML = '<tr><td colspan="11" class="empty-cell">Loading transactions…</td></tr>';
+  const rowsLoaded = setRowsLoading(tbody, 11, 'Loading transactions…');
   try {
     const params = new URLSearchParams(pager.params());
     if (query) params.set('q', query);
@@ -38,6 +39,7 @@ export async function renderTransactions() {
     if (focusId) params.set('focus_id', String(focusId));
     focusId = 0;
     const result = await api.get('transactions/list.php?' + params.toString());
+    rowsLoaded();
     if (!result.success) {
       tbody.innerHTML = '<tr><td colspan="11" class="empty-cell">' + escapeHtml(result.message || 'Could not load transactions.') + '</td></tr>';
       pager.update(null);

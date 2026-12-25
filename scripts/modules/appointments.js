@@ -1,7 +1,7 @@
 // scripts/modules/appointments.js - patient/admin appointment tables, cancel/reschedule.
-import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=8';
-import { showClinicalRecordDetails } from './record-view.js?v=5';
-import { setButtonLoading } from '../loading.js?v=1';
+import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=9';
+import { showClinicalRecordDetails } from './record-view.js?v=6';
+import { setButtonLoading } from '../loading.js?v=3';
 import { statusBadge } from '../status-badge.js?v=1';
 import { createPager } from '../pagination.js?v=1';
 import { renderReceiptHtml, ensureReceiptStyles, printReceipt, downloadReceiptPdf } from '../receipt-view.js?v=1';
@@ -323,6 +323,7 @@ export function createAppointments({ el, getRole, getPatientId, refreshNotificat
 
   async function renderPatientAppointments(seedAppointment = null) {
     await confirmOnlinePaymentReturn();
+    const recordsReady = renderPatientRecords();
     const res = await api.get('appointments/mine.php');
     if (!res.success) { showToast('Failed to load appointments.', 'error'); return; }
     const appts = (res.data || []).slice();
@@ -375,7 +376,7 @@ export function createAppointments({ el, getRole, getPatientId, refreshNotificat
     if (pastFollowupsBody) pastFollowupsBody.innerHTML = renderFollowupRows(pastFollowups, 'No past follow-up checkups.');
     patientAppointmentsForFilter = appts;
     renderPatientAppointmentTable();
-    await renderPatientRecords();
+    await recordsReady;
   }
 
   function startPatientAppointmentPolling() {
@@ -547,8 +548,7 @@ export function createAppointments({ el, getRole, getPatientId, refreshNotificat
       return;
     }
     showToast('Payment marked as received.');
-    await renderAdminAppointments();
-    await openPaymentReceipt(appointmentId);
+    await Promise.all([renderAdminAppointments(), openPaymentReceipt(appointmentId)]);
   });
 
   document.getElementById('patient-records-tbody')?.addEventListener('click', (event) => {
@@ -610,8 +610,7 @@ export function createAppointments({ el, getRole, getPatientId, refreshNotificat
     const res = await api.patch('appointments/status.php', { id, status: 'Cancelled' });
     if (res.success) {
       showToast('Appointment cancelled.');
-      await renderPatientAppointments();
-      await refreshNotifications();
+      await Promise.all([renderPatientAppointments(), refreshNotifications()]);
     } else {
       showToast(res.message || 'Failed to cancel.', 'error');
       restoreButton();
@@ -645,8 +644,9 @@ export function createAppointments({ el, getRole, getPatientId, refreshNotificat
           const res = await api.patch('appointments/reschedule.php', { id, appointment_date: newDate, time_slot: newSlot });
           if (res.success) {
             showToast('Appointment rescheduled. Awaiting approval.');
-            await renderPatientAppointments();
-            await refreshNotifications();
+            // Saved: close the dialog now and refresh the lists behind it.
+            renderPatientAppointments();
+            refreshNotifications();
             return true;
           }
           showToast(res.message || 'Could not reschedule this appointment.', 'error');

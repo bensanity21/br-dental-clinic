@@ -158,27 +158,27 @@ try {
     respondError('Could not schedule the follow-up checkup. Please try again.', null, 500);
 }
 
-// Email is sent after the appointments commit. Failed delivery is recorded,
-// surfaced to staff, and never rolls back the saved checkup.
+// Email is sent after the reply, so scheduling does not wait for the mail
+// server. The result is recorded and shown in the follow-ups list, and a failed
+// delivery never rolls back the saved checkup.
+$emailDeliveries = [];
 $emailStatusUpdate = $pdo->prepare('UPDATE appointment_followup_notifications
     SET email_status = ?, attempted_at = NOW(), delivered_at = ? WHERE appointment_id = ?');
 foreach ($created as &$appointment) {
     if (!$reminder) continue;
-    $delivery = sendAppointmentEmail((string)$patient['email'], [
+    $appointmentId = (int)$appointment['id'];
+    $emailDeliveries[] = ['to' => (string)$patient['email'], 'label' => 'follow-up-scheduled', 'context' => [
         'event' => 'approved', 'patient_name' => (string)$patient['full_name'],
         'appointment_id' => $appointment['id'], 'date' => $appointment['appointment_date'],
         'time' => $appointment['time_slot'], 'service' => (string)$service['service_name'],
         'dentist' => (string)$dentist['full_name'], 'visit_type' => $visitType,
-    ]);
-    $appointment['email_status'] = $delivery;
-    try {
-        $emailStatusUpdate->execute([$delivery, $delivery === 'sent' ? date('Y-m-d H:i:s') : null, $appointment['id']]);
-    } catch (Throwable $e) {
-        // Keep the response conservative if the delivery state could not be saved.
-        $appointment['email_status'] = 'pending';
-        error_log('Follow-up email status could not be saved for appointment #' . $appointment['id'] . '.');
-    }
+    ], 'after_result' => static function (string $delivery) use ($emailStatusUpdate, $appointmentId): void {
+        $emailStatusUpdate->execute([$delivery, $delivery === 'sent' ? date('Y-m-d H:i:s') : null, $appointmentId]);
+    }];
+    // Queued only: never report an email as delivered before it is.
+    $appointment['email_status'] = mailerConfigured() ? 'queued' : 'not-configured';
 }
 unset($appointment);
+sendAppointmentEmailsAfterResponse($emailDeliveries);
 
 respondSuccess('Follow-up checkup scheduled.', ['appointments' => $created], 201);

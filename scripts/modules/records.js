@@ -4,9 +4,9 @@
 //   initRecords({ role, showPatientProfile })
 //   await renderAdminRecords()
 
-import { api, showToast, openModal, closeModal, confirmModal, escapeHtml } from '../portal-context.js?v=8';
-import { setButtonLoading, setRegionLoading } from '../loading.js?v=1';
-import { showClinicalRecordDetails } from './record-view.js?v=5';
+import { api, showToast, openModal, closeModal, confirmModal, escapeHtml } from '../portal-context.js?v=9';
+import { setButtonLoading, setRegionLoading } from '../loading.js?v=3';
+import { showClinicalRecordDetails } from './record-view.js?v=6';
 import { statusBadge } from '../status-badge.js?v=1';
 import { createPager } from '../pagination.js?v=1';
 import { formatClinicDate } from '../date-format.js?v=1';
@@ -466,10 +466,10 @@ export async function openRecordForm() {
   if (res.success) {
     const seriesCount = Number(res.data?.followup_appointments || 0);
     const statuses = res.data?.followup_email_statuses || [];
-    const emailsSent = statuses.filter((item) => item.status === 'sent').length;
-    const emailsNotSent = statuses.filter((item) => item.status !== 'sent').length;
+    const emailsQueued = statuses.filter((item) => item.status === 'queued').length;
+    const emailsNotSent = statuses.length - emailsQueued;
     const followupMessage = seriesCount
-      ? 'Dental record added and ' + seriesCount + ' follow-up appointment(s) requested. ' + emailsSent + ' patient email(s) sent' + (emailsNotSent ? '; ' + emailsNotSent + ' not sent.' : '.')
+      ? 'Dental record added and ' + seriesCount + ' follow-up appointment(s) requested. ' + emailsQueued + ' patient email(s) being sent' + (emailsNotSent ? '; ' + emailsNotSent + ' not sent.' : '.')
       : '';
     showToast(seriesCount ? followupMessage : (followUp ? 'Dental record added (follow-up task created).' : 'Dental record added.'), emailsNotSent ? 'error' : 'success');
     closeModal();

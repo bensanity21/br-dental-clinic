@@ -3,10 +3,11 @@
 // Extracted from portal.js. Covers listing accounts, the create-account modal
 // and the archive page, which also deals in records rather than only users.
 
-import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=8';
-import { confirmModal } from '../portal-context.js?v=8';
+import { api, showToast, openModal, escapeHtml } from '../portal-context.js?v=9';
+import { confirmModal } from '../portal-context.js?v=9';
 import { createPager } from '../pagination.js?v=1';
 import { nameError, phoneError, emailError, dobCheck, isoToMdy, bindDigitsOnly, bindDobMask } from '../account-validation.js?v=2';
+import { setRowsLoading } from '../loading.js?v=3';
 
 const ROLE_LABELS = { 'super-admin': 'Super Admin', secretary: 'Secretary', patient: 'Patient' };
 let archiveRequest = 0;
@@ -30,7 +31,7 @@ let archiveType = null;
 export async function renderAdminUsers() {
   const tbody = document.getElementById('admin-users-body');
   if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="7">Loading users…</td></tr>';
+  const rowsLoaded = setRowsLoading(tbody, 7, 'Loading users…');
 
   const params = new URLSearchParams(usersPager.params());
   const q = document.getElementById('admin-users-search')?.value.trim() || '';
@@ -40,6 +41,7 @@ export async function renderAdminUsers() {
   if (from) params.set('date_from', from);
   if (to) params.set('date_to', to);
   const res = await api.get('users/list.php?' + params.toString());
+  rowsLoaded();
   const pagination = res.meta?.pagination || res.pagination || null;
   if (!res.success) {
     tbody.innerHTML = '<tr><td colspan="7">Could not load users.</td></tr>';
@@ -163,7 +165,7 @@ async function openEditUserModal(id) {
           return false;
         }
         showToast('Account updated.');
-        await renderAdminUsers();
+        renderAdminUsers();
         return true;
       },
     },

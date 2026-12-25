@@ -1,5 +1,5 @@
 // scripts/modules/dashboard.js - admin KPI dashboard, patient table, profile modal.
-import { api, showToast, openModal, confirmModal, escapeHtml } from '../portal-context.js?v=8';
+import { api, showToast, openModal, confirmModal, escapeHtml } from '../portal-context.js?v=9';
 import { createPager } from '../pagination.js?v=1';
 import { statusBadge } from '../status-badge.js?v=1';
 import { formatClinicDate, formatClinicDateTime } from '../date-format.js?v=1';

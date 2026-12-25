@@ -1,7 +1,7 @@
 // scripts/site-about.js - About page: live clinic details and dental team.
 import {
   esc, initials, loadClinicInfo, loadDentists, initSiteNav, initBookingLinks, stampYear,
-} from './site.js?v=18';
+} from './site.js?v=19';
 
 initSiteNav();
 initBookingLinks();
@@ -16,9 +16,11 @@ loadClinicInfo();
 const grid = document.getElementById('about-dentists-grid');
 const lead = document.getElementById('about-lead-dentist');
 
-async function renderDentalTeam() {
-  const dentists = await loadDentists();
+function renderDentalTeam() {
+  loadDentists((dentists, { changed }) => { if (changed) paintDentalTeam(dentists); });
+}
 
+function paintDentalTeam(dentists) {
   if (!dentists.length) {
     if (grid) {
       grid.innerHTML = '<p class="text-sub">Our dentist details are unavailable right now. ' +

@@ -3,7 +3,8 @@
 // Extracted from portal.js. Owns its own pagination and filter state, so the
 // host file no longer needs to know anything about it beyond initActivityLog().
 
-import { api, showToast, escapeHtml } from '../portal-context.js?v=8';
+import { api, showToast, escapeHtml } from '../portal-context.js?v=9';
+import { setRowsLoading } from '../loading.js?v=3';
 
 /** Readable labels for the dotted action names written by the API. */
 const ACTIVITY_LABELS = {
@@ -48,7 +49,7 @@ function tone(action) {
 export async function renderActivityLog() {
   const tbody = document.getElementById('activity-tbody');
   if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">Loading activity\u2026</td></tr>';
+  const rowsLoaded = setRowsLoading(tbody, 5, 'Loading activity\u2026');
 
   const query = new URLSearchParams({ page: String(state.page), per_page: '25' });
   Object.entries(state.filters).forEach(([key, value]) => {
@@ -56,6 +57,7 @@ export async function renderActivityLog() {
   });
 
   const res = await api.get('activity/list.php?' + query.toString());
+  rowsLoaded();
   if (!res.success) {
     tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">Could not load the activity log.</td></tr>';
     showToast(res.message || 'Could not load the activity log.', 'error');

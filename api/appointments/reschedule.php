@@ -161,7 +161,9 @@ try {
     error_log('Reschedule notification failed: ' . $e->getMessage());
 }
 
-// Email the patient about the new pending time (and alert the clinic).
+// Email the patient about the new pending time (and alert the clinic). The
+// emails go out after the reply so the button does not wait for the mail server.
+$emailDeliveries = [];
 try {
     $meta = $pdo->prepare("SELECT u.email, u.full_name, s.service_name, d.full_name AS dentist_name, a.visit_type
         FROM appointments a
@@ -188,13 +190,14 @@ try {
             'old_date' => $oldDate,
             'old_time' => $oldTime,
         ];
+        $patientDelivery = ['to' => $patientEmail, 'context' => $mailContext, 'label' => 'patient-reschedule'];
         if ($isFollowup) {
-            $delivery = sendAppointmentEmail($patientEmail, $mailContext);
-            $pdo->prepare('UPDATE appointment_followup_notifications SET email_status = ?, attempted_at = NOW(), delivered_at = ? WHERE appointment_id = ?')
-                ->execute([$delivery, $delivery === 'sent' ? date('Y-m-d H:i:s') : null, $appointmentId]);
-        } else {
-            trySendAppointmentEmail($patientEmail, $mailContext, 'patient-reschedule');
+            $patientDelivery['after_result'] = static function (string $delivery) use ($pdo, $appointmentId): void {
+                $pdo->prepare('UPDATE appointment_followup_notifications SET email_status = ?, attempted_at = NOW(), delivered_at = ? WHERE appointment_id = ?')
+                    ->execute([$delivery, $delivery === 'sent' ? date('Y-m-d H:i:s') : null, $appointmentId]);
+            };
         }
+        $emailDeliveries[] = $patientDelivery;
     } elseif ($isFollowup) {
         $pdo->prepare("UPDATE appointment_followup_notifications SET email_status = 'skipped', attempted_at = NOW(), delivered_at = NULL WHERE appointment_id = ?")
             ->execute([$appointmentId]);
@@ -204,7 +207,7 @@ try {
     if ($clinicTo !== '') {
         $whenNew = brFormatAppointmentDate($dateString) . ' at ' . $timeSlot;
         $whenOld = ($oldDate !== '') ? (brFormatAppointmentDate($oldDate) . ' at ' . $oldTime) : 'previous time';
-        trySendAppointmentEmail($clinicTo, [
+        $emailDeliveries[] = ['to' => $clinicTo, 'context' => [
             'event' => 'rescheduled_pending',
             'patient_name' => (string)($row['full_name'] ?? $user['full_name'] ?? ''),
             'appointment_id' => $appointmentId,
@@ -215,12 +218,13 @@ try {
             'visit_type' => (string)($row['visit_type'] ?? ''),
             'old_date' => $oldDate,
             'old_time' => $oldTime,
-        ], 'clinic-reschedule-alert');
+        ], 'label' => 'clinic-reschedule-alert'];
         error_log("Appointment #{$appointmentId} rescheduled: {$whenOld} → {$whenNew}");
     }
 } catch (Throwable $e) {
     error_log('Reschedule email failed: ' . $e->getMessage());
 }
+sendAppointmentEmailsAfterResponse($emailDeliveries);
 
 logActivity(
     $pdo,

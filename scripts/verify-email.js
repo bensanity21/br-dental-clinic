@@ -1,6 +1,6 @@
 // scripts/verify-email.js - 3-state verification landing (loading / success / error)
-import { api, setCsrfToken } from './api.js?v=16';
-import { showToast } from './toast.js';
+import { api, setCsrfToken } from './api.js?v=17';
+import { showToast } from './toast.js?v=5';
 import { readPendingBookingForFlow } from './booking-intent.js?v=8';
 
 const states = {

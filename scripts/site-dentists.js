@@ -2,9 +2,9 @@
 // appointment date picker.
 import {
   esc, initials, loadClinicInfo, loadDentists, initSiteNav, initBookingLinks, stampYear,
-} from './site.js?v=18';
+} from './site.js?v=19';
 import { renderAllClinicHours } from './clinic-hours.js?v=1';
-import { createBookingCalendar, formatLongDate } from './booking-calendar.js?v=3';
+import { createBookingCalendar, formatLongDate } from './booking-calendar.js?v=4';
 
 const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -40,7 +40,7 @@ continueLink?.addEventListener('click', (event) => {
 initSiteNav();
 initBookingLinks();
 stampYear();
-loadClinicInfo().then(renderAllClinicHours);
+loadClinicInfo(renderAllClinicHours);
 
 function updateContinue() {
   if (!continueLink) return;
@@ -104,10 +104,16 @@ function initDatePicker(dentists) {
   updateContinue();
 }
 
-async function renderDentists() {
-  const dentists = await loadDentists();
+function renderDentists() {
+  loadDentists((dentists, { changed, final }) => {
+    if (changed) paintDentists(dentists);
+    // The date picker is set up once, from the current list.
+    if (final) initDatePicker(dentists);
+  });
+}
+
+function paintDentists(dentists) {
   list?.classList.remove('list-loading');
-  initDatePicker(dentists);
   if (!list) return;
 
   if (!dentists.length) {

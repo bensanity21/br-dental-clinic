@@ -203,4 +203,15 @@ ServerSignature Off
     <FilesMatch "^(index|about|services|dentists|privacy|terms|404)\.html$">
         Header set Cache-Control "public, max-age=60"
     </FilesMatch>
+
+    # Browsers that support it load the next public page while the pointer is
+    # still on its link, so the click opens it at once. Portal pages are never
+    # listed in speculation-rules.json.
+    <FilesMatch "^(index|about|services|dentists|privacy|terms|book)\.html$">
+        Header set Speculation-Rules "\"speculation-rules.json\""
+    </FilesMatch>
+    <Files "speculation-rules.json">
+        ForceType application/speculationrules+json
+        Header set Cache-Control "public, max-age=3600"
+    </Files>
 </IfModule>

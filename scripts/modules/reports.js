@@ -6,7 +6,7 @@
 // The Excel export is generated server-side (api/reports/export.php, a
 // protected .xlsx) so the browser never builds a file; this only triggers it.
 
-import { api, showToast, confirmModal, escapeHtml } from '../portal-context.js?v=8';
+import { api, showToast, confirmModal, escapeHtml } from '../portal-context.js?v=9';
 
 /** Column header -> row key. Shared with the on-screen table and the CSV. */
 const HEADER_KEYS = {

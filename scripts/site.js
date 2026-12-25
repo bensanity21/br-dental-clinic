@@ -2,7 +2,7 @@
 // Loads clinic details, services and dentists from the public API so the
 // marketing pages never hardcode information that lives in the database.
 
-import { api } from './api.js?v=16';
+import { api } from './api.js?v=17';
 import { escapeHtml } from './escape.js';
 import { readPendingBookingForFlow } from './booking-intent.js?v=8';
 import { serviceImage } from './service-images.js?v=2';
@@ -39,13 +39,43 @@ export function initials(name) {
 }
 
 /**
- * Fill every element tagged data-clinic="..." with live values from the API.
- * Falls back silently to whatever the HTML already contains.
+ * Show public data at once, then refresh it. The last answer is kept for this
+ * browser tab, so moving between pages does not wait for the server again.
+ * paint(data, { changed, final }) runs with the saved copy first and always with
+ * the fresh answer last; `changed` is false when nothing needs repainting.
  */
-export async function loadClinicInfo() {
-  const res = await api.get('settings/public.php');
-  if (!res.success || !res.data) return null;
-  const d = res.data;
+async function showThenRefresh(path, paint) {
+  const key = 'br-dental-public:' + path;
+  let saved = null;
+  try { saved = sessionStorage.getItem(key); } catch { /* storage may be disabled */ }
+  let data = null;
+  try { data = saved ? JSON.parse(saved) : null; } catch { saved = null; }
+  if (data) paint(data, { changed: true, final: false });
+
+  const res = await api.get(path);
+  if (!res.success || !res.data) {
+    paint(data, { changed: !data, final: true });
+    return;
+  }
+  const fresh = JSON.stringify(res.data);
+  try { sessionStorage.setItem(key, fresh); } catch { /* storage may be disabled */ }
+  paint(res.data, { changed: fresh !== saved, final: true });
+}
+
+/**
+ * Fill every element tagged data-clinic="..." with live values from the API.
+ * Falls back silently to whatever the HTML already contains. onReady also
+ * receives the details (or null when they cannot be loaded).
+ */
+export function loadClinicInfo(onReady = null) {
+  return showThenRefresh('settings/public.php', (details, { changed }) => {
+    if (!changed) return;
+    if (details) paintClinicInfo(details);
+    onReady?.(details);
+  });
+}
+
+function paintClinicInfo(d) {
 
   const setText = (selector, value) => {
     if (!value) return;
@@ -81,23 +111,19 @@ export async function loadClinicInfo() {
     }
     else if (d.address) { el.textContent = d.address; }
   });
-
-  return d;
 }
 
 /** Image for a service, matching the patient/admin portal artwork. */
 export { serviceImage };
 
-/** Fetch the active services. */
-export async function loadServices() {
-  const res = await api.get('services/list.php?_=' + Date.now());
-  return res.success ? (res.data || []).filter(isPatientVisibleService) : [];
+/** Load the active services; see showThenRefresh() for how paint is called. */
+export function loadServices(paint) {
+  return showThenRefresh('services/list.php', (services, info) => paint((services || []).filter(isPatientVisibleService), info));
 }
 
-/** Fetch the dentist list. */
-export async function loadDentists() {
-  const res = await api.get('dentists/list.php');
-  return res.success ? (res.data || []) : [];
+/** Load the dentist list; see showThenRefresh() for how paint is called. */
+export function loadDentists(paint) {
+  return showThenRefresh('dentists/list.php', (dentists, info) => paint(dentists || [], info));
 }
 
 /** Mobile navigation toggle, shared by every public page. */
@@ -127,11 +153,35 @@ export function initSiteNav() {
   });
 }
 
+// Who is signed in decides where Book goes. The answer is requested when the
+// pointer or keyboard reaches the button, so it is usually ready for the click.
+const SESSION_CHECK_MS = 30000;
+let sessionCheck = null;
+
+function signedInRole() {
+  if (!sessionCheck || Date.now() - sessionCheck.at > SESSION_CHECK_MS) {
+    const check = { at: Date.now() };
+    check.role = fetch(new URL('./api/auth/me.php?optional=1', document.baseURI).href, { credentials: 'include', cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body) => body?.data?.user?.role || '')
+      .catch(() => {
+        // Continue to the sign-in flow when the session cannot be checked.
+        if (sessionCheck === check) sessionCheck = null;
+        return '';
+      });
+    sessionCheck = check;
+  }
+  return sessionCheck.role;
+}
+
 /** Keep booking intent through sign-in while sending an active patient straight to booking. */
 export function initBookingLinks() {
   document.querySelectorAll('[data-booking-link]').forEach((link) => {
+    ['pointerenter', 'pointerdown', 'focus'].forEach((name) => link.addEventListener(name, signedInRole, { passive: true }));
     link.addEventListener('click', async (event) => {
       event.preventDefault();
+      link.classList.add('is-waiting');
+      window.addEventListener('pagehide', () => link.classList.remove('is-waiting'), { once: true });
       // A link may carry a chosen date/dentist/service (e.g. the dentists page
       // date picker); keep only those keys and pass them on to the booking form.
       const chosen = new URLSearchParams();
@@ -142,9 +192,7 @@ export function initBookingLinks() {
       });
       const chosenQuery = chosen.toString();
       try {
-        const response = await fetch(new URL('./api/auth/me.php?optional=1', document.baseURI).href, { credentials: 'include', cache: 'no-store' });
-        const body = response.ok ? await response.json() : null;
-        const role = body?.data?.user?.role;
+        const role = await signedInRole();
         if (role === 'patient') {
           // A fresh choice from the link wins over an older saved guest choice.
           const completeBooking = !chosenQuery && await readPendingBookingForFlow() ? '&complete_booking=1' : '';

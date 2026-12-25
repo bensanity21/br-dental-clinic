@@ -35,19 +35,13 @@ final class DatabaseSessionHandler implements SessionHandlerInterface, SessionUp
             return $this->pdo;
         }
 
-        $host = getenv('DB_HOST') ?: 'localhost';
-        $name = getenv('DB_NAME') ?: 'clinic';
-        $user = getenv('DB_USER');
-        $pass = getenv('DB_PASSWORD');
-
         // Same rule as includes/db.php: environment first, then the gitignored
         // secrets file. No root fallback - a missing credential must fail
         // visibly rather than quietly borrow server-wide privileges.
-        // $localSecrets is created at file scope by config.php, so it is read
-        // through $GLOBALS here (this code runs inside a class method).
-        $secrets = $GLOBALS['localSecrets'] ?? [];
-        if ($user === false || $user === '') $user = $secrets['db_user'] ?? '';
-        if ($pass === false || $pass === '') $pass = $secrets['db_password'] ?? '';
+        $host = brSetting('DB_HOST', 'db_host') ?: 'localhost';
+        $name = brSetting('DB_NAME', 'db_name') ?: 'clinic';
+        $user = brSetting('DB_USER', 'db_user');
+        $pass = brSetting('DB_PASSWORD', 'db_password');
 
         if ($user === '' || $pass === '') {
             throw new RuntimeException('Database credentials are not configured. Run: php tools/create-db-user.php');

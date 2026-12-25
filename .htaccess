@@ -25,7 +25,7 @@ Options -Indexes
 
 # Never serve database dumps, environment files, logs, backups or source dumps.
 # robots.txt must remain public for crawlers.
-<FilesMatch "(?i)\.(sql|sqlite|env|log|bak|old|ini|md|txt|example)$">
+<FilesMatch "(?i)\.(sql|sqlite|env|log|bak|old|ini|md|txt|example|bat|ps1|lock)$">
     Require all denied
 </FilesMatch>
 <Files "robots.txt">
@@ -53,7 +53,7 @@ Options -Indexes
 </Files>
 
 # Development-only artefacts that must never be downloadable.
-<FilesMatch "^(full_codebase\.txt|\.gitignore)$">
+<FilesMatch "^(full_codebase\.txt|\.gitignore|composer\.json|connectdb\.php)$">
     Require all denied
 </FilesMatch>
 
@@ -62,7 +62,7 @@ Options -Indexes
 # checks are blocked — browser modules (portal.js, api.js, …) must stay public.
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^(tools|database|backups|docs|tests)/ - [F,L]
+    RewriteRule ^(tools|database|backups|docs|tests|vendor)/ - [F,L]
     RewriteRule ^private-storage/ - [F,L]
     RewriteRule ^scripts/tools/ - [F,L]
     RewriteRule ^scripts/.*\.php$ - [F,L]
@@ -109,15 +109,24 @@ Options -Indexes
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^ api/not-found.php [L]
 
-    # Missing non-API pages: do not force R=404 here — let Apache raise 404
-    # naturally so ErrorDocument below can serve the styled HTML page.
-    # (A RewriteRule [R=404] can yield an empty body with this ErrorDocument.)
+    # Missing pages: 404.php sends the styled page with a real 404 status. The
+    # path is relative, so it works in any folder and at a domain root.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ 404.php [END]
 </IfModule>
 
-# Serve the friendly page with the correct 404 status for page requests.
-# Path is relative to DocumentRoot (XAMPP: C:\xampp\htdocs\). Adjust the
-# prefix if the app is deployed under a different folder name.
-ErrorDocument 404 /brdentalclinic/404.html
+# Fallback for hosts without mod_rewrite (missing pages normally reach 404.php
+# through the rule above, which needs no folder name).
+<IfModule !mod_rewrite.c>
+    ErrorDocument 404 /404.html
+</IfModule>
+
+# Do not advertise server details, and serve the web app manifest correctly.
+ServerSignature Off
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
+</IfModule>
 
 # ------------------------------------------------------------
 # Security headers
@@ -143,6 +152,11 @@ ErrorDocument 404 /brdentalclinic/404.html
 
     # This application must never be framed by another site (clickjacking).
     Header always set X-Frame-Options "DENY"
+
+    # Keep other sites' windows from holding a handle to this one.
+    Header always set Cross-Origin-Opener-Policy "same-origin"
+    Header always unset X-Powered-By
+    Header unset X-Powered-By
 
     # No camera, microphone, geolocation or payments needed anywhere here.
     Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"

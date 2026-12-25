@@ -1,6 +1,6 @@
 // scripts/modules/appointments.js - patient/admin appointment tables, cancel/reschedule.
-import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=7';
-import { showClinicalRecordDetails } from './record-view.js?v=4';
+import { api, showToast, confirmModal, openModal, escapeHtml } from '../portal-context.js?v=8';
+import { showClinicalRecordDetails } from './record-view.js?v=5';
 import { setButtonLoading } from '../loading.js?v=1';
 import { statusBadge } from '../status-badge.js?v=1';
 import { createPager } from '../pagination.js?v=1';

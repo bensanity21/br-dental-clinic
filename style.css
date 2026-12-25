@@ -12,8 +12,8 @@
  * this entry point. Splitting is done by scripts/tools/split-css.php.
  */
 @import url("css/base.css?v=5");
-@import url("css/auth.css?v=4");
-@import url("css/portal.css?v=18");
+@import url("css/auth.css?v=5");
+@import url("css/portal.css?v=19");
 @import url("css/public.css?v=10");
 @import url("css/refinements.css?v=27");
-@import url("css/redesign.css?v=31");
+@import url("css/redesign.css?v=34");

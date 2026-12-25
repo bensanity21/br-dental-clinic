@@ -1,6 +1,6 @@
 // scripts/forgot-password.js - request a password reset link.
 import { bindPasswordToggles, clearFieldErrors, setAuthAlert, showFieldError, validateEmail } from "./helpers.js";
-import { api } from "./api.js?v=15";
+import { api } from "./api.js?v=16";
 
 bindPasswordToggles();
 

@@ -9,7 +9,7 @@
 //   await renderPatientSettings()
 //   profileFormIsDirty() / resetProfileEdit()
 
-import { api, showToast, confirmModal, escapeHtml, setLanguage } from '../portal-context.js?v=7';
+import { api, showToast, confirmModal, escapeHtml, setLanguage } from '../portal-context.js?v=8';
 import { applyAppearance, clampFontScale } from '../appearance.js?v=1';
 import { statusBadge } from '../status-badge.js?v=1';
 import { formatClinicDate } from '../date-format.js?v=1';

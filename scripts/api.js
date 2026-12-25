@@ -2,7 +2,7 @@
 // Resolve endpoints relative to the current page so the app works from any folder name.
 // Consistent JSON: { success, message, data }
 // Auto-redirects to login on session expiry (401)
-import { readPendingBooking } from './booking-intent.js?v=7';
+import { readPendingBooking } from './booking-intent.js?v=8';
 
 const API_BASE = new URL('./api/', document.baseURI).href.replace(/\/$/, '');
 let csrfToken = '';
@@ -55,6 +55,14 @@ async function apiRequest(path, options = {}) {
     credentials: 'include', // send cookies (PHP session)
     cache: 'no-store',
   };
+
+  // Some shared hosts only accept GET and POST, so edits and deletes travel as
+  // POST with the real method in a header (see includes/request_method.php).
+  const method = (options.method || 'GET').toUpperCase();
+  if (['PUT', 'PATCH', 'DELETE'].includes(method)) {
+    config.method = 'POST';
+    headers['X-HTTP-Method-Override'] = method;
+  }
 
   if (config.body && typeof config.body !== 'string' && !(config.body instanceof FormData)) {
     config.body = JSON.stringify(config.body);

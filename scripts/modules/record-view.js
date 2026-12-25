@@ -1,4 +1,4 @@
-import { api, openModal, escapeHtml, showToast } from '../portal-context.js?v=7';
+import { api, openModal, escapeHtml, showToast } from '../portal-context.js?v=8';
 import { formatClinicDate } from '../date-format.js?v=1';
 
 const DETAIL_FIELDS = [

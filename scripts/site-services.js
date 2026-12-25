@@ -2,7 +2,7 @@
 import {
   esc, peso, duration, loadClinicInfo, loadServices, serviceImage,
   initSiteNav, initBookingLinks, stampYear,
-} from './site.js?v=17';
+} from './site.js?v=18';
 
 initSiteNav();
 initBookingLinks();
@@ -30,14 +30,14 @@ function paintServices() {
   const pages = Math.max(1, Math.ceil(activeServices.length / PAGE_SIZE));
   servicePage = Math.min(servicePage, pages);
   const visible = activeServices.slice((servicePage - 1) * PAGE_SIZE, servicePage * PAGE_SIZE);
-  list.innerHTML = visible.map((service) => {
+  list.innerHTML = visible.map((service, index) => {
     const name = esc(service.service_name);
     const id = Number(service.id);
     // Same card as the landing page; Book opens the form with this treatment chosen.
     const bookHref = Number.isInteger(id) && id > 0 ? 'book?service=' + id : 'book';
     return '<article class="site-card site-service-card home-service-card">' +
       '<div class="home-service-media">' +
-        '<img src="' + esc(service.image_url || service.image_path || serviceImage(service.service_name)) + '" alt="" loading="lazy" decoding="async">' +
+        '<img src="' + esc(service.image_url || service.image_path || serviceImage(service.service_name)) + '" alt="" width="640" height="360" decoding="async"' + (index < 3 ? '' : ' loading="lazy"') + '>' +
         (service.duration_minutes ? '<span class="home-service-time">' + esc(duration(service.duration_minutes)) + '</span>' : '') +
       '</div>' +
       '<div class="site-service-body">' +
@@ -55,6 +55,7 @@ function paintServices() {
 async function renderServices() {
   if (!list) return;
   const services = await loadServices();
+  list.classList.remove('list-loading');
 
   if (!services.length) {
     list.innerHTML = '<p class="text-sub">No services are listed right now. Please call the clinic for details.</p>';

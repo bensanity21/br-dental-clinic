@@ -17,6 +17,9 @@ $base = $argv[1] ?? 'http://localhost/brdentalclinic';
 
 $mustBlock = [
     'clinic.sql',
+    'clinic-hosting.sql',
+    'config/secrets.hosting.example.php',
+    'private-storage/',
     'full_codebase.txt',
     '.gitignore',
     '.env.example',

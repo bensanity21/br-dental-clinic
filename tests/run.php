@@ -20,6 +20,7 @@ require_once __DIR__ . '/qa-regressions.php';
 require_once __DIR__ . '/archive-schema-sync.php';
 require_once __DIR__ . '/api-error-helpers.php';
 require_once __DIR__ . '/email-verify-ux.php';
+require_once __DIR__ . '/hosting.php';
 
 $only = $argv[1] ?? null;
 
@@ -1946,6 +1947,11 @@ try {
         runArchiveSchemaSyncTests($t);
         runApiErrorHelperTests($t);
         runEmailVerifyUxTests($t);
+    }
+
+    // ------------------------------------------------------ shared hosting
+    if ($only === null || $only === 'hosting') {
+        runHostingTests($t);
     }
 } catch (Throwable $e) {
     echo "\n\033[31mSUITE ABORTED: " . $e->getMessage() . "\033[0m\n";

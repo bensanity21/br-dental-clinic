@@ -19,10 +19,6 @@ if ($method === 'POST') {
     if (!$serviceId || !is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
         || !is_uploaded_file($file['tmp_name'] ?? '')) respondError('Choose a valid service image.', null, 422);
     if ((int)$file['size'] < 1 || (int)$file['size'] > 5 * 1024 * 1024) respondError('Service images must be 5 MB or smaller.', null, 422);
-    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
-    if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) respondError('Upload a JPEG, PNG, or WebP image.', null, 415);
-    $info = @getimagesize($file['tmp_name']);
-    if (!$info || ($info['mime'] ?? '') !== $mime || (int)$info[0] * (int)$info[1] > 20000000) respondError('The image file is invalid or too large.', null, 422);
     try {
         $directory = brPrivateStorageDirectory('service-images');
     } catch (Throwable $e) {
@@ -33,6 +29,18 @@ if ($method === 'POST') {
     $target = $directory . DIRECTORY_SEPARATOR . $name;
     if (!move_uploaded_file($file['tmp_name'], $target)) respondError('The image could not be stored. Please retry.', null, 500);
     @chmod($target, 0640);
+    // Checked here, inside the locked folder, because some hosts do not let PHP
+    // read a file while it is still in the upload folder.
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($target);
+    if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+        @unlink($target);
+        respondError('Upload a JPEG, PNG, or WebP image.', null, 415);
+    }
+    $info = @getimagesize($target);
+    if (!$info || ($info['mime'] ?? '') !== $mime || (int)$info[0] * (int)$info[1] > 20000000) {
+        @unlink($target);
+        respondError('The image file is invalid or too large.', null, 422);
+    }
     try {
         $pdo->beginTransaction();
         $lock = $pdo->prepare('SELECT image_name FROM services WHERE id = ? FOR UPDATE');

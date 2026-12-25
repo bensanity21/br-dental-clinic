@@ -1,7 +1,7 @@
 // scripts/modules/booking.js - patient booking form: summary, steps, slots, submit.
-import { showToast, confirmModal, escapeHtml, t } from '../portal-context.js?v=7';
-import { api } from '../api.js?v=15';
-import { readPendingBookingForFlow, clearPendingBooking, clearPendingBookingOnServer, clearGuestBookingDraft, clearPatientBookingFormDraftForUser } from '../booking-intent.js?v=7';
+import { showToast, confirmModal, escapeHtml, t } from '../portal-context.js?v=8';
+import { api } from '../api.js?v=16';
+import { readPendingBookingForFlow, clearPendingBooking, clearPendingBookingOnServer, clearGuestBookingDraft, clearPatientBookingFormDraftForUser } from '../booking-intent.js?v=8';
 import { setButtonLoading } from '../loading.js?v=1';
 import { enhancePaymentChoice } from '../payment-choice.js?v=1';
 

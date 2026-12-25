@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0F766E">
-  <link rel="stylesheet" href="style.css?v=103">
+  <link rel="stylesheet" href="style.css?v=106">
 </head>
 <body>
   <a class="skip-link" href="#views-viewport">Skip to main content</a>
@@ -157,6 +157,7 @@
           <div class="page-header">
             <h1>Services</h1>
           </div>
+          <h2 class="sr-only">All treatments</h2>
           <div id="patient-services-toolbar" class="services-toolbar">
             <div class="services-toolbar__controls">
               <label class="services-toolbar__search">
@@ -178,7 +179,7 @@
             <p>Meet our verified clinic practitioners.</p>
           </div>
           <div id="patient-dentists-list">
-            <p class="text-sub">Loading dentistsâ€¦</p>
+            <p class="text-sub">Loading dentists…</p>
           </div>
         </section>
 
@@ -362,7 +363,7 @@
             <div><h1>My Profile</h1><p>Your personal information and care summary.</p></div>
             <button type="button" class="btn btn-primary" id="profile-edit-button" disabled>Edit Profile</button>
           </div>
-          <div id="patient-profile-state" class="card profile-loading" role="status" aria-live="polite">Loading your profileâ€¦</div>
+          <div id="patient-profile-state" class="card profile-loading" role="status" aria-live="polite">Loading your profile…</div>
           <div id="patient-profile-content" class="hidden">
             <section class="card patient-profile-identity" aria-labelledby="patient-profile-name">
               <div class="patient-profile-avatar" id="patient-profile-avatar" aria-hidden="true">P</div>
@@ -399,25 +400,25 @@
                   <div class="table-scroll mt-3">
                     <table class="data-table">
                       <thead><tr><th>Date</th><th>Service Rendered</th><th>Dentist</th><th>Status</th></tr></thead>
-                      <tbody id="profile-history-tbody"><tr><td colspan="4" class="empty-cell">Loading appointmentsâ€¦</td></tr></tbody>
+                      <tbody id="profile-history-tbody"><tr><td colspan="4" class="empty-cell">Loading appointments…</td></tr></tbody>
                     </table>
                   </div>
                 </section>
               </div>
 
               <div class="patient-profile-side-column">
-                <section class="card" aria-labelledby="patient-summary-heading"><h2 id="patient-summary-heading">Patient Summary</h2><div class="patient-summary-row"><span>Completed appointments</span><strong id="profile-completed-count">â€”</strong></div><div class="patient-summary-next"><span class="text-sub">Next appointment</span><strong id="profile-next-appointment">â€”</strong><span id="profile-next-service" class="text-sub"></span></div><button type="button" class="btn btn-soft mt-3" data-navigate="patient-appointments">View appointments</button></section>
+                <section class="card" aria-labelledby="patient-summary-heading"><h2 id="patient-summary-heading">Patient Summary</h2><div class="patient-summary-row"><span>Completed appointments</span><strong id="profile-completed-count">—</strong></div><div class="patient-summary-next"><span class="text-sub">Next appointment</span><strong id="profile-next-appointment">—</strong><span id="profile-next-service" class="text-sub"></span></div><button type="button" class="btn btn-soft mt-3" data-navigate="patient-appointments">View appointments</button></section>
                 <section class="card" aria-labelledby="patient-health-heading"><h2 id="patient-health-heading">Health Information</h2><p class="text-sub">No patient-provided allergies, conditions, or medication information is stored in your account yet. Your visit details are recorded by the clinic and shown in your appointment history.</p><button type="button" class="btn btn-outline mt-2" data-navigate="patient-appointments">View appointments</button></section>
               </div>
             </div>
           </div>
-          <div id="patient-profile-error" class="card form-error-state hidden" role="alert"><p>We couldnâ€™t load your profile right now.</p><button type="button" class="btn btn-outline" id="profile-retry-button">Try again</button></div>
+          <div id="patient-profile-error" class="card form-error-state hidden" role="alert"><p>We couldn’t load your profile right now.</p><button type="button" class="btn btn-outline" id="profile-retry-button">Try again</button></div>
         </section>
         
         <!-- PATIENT: SETTINGS -->
         <section id="view-patient-settings" class="page-view">
           <div class="page-header"><h1>Settings</h1><p>Manage your account security and in-app preferences.</p></div>
-          <div id="patient-settings-state" class="card profile-loading" role="status" aria-live="polite">Loading your settingsâ€¦</div>
+          <div id="patient-settings-state" class="card profile-loading" role="status" aria-live="polite">Loading your settings…</div>
           <div id="patient-settings-content" class="settings-layout hidden">
 
             <!-- Row 1: Account | Language -->
@@ -510,7 +511,7 @@
             </section>
 
           </div>
-          <div id="patient-settings-error" class="card form-error-state hidden" role="alert"><p>We couldnâ€™t load your settings right now.</p><button type="button" class="btn btn-outline" id="settings-retry-button">Try again</button></div>
+          <div id="patient-settings-error" class="card form-error-state hidden" role="alert"><p>We couldn’t load your settings right now.</p><button type="button" class="btn btn-outline" id="settings-retry-button">Try again</button></div>
         </section>
 
 
@@ -593,7 +594,7 @@
       <footer class="portal-footer" aria-labelledby="portal-footer-title">
         <div class="portal-footer__inner">
           <div class="portal-footer__brand">
-            <img src="brand-icon.png" alt="" width="44" height="44">
+            <img src="brand-icon-96.png" alt="" width="44" height="44">
             <div>
               <h2 id="portal-footer-title" data-clinic="name">BR Dental Clinic</h2>
               <p>Gentle and thorough dental care for you and your family.</p>
@@ -641,10 +642,10 @@
       </div>
     </div>
   </div>
-  <script type="module" src="scripts/api.js?v=15"></script>
+  <script type="module" src="scripts/api.js?v=16"></script>
   <script type="module" src="scripts/modal.js?v=13"></script>
   <script type="module" src="scripts/toast.js?v=5"></script>
   <script type="module" src="scripts/form-drafts.js?v=1"></script>
-  <script type="module" src="scripts/portal.js?v=137"></script>
+  <script type="module" src="scripts/portal.js?v=139"></script>
 </body>
 </html>

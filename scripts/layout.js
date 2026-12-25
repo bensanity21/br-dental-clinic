@@ -45,7 +45,7 @@ export function mountSiteChrome() {
     <header class="site-nav" id="site-header">
       <div class="site-nav-inner">
         <a class="site-brand" href="./">
-          <img src="brand-icon.png" alt="" width="40" height="40">
+          <img src="brand-icon-96.png" alt="" width="40" height="40">
           <span data-clinic="name">BR Dental Clinic</span>
         </a>
         <button type="button" class="site-nav-toggle" id="site-nav-toggle"

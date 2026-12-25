@@ -2,9 +2,9 @@
 // Loads clinic details, services and dentists from the public API so the
 // marketing pages never hardcode information that lives in the database.
 
-import { api } from './api.js?v=15';
+import { api } from './api.js?v=16';
 import { escapeHtml } from './escape.js';
-import { readPendingBookingForFlow } from './booking-intent.js?v=7';
+import { readPendingBookingForFlow } from './booking-intent.js?v=8';
 import { serviceImage } from './service-images.js?v=2';
 import { isPatientVisibleService } from './service-visibility.js';
 

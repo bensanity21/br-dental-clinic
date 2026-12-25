@@ -80,16 +80,6 @@ if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
 }
 $maxBytes = 10 * 1024 * 1024;
 if ((int)$file['size'] < 1 || (int)$file['size'] > $maxBytes) respondError('Each image must be 10 MB or smaller.', null, 422);
-$finfo = new finfo(FILEINFO_MIME_TYPE);
-$mime = $finfo->file($file['tmp_name']);
-$allowed = ['image/jpeg', 'image/png', 'image/webp'];
-if (!in_array($mime, $allowed, true)) respondError('Upload a JPEG, PNG, or WebP image.', null, 415);
-$imageInfo = @getimagesize($file['tmp_name']);
-if (!$imageInfo || ($imageInfo['mime'] ?? '') !== $mime
-    || (int)$imageInfo[0] < 1 || (int)$imageInfo[1] < 1
-    || (int)$imageInfo[0] * (int)$imageInfo[1] > 25000000) {
-    respondError('The image file is invalid or exceeds the supported dimensions.', null, 422);
-}
 $description = $_POST['description'] ?? '';
 $imageDate = $_POST['image_date'] ?? date('Y-m-d');
 if (!is_string($description) || mb_strlen(trim($description), 'UTF-8') > 500
@@ -112,6 +102,22 @@ $storageName = bin2hex(random_bytes(32));
 $destination = $directory . DIRECTORY_SEPARATOR . $storageName;
 if (!move_uploaded_file($file['tmp_name'], $destination)) respondError('The image could not be stored. Please retry.', null, 500);
 @chmod($destination, 0640);
+// Checked here, inside the locked folder, because some hosts do not let PHP
+// read a file while it is still in the upload folder.
+$finfo = new finfo(FILEINFO_MIME_TYPE);
+$mime = $finfo->file($destination);
+$allowed = ['image/jpeg', 'image/png', 'image/webp'];
+if (!in_array($mime, $allowed, true)) {
+    @unlink($destination);
+    respondError('Upload a JPEG, PNG, or WebP image.', null, 415);
+}
+$imageInfo = @getimagesize($destination);
+if (!$imageInfo || ($imageInfo['mime'] ?? '') !== $mime
+    || (int)$imageInfo[0] < 1 || (int)$imageInfo[1] < 1
+    || (int)$imageInfo[0] * (int)$imageInfo[1] > 25000000) {
+    @unlink($destination);
+    respondError('The image file is invalid or exceeds the supported dimensions.', null, 422);
+}
 try {
     $storedDescription = trim($description) === '' ? null : encryptData(trim($description));
     $pdo->beginTransaction();

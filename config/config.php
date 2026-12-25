@@ -8,8 +8,34 @@ define('CLINIC_ADDRESS', '73 Nyugan Road, Paliparan 1, Dasmariñas City, Cavite'
 define('CLINIC_OPERATING_DAYS', 'Monday to Saturday');
 define('CLINIC_HOURS', '8:00 AM - 5:00 PM');
 
-// Keep encryption keys out of source control. Production should provide these
-// through the server environment; XAMPP development can use the ignored local file.
+require_once __DIR__ . '/../includes/request_method.php';
+
+/**
+ * Read one setting: the server environment first, then the gitignored
+ * config/secrets.local.php. Many shared hosts have no environment settings, so
+ * the file is a full alternative there, production mode included.
+ */
+function brSetting(string $environmentName, string $secretsKey): string
+{
+    $value = getenv($environmentName);
+    if ($value !== false && trim($value) !== '') return $value;
+    static $secrets = null;
+    if ($secrets === null) {
+        $path = __DIR__ . '/secrets.local.php';
+        $loaded = is_file($path) ? require $path : [];
+        $secrets = is_array($loaded) ? $loaded : [];
+    }
+    return (string)($secrets[$secretsKey] ?? '');
+}
+
+/** 'production' on the live site, 'testing' in the test suite, else 'development'. */
+function brAppEnvironment(): string
+{
+    return strtolower(trim(brSetting('APP_ENV', 'app_env'))) ?: 'development';
+}
+
+// Keep encryption keys out of source control. They come from the server
+// environment, or from the ignored local file when the host has none.
 $localSecretsPath = __DIR__ . '/secrets.local.php';
 $localSecrets = is_file($localSecretsPath) ? require $localSecretsPath : [];
 $clinicAlertEmail = getenv('CLINIC_ALERT_EMAIL');
@@ -22,11 +48,8 @@ if ($clinicAlertEmail !== '' && filter_var($clinicAlertEmail, FILTER_VALIDATE_EM
     $clinicAlertEmail = '';
 }
 define('CLINIC_EMAIL', $clinicAlertEmail);
-$appEnvironment = getenv('APP_ENV') ?: 'development';
-$appBaseUrlEnv = getenv('APP_BASE_URL');
-$appBaseUrl = ($appBaseUrlEnv !== false && trim($appBaseUrlEnv) !== '')
-    ? trim($appBaseUrlEnv)
-    : trim((string)($localSecrets['app_base_url'] ?? ''));
+$appEnvironment = brAppEnvironment();
+$appBaseUrl = trim(brSetting('APP_BASE_URL', 'app_base_url'));
 $appBaseParts = $appBaseUrl !== '' ? parse_url($appBaseUrl) : false;
 $appBaseHost = is_array($appBaseParts) ? trim((string)($appBaseParts['host'] ?? ''), '[]') : '';
 $appBaseScheme = is_array($appBaseParts) ? strtolower((string)($appBaseParts['scheme'] ?? '')) : '';
@@ -52,7 +75,7 @@ if ($appBaseUrl !== '' && !$appBaseUrlValid) {
     $appBaseUrl = '';
 }
 if ($appEnvironment === 'production'
-    && ($appBaseUrlEnv === false || trim($appBaseUrlEnv) === '' || !$appBaseUrlValid || $appBaseScheme !== 'https')) {
+    && (!$appBaseUrlValid || $appBaseScheme !== 'https')) {
     error_log('Production APP_BASE_URL must be set to the canonical HTTPS site URL; password reset links are disabled.');
     $appBaseUrl = '';
 }
@@ -124,8 +147,8 @@ define('ENCRYPTION_KEY_CANDIDATES', array_values(array_unique(array_filter([
 ]))));
 
 if ($appEnvironment === 'production'
-    && (!getenv('DB_USER') || getenv('DB_PASSWORD') === false || getenv('DB_PASSWORD') === '')) {
-    throw new RuntimeException('Production database credentials must be supplied through server environment variables.');
+    && (brSetting('DB_USER', 'db_user') === '' || brSetting('DB_PASSWORD', 'db_password') === '')) {
+    throw new RuntimeException('Production database credentials must be set in the server environment or config/secrets.local.php.');
 }
 
 // Session settings

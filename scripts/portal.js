@@ -2,38 +2,38 @@
 // Replaces localStorage demo state with real backend database calls.
 // All mutations require confirmModal + go through API endpoints (PDO, prepared statements).
 
-import { api, setCsrfToken } from './api.js?v=15';
+import { api, setCsrfToken } from './api.js?v=16';
 import { confirmModal, openModal, closeModal } from './modal.js?v=13';
 import { bindPatientAppointmentActions } from './patient-appointment-actions.js?v=1';
 import { setButtonLoading } from './loading.js?v=1';
 import { showToast } from './toast.js';
 import { setLanguage, t } from './i18n.js?v=7';
 import { escapeHtml } from './escape.js';
-import { renderReport, initReports } from './modules/reports.js?v=4';
-import { renderActivityLog, initActivityLog } from './modules/activity.js?v=4';
-import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=14';
-import { renderAdminRecords, initRecords, focusAdminRecord } from './modules/records.js?v=19';
+import { renderReport, initReports } from './modules/reports.js?v=5';
+import { renderActivityLog, initActivityLog } from './modules/activity.js?v=5';
+import { renderAdminUsers, openCreateUserModal, renderArchives, initUsers } from './modules/users.js?v=15';
+import { renderAdminRecords, initRecords, focusAdminRecord } from './modules/records.js?v=20';
 import { focusRow, focusKey } from './focus-record.js?v=3';
-import { renderAdminDentists, initAvailability } from './modules/availability.js?v=5';
+import { renderAdminDentists, initAvailability } from './modules/availability.js?v=6';
 import {
   renderPatientProfile, renderPatientSettings, initProfile,
   profileFormIsDirty, resetProfileEdit,
-} from './modules/profile.js?v=9';
-import { createNotifications } from './modules/notifications.js?v=5';
-import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=3';
-import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=4';
-import { createAppointments } from './modules/appointments.js?v=24';
-import { createBooking } from './modules/booking.js?v=14';
-import { createBookingSteps } from './booking-steps.js?v=6';
-import { patientBookingFormDraftKey, clearPatientBookingFormDraftForUser, clearGuestBookingDraft } from './booking-intent.js?v=7';
-import { createServices } from './modules/services.js?v=17';
-import { createDentists } from './modules/dentists.js?v=7';
-import { createDashboard } from './modules/dashboard.js?v=9';
-import { renderFollowUps, initFollowUps, focusFollowUp } from './modules/followups.js?v=11';
-import { renderTransactions, initTransactions, focusTransaction } from './modules/transactions.js?v=9';
+} from './modules/profile.js?v=10';
+import { createNotifications } from './modules/notifications.js?v=6';
+import { renderAdminIpList, bindAdminIp } from './modules/admin-ip.js?v=4';
+import { renderGlobalSearch, isDestinationAvailable } from './modules/search.js?v=5';
+import { createAppointments } from './modules/appointments.js?v=25';
+import { createBooking } from './modules/booking.js?v=15';
+import { createBookingSteps } from './booking-steps.js?v=7';
+import { patientBookingFormDraftKey, clearPatientBookingFormDraftForUser, clearGuestBookingDraft } from './booking-intent.js?v=8';
+import { createServices } from './modules/services.js?v=18';
+import { createDentists } from './modules/dentists.js?v=8';
+import { createDashboard } from './modules/dashboard.js?v=10';
+import { renderFollowUps, initFollowUps, focusFollowUp } from './modules/followups.js?v=12';
+import { renderTransactions, initTransactions, focusTransaction } from './modules/transactions.js?v=10';
 import { showPageGuide, initPageGuides } from './modules/page-guides.js?v=6';
 import { applyAppearance } from './appearance.js?v=1';
-import { createPatientHome } from './modules/patient-home.js?v=12';
+import { createPatientHome } from './modules/patient-home.js?v=13';
 
 let currentUser = null;
 let role = '';
@@ -501,7 +501,7 @@ ${navItem('admin-activity', 'Activity Log', ICONS.activity)}
     navbarSlot.innerHTML = `
     <header class="top-navbar patient-topbar" id="top-navbar">
       <a href="./" class="patient-topbar__brand" aria-label="BR Dental Clinic home">
-        <img src="brand-icon.png" alt="" width="40" height="40">
+        <img src="brand-icon-96.png" alt="" width="40" height="40">
         <span><strong data-clinic="name">BR Dental Clinic</strong><small>Patient portal</small></span>
       </a>
       <nav class="patient-nav" id="app-sidebar" aria-label="Main navigation">
@@ -537,7 +537,7 @@ ${accountItems}
     <aside class="sidebar" id="app-sidebar" aria-label="Clinic navigation">
       <div class="sidebar-header">
         <a class="clinic-brand" href="./" aria-label="BR Dental Clinic home">
-          <img class="brand-mark" src="brand-icon.png" alt="" width="32" height="32">
+          <img class="brand-mark" src="brand-icon-96.png" alt="" width="32" height="32">
           <span class="brand-name">BR Dental Clinic</span>
         </a>
         <button type="button" class="btn-icon sidebar-close-btn" id="sidebar-close-btn" aria-label="Close navigation menu" aria-controls="app-sidebar">
@@ -1453,7 +1453,7 @@ window.addEventListener('pageshow', async (event) => {
 });
 
 // Load clinic details for the public-facing blocks on the patient pages.
-import { loadClinicInfo } from './clinic-info.js?v=4';
+import { loadClinicInfo } from './clinic-info.js?v=5';
 loadClinicInfo();
 // Footer copyright year.
 document.querySelectorAll('[data-year]').forEach((node) => { node.textContent = String(new Date().getFullYear()); });

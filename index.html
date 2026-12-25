@@ -17,11 +17,13 @@
   <meta property="og:description" content="Book an appointment online. Cleaning, fillings, extraction, dentures, crowns and orthodontics.">
   <meta property="og:locale" content="en_PH">
   <meta name="twitter:card" content="summary">
-  <link rel="stylesheet" href="style.css?v=103">
+  <meta property="og:image" content="https://YOUR-DOMAIN.example/icon-512.png">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="stylesheet" href="style.css?v=106">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "MedicalClinic",
+    "@type": "Dentist",
     "name": "BR Dental Clinic",
     "telephone": "+639066636112",
     "address": {
@@ -31,7 +33,13 @@
       "addressRegion": "Cavite",
       "addressCountry": "PH"
     },
-    "sameAs": []
+    "currenciesAccepted": "PHP",
+    "openingHoursSpecification": {
+      "@type": "OpeningHoursSpecification",
+      "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+      "opens": "08:00",
+      "closes": "17:00"
+    }
   }
   </script>
 </head>
@@ -56,7 +64,7 @@
           <p class="site-hero-lead">
             <span data-clinic="name">BR Dental Clinic</span> offers cleaning, fillings,
             extractions, dentures, crowns and orthodontic treatment in
-            <span data-clinic="address">Paliparan 1, Dasmari&ntilde;as City</span>.
+            <span data-clinic="address">73 Nyugan Road, Paliparan 1, Dasmari&ntilde;as City, Cavite</span>.
             Book online and keep track of every visit from your own account.
           </p>
           <div class="site-hero-actions">
@@ -220,7 +228,7 @@
   </main>
   <footer class="site-footer" id="site-footer-slot"></footer>
 
-  <script type="module" src="scripts/layout.js?v=6"></script>
-  <script type="module" src="scripts/site-home.js?v=9"></script>
+  <script type="module" src="scripts/layout.js?v=7"></script>
+  <script type="module" src="scripts/site-home.js?v=11"></script>
 </body>
 </html>

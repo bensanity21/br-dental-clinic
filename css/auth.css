@@ -59,9 +59,10 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
-.auth-visual .auth-eyebrow { color: rgba(255, 255, 255, 0.76); }
+.auth-visual .auth-eyebrow { color: rgba(255, 255, 255, 0.95); }
 
-.auth-visual-copy h2 {
+.auth-visual-title {
+  font-weight: 700;
   max-width: 400px;
   margin: 0.8rem 0 1rem;
   font-size: clamp(2.15rem, 4vw, 3.35rem);
@@ -76,7 +77,7 @@
   line-height: 1.75;
 }
 
-.auth-location { color: rgba(255, 255, 255, 0.72); font-size: 0.82rem; }
+.auth-location { color: rgba(255, 255, 255, 0.95); font-size: 0.82rem; }
 
 /* Right form card */
 .auth-card {

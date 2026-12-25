@@ -41,7 +41,7 @@ Patient phone numbers are stored as AES-256-GCM ciphertext, with a keyed
 HMAC-SHA256 blind index in `phone_number_hash` so staff can still find a
 patient by name + phone when adding a clinical record.
 
-Nothing to configure â€” it is automatic on every write path. If you import an
+Nothing to configure — it is automatic on every write path. If you import an
 older database that holds plain-text numbers, run:
 
 ```bash
@@ -116,7 +116,10 @@ them, and the reset page is marked no-referrer and no-store.
 ## 3. Set the environment to production
 
 On the live host, set these as real environment variables (most panels have an
-"Environment Variables" section):
+"Environment Variables" section). If the host has none, as on InfinityFree, use
+`config/secrets.local.php` instead: copy `config/secrets.hosting.example.php`,
+which already sets `app_env` to `production`. An environment variable wins when
+both are set.
 
 See `PRODUCTION-SECURITY-CHECKLIST.md` for the complete environment-variable
 snippet. In addition to the database variables, production requires
@@ -351,7 +354,8 @@ Stated plainly, because these matter more than a checklist:
 | `APP_BASE_URL` | Yes | Canonical **HTTPS** origin only (no trailing path/query) |
 | `DB_HOST` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | Yes | Least-privilege app user, not root |
 | `BR_DENTAL_ENCRYPTION_KEY` | Yes | 64 hex chars; generate: `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"` |
-| `BR_DENTAL_PRIVATE_STORAGE_PATH` | Yes | Absolute path outside the public document root; only the web-service account may access it |
+| `BR_DENTAL_PRIVATE_STORAGE_PATH` | Yes, unless the next row is used | Absolute path outside the public document root; only the web-service account may access it |
+| `BR_DENTAL_PRIVATE_STORAGE_IN_WEB_FOLDER` | Only if the host has no folder outside the web root | `1` keeps images in `private-storage/`, used only while its deny-all `.htaccess` is in place. Apache-type servers only; less safe than an outside folder |
 | `BR_DENTAL_ENCRYPTION_KEY_PREVIOUS` | Only during rotation | Former key while re-encrypting |
 | `SMTP_*` | Only if password-reset email is used | App password, never the mailbox login password |
 | `TRUST_PROXY_HEADERS` | Only behind a trusted TLS-terminating proxy | Default off |

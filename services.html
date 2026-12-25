@@ -14,7 +14,9 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="Services and Prices - BR Dental Clinic">
   <meta property="og:description" content="Nine dental treatments with prices shown upfront.">
-  <link rel="stylesheet" href="style.css?v=103">
+  <meta property="og:image" content="https://YOUR-DOMAIN.example/icon-512.png">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="stylesheet" href="style.css?v=106">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -36,8 +38,9 @@
           plan your visit; the exact time depends on your dentist's assessment.</p>
       </div>
 
-      <div class="site-grid site-grid--3" id="services-list">
-        <p class="text-sub">Loading servicesâ€¦</p>
+      <h2 class="sr-only">All treatments</h2>
+      <div class="site-grid site-grid--3 list-loading" id="services-list">
+        <p class="text-sub">Loading services…</p>
       </div>
 
       <p class="text-sub" style="text-align:center;margin-top:2.5rem;max-width:38rem;margin-inline:auto;">
@@ -70,7 +73,7 @@
   </main>
   <footer class="site-footer" id="site-footer-slot"></footer>
 
-  <script type="module" src="scripts/layout.js?v=6"></script>
-  <script type="module" src="scripts/site-services.js?v=9"></script>
+  <script type="module" src="scripts/layout.js?v=7"></script>
+  <script type="module" src="scripts/site-services.js?v=11"></script>
 </body>
 </html>

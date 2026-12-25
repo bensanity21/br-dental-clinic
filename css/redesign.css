@@ -122,7 +122,7 @@
 .hours-day { display: inline-flex; align-items: center; gap: var(--s-1); font-weight: 600; color: var(--text-main); }
 .hours-time { font-weight: 700; color: var(--text-main); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .hours-row.is-closed .hours-day,
-.hours-row.is-closed .hours-time { color: #7a8a83; font-weight: 500; }
+.hours-row.is-closed .hours-time { color: #5a6a63; font-weight: 500; }
 .hours-row.is-today { background: var(--teal-light); box-shadow: inset 3px 0 0 var(--teal-primary); }
 .hours-row.is-today .hours-day,
 .hours-row.is-today .hours-time { color: #0d5c4f; }
@@ -565,7 +565,7 @@
 .bk-summary-list > div { display: flex; justify-content: space-between; gap: var(--s-2); padding: 10px 0; border-bottom: 1px solid var(--border-color); }
 .bk-summary-list dt { color: var(--text-muted); font-size: 0.86rem; }
 .bk-summary-list dd { margin: 0; font-weight: 700; font-size: 0.9rem; text-align: right; overflow-wrap: anywhere; }
-.bk-summary-list dd.is-empty { color: #8a9892; font-weight: 500; }
+.bk-summary-list dd.is-empty { color: #5f6f68; font-weight: 500; }
 .bk-summary-note { margin: var(--s-2) 0 0; color: var(--text-muted); font-size: 0.86rem; line-height: 1.5; }
 
 /* Success */
@@ -1533,3 +1533,16 @@ html[data-theme="dark"] .pay-note { background: var(--teal-light); border-color:
 .pay-cell__link { padding: 0; border: 0; background: none; color: var(--teal-dark); font: inherit; font-size: 0.82rem; font-weight: 650; text-decoration: underline; text-underline-offset: 0.18em; cursor: pointer; }
 .pay-cell__link:hover { color: #055e58; }
 .pay-cell__link:focus-visible { outline: 3px solid var(--teal-primary); outline-offset: 2px; border-radius: 3px; }
+
+/* Hold a screenful while lists load, so what follows does not jump. */
+.list-loading { min-height: 100vh; align-content: start; }
+.dentist-grid.list-loading { min-height: 218px; }
+@media (max-width: 700px) { .dentist-grid.list-loading { min-height: 100vh; } }
+/* Comfortable tap size for small text links and buttons (WCAG 2.2 target size). */
+.site-footer-links a, .privacy-print-btn { display: inline-flex; align-items: center; min-height: 28px; }
+.privacy-print-btn { min-width: 28px; }
+.auth-card a.btn-link { display: inline-block; padding-block: 3px; }
+/* Staff portal: readable active menu item and full-size table buttons. */
+html:not([data-theme="dark"]) .nav-link.active .nav-link-label { color: #0b5f58; }
+.sort-header, .text-link-button, .action-link { min-width: 28px; min-height: 28px; }
+#patient-font-scale { min-height: 28px; }

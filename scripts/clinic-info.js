@@ -3,7 +3,7 @@
 // The HTML keeps readable fallback text, which is replaced once the
 // public settings endpoint answers.
 
-import { api } from './api.js?v=15';
+import { api } from './api.js?v=16';
 
 function setText(el, value) {
   if (el && value) el.textContent = value;

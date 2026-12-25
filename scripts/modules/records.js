@@ -4,9 +4,9 @@
 //   initRecords({ role, showPatientProfile })
 //   await renderAdminRecords()
 
-import { api, showToast, openModal, closeModal, confirmModal, escapeHtml } from '../portal-context.js?v=7';
+import { api, showToast, openModal, closeModal, confirmModal, escapeHtml } from '../portal-context.js?v=8';
 import { setButtonLoading, setRegionLoading } from '../loading.js?v=1';
-import { showClinicalRecordDetails } from './record-view.js?v=4';
+import { showClinicalRecordDetails } from './record-view.js?v=5';
 import { statusBadge } from '../status-badge.js?v=1';
 import { createPager } from '../pagination.js?v=1';
 import { formatClinicDate } from '../date-format.js?v=1';

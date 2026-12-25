@@ -1,0 +1,14 @@
+{
+  "name": "BR Dental Clinic",
+  "short_name": "BR Dental",
+  "description": "Book visits and see your dental records at BR Dental Clinic, Dasmariñas City, Cavite.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "browser",
+  "background_color": "#ffffff",
+  "theme_color": "#0F766E",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

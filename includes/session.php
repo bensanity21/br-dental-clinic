@@ -8,7 +8,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     ini_set('session.use_only_cookies', '1');
     session_name(SESSION_NAME);
 
-    $isProduction = (getenv('APP_ENV') ?: 'development') === 'production';
+    $isProduction = brAppEnvironment() === 'production';
     $directHttps = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== '' && strtolower((string)$_SERVER['HTTPS']) !== 'off';
     // In production the cookie must always be Secure. For TLS-terminating
     // reverse proxies, the deployment may explicitly trust a sanitized

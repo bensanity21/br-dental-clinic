@@ -3,7 +3,7 @@
 import {
   esc, peso, duration, loadClinicInfo, loadServices, serviceImage,
   initSiteNav, initBookingLinks, stampYear,
-} from './site.js?v=17';
+} from './site.js?v=18';
 import { renderAllClinicHours } from './clinic-hours.js?v=1';
 
 initSiteNav();
@@ -30,7 +30,7 @@ async function renderPreview() {
     const bookHref = Number.isInteger(id) && id > 0 ? 'book?service=' + id : 'book';
     return '<article class="site-card site-service-card home-service-card">' +
       '<div class="home-service-media">' +
-        '<img src="' + esc(service.image_url || service.image_path || serviceImage(service.service_name)) + '" alt="" loading="lazy" decoding="async">' +
+        '<img src="' + esc(service.image_url || service.image_path || serviceImage(service.service_name)) + '" alt="" width="640" height="360" loading="lazy" decoding="async">' +
         (service.duration_minutes ? '<span class="home-service-time">' + esc(duration(service.duration_minutes)) + '</span>' : '') +
       '</div>' +
       '<div class="site-service-body">' +
